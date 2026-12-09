@@ -77,8 +77,8 @@ final class CatalogImportActions
                     'mau-phu-tung.csv',
                     $svc->partTemplateHeaders(),
                     [[
-                        'OIL-5W30-DEMO',
-                        'Dầu nhớt demo 5W-30',
+                        'OIL-5W30-01',
+                        'Dầu nhớt 5W-30',
                         'Dầu nhớt & Phụ gia',
                         'lít',
                         '180000',

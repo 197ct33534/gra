@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class GarageStatsOverviewWidget extends StatsOverviewWidget
 {
-    protected static ?int $sort = 1;
+    protected static ?int $sort = -5;
 
     protected static bool $isLazy = false;
 
@@ -48,9 +48,16 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
         $debt = (float) Invoice::query()
             ->forPayer(InvoicePayer::Customer)
             ->outstanding()
-            ->sum(DB::raw('total_amount - paid_amount'));
+            ->sum(DB::raw('total_amount - COALESCE(loyalty_discount_amount, 0) - paid_amount'));
+
+        $today = now(config('garage.timezone'))->startOfDay();
+        $paid = Invoice::query()->whereBetween('created_at', [$today->copy()->utc(), $today->copy()->endOfDay()->utc()])->sum('paid_amount');
+        $insurance = Invoice::query()->forPayer(InvoicePayer::Insurance)->outstanding()->sum(DB::raw('total_amount - COALESCE(loyalty_discount_amount, 0) - paid_amount'));
+        $received = WorkOrder::query()->where('created_at', '>=', $today->copy()->utc())->count();
+        $late = app(\App\Services\GarageAlertService::class)->lateWorkOrdersQuery()->count();
 
         return [
+            Stat::make('Doanh thu hôm nay', $this->money((float) $paid))->description('Đã thu trên hóa đơn hôm nay'),
             Stat::make('Doanh thu tháng này', $this->money($monthRevenue))
                 ->description('Đã thu trong tháng')
                 ->descriptionIcon(Heroicon::OutlinedBanknotes)
@@ -62,6 +69,9 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedTruck)
                 ->color('warning')
                 ->extraAttributes(['data-tour' => 'workshop-count']),
+            Stat::make('Tiếp nhận hôm nay', $received)->description('Lệnh sửa chữa mới'),
+            Stat::make('Công nợ bảo hiểm', $this->money((float) $insurance))->description('Chờ bảo hiểm thanh toán'),
+            Stat::make('Lệnh trễ hẹn', $late)->description('Quá giờ giao xe')->color($late ? 'danger' : 'gray'),
             Stat::make('Phụ tùng sắp hết', (string) $lowStockCount)
                 ->description($lowStockCount > 0 ? 'Cần nhập thêm hàng' : 'Tồn kho ổn định')
                 ->descriptionIcon(Heroicon::OutlinedCube)
@@ -76,7 +86,7 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
     private function monthRevenue(): float
     {
         return round((float) Invoice::query()
-            ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
+            ->whereBetween('created_at', [now(config('garage.timezone'))->startOfMonth()->utc(), now(config('garage.timezone'))->endOfMonth()->utc()])
             ->sum('paid_amount'), 2);
     }
 
@@ -85,8 +95,8 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
      */
     private function monthSparkline(): array
     {
-        $start = now()->startOfMonth()->startOfDay();
-        $end = now()->startOfDay();
+        $start = now(config('garage.timezone'))->startOfMonth();
+        $end = now(config('garage.timezone'))->startOfDay();
         $grouped = $this->revenueByDay($start, $end);
         $points = [];
 
@@ -103,9 +113,9 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
     private function revenueByDay(Carbon $start, Carbon $end): array
     {
         return Invoice::query()
-            ->whereBetween('created_at', [$start, $end->copy()->endOfDay()])
+            ->whereBetween('created_at', [$start->copy()->utc(), $end->copy()->endOfDay()->utc()])
             ->get(['paid_amount', 'created_at'])
-            ->groupBy(fn (Invoice $invoice): string => $invoice->created_at?->toDateString() ?? '')
+            ->groupBy(fn (Invoice $invoice): string => $invoice->created_at?->timezone(config('garage.timezone'))->toDateString() ?? '')
             ->map(fn ($invoices): float => round((float) $invoices->sum('paid_amount'), 2))
             ->all();
     }

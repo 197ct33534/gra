@@ -125,7 +125,7 @@ class AppointmentResource extends Resource
             TextEntry::make('customer.name')->label('Khách')->placeholder(fn (Appointment $r): string => $r->walk_in_name ?? '—'),
             TextEntry::make('phone')->label('SĐT')->state(fn (Appointment $r): string => $r->displayPhone() ?? '—'),
             TextEntry::make('plate')->label('Biển số')->state(fn (Appointment $r): string => $r->displayPlate() ?? '—'),
-            TextEntry::make('workOrder.code')->label('Lệnh RO')->placeholder('Chưa check-in'),
+            TextEntry::make('workOrder.code')->label('Lệnh RO')->placeholder('Chưa tiếp nhận'),
             TextEntry::make('customer_request')->label('Yêu cầu')->placeholder('—')->columnSpanFull(),
         ]);
     }
@@ -134,8 +134,8 @@ class AppointmentResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('code')->label('Mã')->visibleFrom('md')->searchable()->sortable(),
-                TextColumn::make('scheduled_start')->label('Giờ hẹn')->dateTime('d/m H:i')->visibleFrom('md')->sortable(),
+                TextColumn::make('code')->description(fn (Appointment $record) => str_starts_with((string) $record->customer_request, 'Website · ') ? 'Website' : null)->label('Mã')->visibleFrom('md')->searchable()->sortable(),
+                TextColumn::make('scheduled_start')->label('Giờ hẹn')->dateTime('d/m/Y H:i')->timezone(config('garage.timezone'))->visibleFrom('md')->sortable(),
                 TextColumn::make('plate')
                     ->label('Biển số')
                     ->state(fn (Appointment $r): string => $r->displayPlate() ?? '—')
@@ -158,7 +158,7 @@ class AppointmentResource extends Resource
                     ->state(fn (Appointment $r): string => $r->displayName())
                     ->visibleFrom('md'),
                 TextColumn::make('lift_bay')->label('Cầu')->placeholder('—')->visibleFrom('md'),
-                TextColumn::make('status')->label('TT')->badge(),
+                TextColumn::make('status')->label('Trạng thái')->badge(),
                 TextColumn::make('workOrder.code')->label('RO')->placeholder('—')->visibleFrom('md'),
             ])
             ->filters([
@@ -188,7 +188,7 @@ class AppointmentResource extends Resource
     public static function phoneSummary(Appointment $record): Htmlable
     {
         return PhoneTable::summary([
-            $record->scheduled_start?->timezone((string) config('garage.timezone'))->format('d/m H:i'),
+            $record->scheduled_start?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
             $record->displayName(),
             $record->code,
             filled($record->lift_bay) ? 'Cầu '.$record->lift_bay : null,
@@ -239,7 +239,7 @@ class AppointmentResource extends Resource
                         $data['reception_odo'] ?? null,
                     );
                     Notification::make()
-                        ->title('Check-in thành công')
+                        ->title('Đã tiếp nhận xe')
                         ->body('Đã tạo lệnh '.$order->code)
                         ->success()
                         ->send();

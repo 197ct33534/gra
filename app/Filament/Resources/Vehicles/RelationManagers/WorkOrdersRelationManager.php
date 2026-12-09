@@ -31,10 +31,11 @@ class WorkOrdersRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['serviceAdvisor', 'items.technician', 'invoices']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['serviceAdvisor', 'items.technician', 'invoices', 'issuedWarranties', 'vehicle']))
             ->columns([
                 TextColumn::make('code')
-                    ->label('Mã RO')
+                    ->label('Lệnh / xe')
+                    ->formatStateUsing(fn (WorkOrder $record) => $record->code.' · '.$record->vehicle?->license_plate)
                     ->badge()
                     ->color('primary')
                     // Điện thoại: các cột ngày / ODO / tiền / cố vấn bị ẩn nên ghi gọn dưới mã RO.
@@ -59,7 +60,13 @@ class WorkOrdersRelationManager extends RelationManager
                     ->badge()
                     ->formatStateUsing(fn (WorkOrderStatus $state): string => $state->getLabel())
                     ->color(fn (WorkOrderStatus $state): string => $state->getColor()),
-                TextColumn::make('serviceAdvisor.name')
+                TextColumn::make('invoices.invoice_number')->label('Hóa đơn')->listWithLineBreaks()
+                    ->visible(fn () => User::currentCanSeeMoney())->placeholder('—'),
+                TextColumn::make('debt')->label('Còn nợ')
+                    ->visible(fn () => User::currentCanSeeMoney())
+                    ->state(fn (WorkOrder $record) => VietnameseMoney::format($record->invoices->sum(fn ($invoice) => $invoice->outstandingAmount()))),
+                TextColumn::make('issuedWarranties.code')->label('Bảo hành')->limitList(1)->expandableLimitedList()->listWithLineBreaks()->placeholder('—'),
+                TextColumn::make('serviceAdvisor.name')->toggleable(isToggledHiddenByDefault: true)
                     ->label('Cố vấn phụ trách')
                     ->visibleFrom('md'),
                 TextColumn::make('job_lines')

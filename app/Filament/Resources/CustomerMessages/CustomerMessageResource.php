@@ -60,7 +60,7 @@ class CustomerMessageResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('created_at')->label('Tạo')->dateTime('d/m H:i')->visibleFrom('md')->sortable(),
+                TextColumn::make('created_at')->label('Tạo')->dateTime('d/m/Y H:i')->visibleFrom('md')->sortable(),
                 TextColumn::make('customer.name')
                     ->label('Khách')
                     ->searchable()
@@ -110,7 +110,7 @@ class CustomerMessageResource extends Resource
             $record->phone,
             $record->type?->getLabel(),
             $record->channel,
-            $record->created_at?->timezone((string) config('garage.timezone'))->format('d/m H:i'),
+            $record->created_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
             filled($record->error)
                 ? new HtmlString('<span style="color:#dc2626">'.e(Str::limit((string) $record->error, 40)).'</span>')
                 : null,

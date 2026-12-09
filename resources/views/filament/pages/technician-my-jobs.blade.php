@@ -30,7 +30,7 @@
                         @if($order->promised_at)
                             · hẹn
                             <span class="{{ $late ? 'mj-late' : '' }}">
-                                {{ $order->promised_at->timezone($tz)->format('H:i d/m') }}
+                                {{ $order->promised_at->timezone($tz)->format('H:i d/m/Y') }}
                             </span>
                         @endif
                     </div>
@@ -40,6 +40,23 @@
                     Mở lệnh
                 </x-filament::button>
             </div>
+            <p class="mj-muted">ODO {{ number_format($order->reception_odo, 0, ',', '.') }} km · {{ $order->lift_bay ?: 'Chưa xếp cầu' }}</p>
+            <ul>
+                @foreach ($order->items as $item)
+                    @if ($item->is_approved && (! auth()->user()->isTechnician() || $item->technician_id == auth()->id()))
+                        <li>{{ $item->item_type === \App\Enums\WorkOrderItemType::Part ? $item->part?->name : $item->service?->name }}</li>
+                    @endif
+                @endforeach
+            </ul>
+            @if (in_array($order->status, [\App\Enums\WorkOrderStatus::InProgress, \App\Enums\WorkOrderStatus::Qc], true))
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                    @foreach (['in_progress' => 'Đang sửa', 'waiting_parts' => 'Chờ phụ tùng', 'qc' => 'Kiểm tra chất lượng'] as $column => $label)
+                        @if (\App\Services\WorkshopBoardService::columnFor($order) !== $column)
+                            <x-filament::button color="gray" size="sm" wire:click="moveJob({{ $order->id }}, '{{ $column }}')" wire:confirm="Chuyển lệnh sang {{ $label }}?">{{ $label }}</x-filament::button>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
         </div>
     @empty
         <x-filament::section>

@@ -28,11 +28,11 @@ class RevenueChartWidget extends ChartWidget
      */
     protected function getData(): array
     {
-        $start = now()->startOfDay()->subDays(6);
+        $start = now(config('garage.timezone'))->startOfDay()->subDays(6);
         $grouped = Invoice::query()
-            ->where('created_at', '>=', $start)
+            ->where('created_at', '>=', $start->copy()->utc())
             ->get(['paid_amount', 'created_at'])
-            ->groupBy(fn (Invoice $invoice): string => $invoice->created_at?->toDateString() ?? '')
+            ->groupBy(fn (Invoice $invoice): string => $invoice->created_at?->timezone(config('garage.timezone'))->toDateString() ?? '')
             ->map(fn ($invoices): float => round((float) $invoices->sum('paid_amount'), 2));
 
         $labels = [];
@@ -47,10 +47,10 @@ class RevenueChartWidget extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Thực thu',
+                    'label' => 'Thực thu (đ)',
                     'data' => $totals,
-                    'backgroundColor' => '#f59e0b',
-                    'borderColor' => '#b45309',
+                    'backgroundColor' => '#b3121f',
+                    'borderColor' => '#8c0d18',
                     'borderWidth' => 1,
                     'borderRadius' => 6,
                 ],
@@ -73,6 +73,7 @@ class RevenueChartWidget extends ChartWidget
             'scales' => [
                 'y' => [
                     'beginAtZero' => true,
+                    'title' => ['display' => true, 'text' => 'Đồng (VND)'],
                 ],
             ],
         ];

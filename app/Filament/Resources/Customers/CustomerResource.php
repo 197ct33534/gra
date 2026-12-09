@@ -224,6 +224,7 @@ class CustomerResource extends Resource
     {
         return [
             VehiclesRelationManager::class,
+            \App\Filament\Resources\Vehicles\RelationManagers\WorkOrdersRelationManager::class,
         ];
     }
 

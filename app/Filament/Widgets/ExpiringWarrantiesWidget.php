@@ -14,7 +14,9 @@ use Illuminate\Support\Str;
 
 class ExpiringWarrantiesWidget extends TableWidget
 {
-    protected static ?string $heading = 'Thẻ BH sắp hết hạn (30 ngày)';
+    protected static ?int $sort = 5;
+
+    protected static ?string $heading = 'Thẻ bảo hành sắp hết hạn (30 ngày)';
 
     protected int|string|array $columnSpan = 'full';
 

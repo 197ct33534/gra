@@ -249,6 +249,7 @@ class VehicleResource extends Resource
         }
 
         $columns[] = TextColumn::make('current_odo')
+                    ->toggleable(isToggledHiddenByDefault: true)
             ->label('ODO hiện tại')
             ->numeric(decimalPlaces: 0, locale: 'vi')
             ->suffix(' km')

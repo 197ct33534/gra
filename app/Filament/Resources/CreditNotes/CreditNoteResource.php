@@ -21,6 +21,11 @@ use UnitEnum;
 
 class CreditNoteResource extends Resource
 {
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation() && (! config('garage.preview') || static::getModel()::query()->exists());
+    }
+
     protected static ?string $model = CreditNote::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptRefund;
@@ -29,11 +34,11 @@ class CreditNoteResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
-    protected static ?string $navigationLabel = 'Credit note';
+    protected static ?string $navigationLabel = 'Phiếu điều chỉnh giảm';
 
-    protected static ?string $modelLabel = 'credit note';
+    protected static ?string $modelLabel = 'phiếu điều chỉnh giảm';
 
-    protected static ?string $pluralModelLabel = 'credit note';
+    protected static ?string $pluralModelLabel = 'phiếu điều chỉnh giảm';
 
     public static function canCreate(): bool
     {

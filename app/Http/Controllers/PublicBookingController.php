@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\LicensePlateHelper;
+use App\Jobs\NotifyPublicBooking;
 use App\Models\Customer;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -13,6 +14,7 @@ use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PublicBookingController extends Controller
@@ -35,6 +37,7 @@ class PublicBookingController extends Controller
             'license_plate' => ['required', 'string', 'max:20'],
             'scheduled_start' => ['required', 'date', 'after:now'],
             'customer_request' => ['nullable', 'string', 'max:1000'],
+            'service' => ['nullable', Rule::in(array_keys(config('garage.public_services')))],
         ], [
             'phone.regex' => 'Số điện thoại phải là di động Việt Nam.',
             'scheduled_start.after' => 'Giờ hẹn phải ở tương lai.',
@@ -60,6 +63,10 @@ class PublicBookingController extends Controller
         try {
             $start = Carbon::parse($data['scheduled_start'], (string) config('garage.timezone'))->utc();
 
+            $requestText = empty($data['service'])
+                ? ($data['customer_request'] ?? null)
+                : trim(config('garage.public_services.'.$data['service'])."\n".($data['customer_request'] ?? ''));
+
             $appt = $appointments->create([
                 'customer_id' => $customer?->id,
                 'vehicle_id' => $vehicle?->id,
@@ -68,11 +75,19 @@ class PublicBookingController extends Controller
                 'walk_in_plate' => $vehicle ? null : ($plate !== '' ? $plate : null),
                 'scheduled_start' => $start,
                 'lift_bay' => null,
-                'customer_request' => $data['customer_request'] ?? null,
+                'customer_request' => config('garage.preview') ? 'Website · '.$requestText : $requestText,
                 'service_advisor_id' => $actorId,
             ], $actorId);
         } catch (DomainException $e) {
             return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        if (config('services.telegram_booking.token') && config('services.telegram_booking.chat_id')) {
+            try {
+                NotifyPublicBooking::dispatch($appt->code, $start->copy()->timezone(config('garage.timezone'))->format('H:i d/m/Y'));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
 
         return redirect()

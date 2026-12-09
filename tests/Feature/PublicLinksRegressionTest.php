@@ -20,6 +20,48 @@ class PublicLinksRegressionTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_online_booking_saves_selected_service_and_queues_telegram_notification(): void
+    {
+        User::factory()->create();
+        config(['services.telegram_booking' => ['token' => 'test-token', 'chat_id' => '123']]);
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $this->get('/')->assertOk()->assertSee(route('public.booking.create'));
+        $this->get(route('public.booking.create'))->assertOk()->assertSee('Bảo dưỡng định kỳ');
+
+        $this->post(route('public.booking.store'), [
+            'name' => 'Khách mới',
+            'phone' => '0933222111',
+            'license_plate' => '30A-111.22',
+            'scheduled_start' => now('Asia/Ho_Chi_Minh')->addDays(2)->format('Y-m-d H:i'),
+            'service' => 'maintenance',
+            'customer_request' => 'Thay nhớt',
+        ])->assertRedirect(route('public.booking.create'))->assertSessionHasNoErrors();
+
+        $appointment = Appointment::query()->sole();
+        $this->assertSame("Bảo dưỡng định kỳ\nThay nhớt", $appointment->customer_request);
+        \Illuminate\Support\Facades\Queue::assertPushed(
+            \App\Jobs\NotifyPublicBooking::class,
+            fn ($job) => $job->code === $appointment->code,
+        );
+    }
+
+    public function test_preview_website_booking_appears_on_admin_appointment_list(): void
+    {
+        config(['garage.preview' => true]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->post(route('public.booking.store'), [
+            'name' => 'Khách đặt lịch',
+            'phone' => '0933222111',
+            'license_plate' => '30A-111.22',
+            'scheduled_start' => now('Asia/Ho_Chi_Minh')->addDay()->format('Y-m-d H:i'),
+            'service' => 'repair',
+        ])->assertRedirect(route('public.booking.create'))->assertSessionHasNoErrors();
+        $appointment = Appointment::query()->sole();
+        $this->actingAs($admin)->get('/admin/appointments')
+            ->assertOk()->assertSee($appointment->code)->assertSee('Website')->assertSee('Khách đặt lịch');
+    }
+
     public function test_customer_can_approve_a_new_quote_after_rejecting_the_previous_one(): void
     {
         $this->seed();

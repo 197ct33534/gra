@@ -82,7 +82,7 @@ class BranchResource extends Resource
                         isset($record->users_count) ? $record->users_count.' NV' : null,
                     ])),
                 TextColumn::make('hotline')->label('Hotline')->placeholder('—')->visibleFrom('md'),
-                IconColumn::make('is_active')->label('Active')->boolean()->visibleFrom('md'),
+                IconColumn::make('is_active')->label('Hoạt động')->boolean()->visibleFrom('md'),
                 IconColumn::make('is_default')->label('Mặc định')->boolean()->visibleFrom('md'),
                 TextColumn::make('users_count')->label('NV')->counts('users')->visibleFrom('md'),
             ])

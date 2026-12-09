@@ -134,7 +134,7 @@ class SupplierResource extends Resource
                     ->visibleFrom('md')
                     ->sortable(),
                 IconColumn::make('is_active')
-                    ->label('HT')
+                    ->label('Hoạt động')
                     ->boolean(),
             ])
             ->filters([

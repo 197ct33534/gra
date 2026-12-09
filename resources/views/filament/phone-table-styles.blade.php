@@ -2,12 +2,35 @@
     Bảng trên điện thoại (< 768px), áp cho toàn panel. Đi kèm App\Filament\Support\PhoneTable:
     - .phone-only : dòng phụ dưới cột chính, chỉ hiện trên điện thoại.
     - .act-inline : nút rời trên dòng, ẩn trên điện thoại.
-    - .act-more   : nút ⋮ 'Thao tác', chỉ hiện trên điện thoại.
+    - .act-more   : nút ⋮ 'Thao tác', dùng chung mọi màn hình.
     - .hide-phone : cột (th/td) của bảng HTML tự làm, ẩn trên điện thoại.
 --}}
 <style>
     .phone-only { display: none; }
-    .act-more { display: none !important; }
+    .act-inline { display: none !important; }
+    .act-more { display: inline-flex !important; }
+    :root:not(.dark) .fi-body { background:#f8f5ef; color:#25201e; }
+    :root:not(.dark) .fi-sidebar { background:#fffdf9; border-right:1px solid #e8e2d9; }
+    :root:not(.dark) .fi-sidebar-item.fi-active > a { background:#fbe7e7; }
+    .fi-sidebar-item-label { text-wrap:balance; }
+    .fi-main .fi-header-heading { letter-spacing:-.035em; }
+    .fi-wi-stats-overview-stat { border-top:3px solid #af1928; }
+    .fi-wi-stats-overview-stat-value { font-size:clamp(1.1rem,1.65vw,1.85rem); font-variant-numeric:tabular-nums; }
+    .fi-ta-table .fi-ta-header-cell, .fi-ta-table .fi-ta-cell { padding-inline:.6rem; }
+    .fi-ta-table .fi-ta-header-cell-label, .fi-ta-table .fi-ta-text-item-label { white-space:normal; }
+    .fi-ta-table .fi-ta-text { font-size:.83rem; white-space:normal; }
+    .fi-ta-table td, .fi-ta-table th { white-space:normal; }
+    .fi-ta-table .fi-ta-text-description { white-space:normal; }
+    .fi-ta-table .fi-ta-header-cell button { white-space:normal; }
+    .fi-ta-table td:has(> .fi-ta-actions), .fi-ta-actions-header-cell {
+        position:sticky; right:0; z-index:2; background:#fffdf9; box-shadow:-1px 0 #e7dfd4;
+    }
+    .dark .fi-ta-table td:has(> .fi-ta-actions), .dark .fi-ta-actions-header-cell { background:#222228; }
+    .fi-ta-table .fi-badge, .fi-ta-table .fi-badge-label { white-space:normal; text-align:center; height:auto; }
+    .fi-ta-table .fi-ta-text-item { min-width:0; }
+    .fi-ta-table .fi-ta-cell:has(.fi-badge) { min-width:6rem; }
+    .fi-ta-content-ctn { max-width:100%; }
+    .fi-body :focus-visible { outline:2px solid #d3414b; outline-offset:2px; }
 
     @media (max-width: 767px) {
         .phone-only { display: block; font-size: 13px; line-height: 1.45; white-space: normal; min-width: 150px; }

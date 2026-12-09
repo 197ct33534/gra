@@ -18,7 +18,7 @@ class LateJobsAlertWidget extends TableWidget
 
     protected static bool $isLazy = false;
 
-    protected int|string|array $columnSpan = 1;
+    protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {
@@ -42,7 +42,7 @@ class LateJobsAlertWidget extends TableWidget
                     ])),
                 TextColumn::make('promised_at')
                     ->label('Hẹn trả')
-                    ->dateTime('d/m H:i')
+                    ->dateTime('d/m/Y H:i')
                     ->timezone((string) config('garage.timezone'))
                     ->color('danger'),
                 TextColumn::make('status')->label('TT')->badge()->visibleFrom('md'),

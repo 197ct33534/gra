@@ -30,6 +30,11 @@ use UnitEnum;
 
 class FleetContractResource extends Resource
 {
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation() && (! config('garage.preview') || static::getModel()::query()->exists());
+    }
+
     protected static ?string $model = FleetContract::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
@@ -38,11 +43,11 @@ class FleetContractResource extends Resource
 
     protected static ?int $navigationSort = 7;
 
-    protected static ?string $navigationLabel = 'Hợp đồng fleet';
+    protected static ?string $navigationLabel = 'Hợp đồng đội xe';
 
-    protected static ?string $modelLabel = 'hợp đồng fleet';
+    protected static ?string $modelLabel = 'hợp đồng đội xe';
 
-    protected static ?string $pluralModelLabel = 'hợp đồng fleet';
+    protected static ?string $pluralModelLabel = 'hợp đồng đội xe';
 
     protected static ?string $recordTitleAttribute = 'code';
 
@@ -107,7 +112,7 @@ class FleetContractResource extends Resource
                     ->visibleFrom('md')
                     ->formatStateUsing(fn (mixed $s): string => $s === null ? '—' : VietnameseMoney::format($s)),
                 TextColumn::make('ends_at')->label('Hết hạn')->date('d/m/Y')->placeholder('Không hạn')->visibleFrom('md'),
-                IconColumn::make('is_active')->label('HT')->boolean(),
+                IconColumn::make('is_active')->label('Hiệu lực')->boolean(),
             ])
             ->recordActions([EditAction::make()])
             ->defaultSort('id', 'desc');

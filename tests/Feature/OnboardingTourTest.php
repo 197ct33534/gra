@@ -20,6 +20,7 @@ class OnboardingTourTest extends TestCase
     {
         parent::setUp();
 
+        config(['garage.onboarding_tour_enabled' => true]);
         $this->seed();
     }
 

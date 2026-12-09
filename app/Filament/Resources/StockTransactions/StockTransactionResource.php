@@ -80,7 +80,7 @@ class StockTransactionResource extends Resource
                     ->dateTime('d/m/Y H:i')
                     ->visibleFrom('md')
                     ->sortable(),
-                TextColumn::make('part.name')
+                TextColumn::make('part.name')->wrap()
                     ->label('Phụ tùng')
                     // SKU (mọi màn hình) + trên điện thoại: loại / ngày / mã phiếu / đơn giá / người thực hiện.
                     ->description(fn (StockTransaction $record): Htmlable => new HtmlString(
@@ -107,12 +107,12 @@ class StockTransactionResource extends Resource
                     ->label('Đơn giá')
                     ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
                     ->visibleFrom('md'),
-                TextColumn::make('note')
+                TextColumn::make('note')->toggleable(isToggledHiddenByDefault: true)
                     ->label('Ghi chú')
                     ->placeholder('—')
                     ->visibleFrom('md')
                     ->wrap(),
-                TextColumn::make('creator.name')
+                TextColumn::make('creator.name')->toggleable(isToggledHiddenByDefault: true)
                     ->label('Người thực hiện')
                     ->visibleFrom('md'),
             ])

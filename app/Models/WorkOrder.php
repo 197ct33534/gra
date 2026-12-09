@@ -143,6 +143,11 @@ class WorkOrder extends Model implements HasMedia
         return $this->items();
     }
 
+    public function issuedWarranties(): HasMany
+    {
+        return $this->hasMany(WarrantyCard::class);
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);

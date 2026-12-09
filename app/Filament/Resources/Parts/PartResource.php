@@ -131,7 +131,7 @@ class PartResource extends Resource
                     ->visibleFrom('md')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('name')
+                TextColumn::make('name')->wrap()
                     ->label('Tên phụ tùng')
                     ->searchable()
                     ->sortable()
@@ -143,6 +143,7 @@ class PartResource extends Resource
                         $record->reserved_quantity > 0 ? 'Đang giữ '.$record->reserved_quantity : null,
                     ])),
                 TextColumn::make('category.name')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Nhóm phụ tùng')
                     ->visibleFrom('md')
                     ->sortable(),
@@ -157,6 +158,7 @@ class PartResource extends Resource
                     ->color(fn (Part $record): string => $record->isLowStock() ? 'danger' : 'success')
                     ->sortable(),
                 TextColumn::make('reserved_quantity')
+                    ->toggleable()
                     ->label('Đang giữ cho xe')
                     ->badge()
                     ->color(fn (Part $record): string => $record->reserved_quantity > $record->stock_quantity ? 'danger' : 'gray')

@@ -11,7 +11,7 @@
     @endphp
 
     <style>
-        .wb-board { display: grid; grid-template-columns: repeat(5, minmax(240px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+        .wb-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
         .wb-col { background: #f3f4f6; border-radius: 12px; padding: 10px; min-height: 60vh; display: flex; flex-direction: column; gap: 10px; transition: background .15s, outline-color .15s; outline: 2px dashed transparent; }
         .wb-col.wb-over { background: #fef3c7; outline-color: #f59e0b; }
         .wb-col-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; color: #374151; padding: 2px 4px; }
@@ -43,6 +43,8 @@
         .dark .wb-move { background: #27272a; border-color: #3f3f46; color: #e4e4e7; }
 
         /* Thanh chọn cột: chỉ dùng trên điện thoại. */
+        .wb-board * { min-width: 0; overflow-wrap: anywhere; }
+        @media (min-width: 768px) and (max-width: 1150px) { .wb-board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         .wb-tabs { display: none; gap: 6px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; scrollbar-width: none; }
         .wb-tabs::-webkit-scrollbar { display: none; }
         .wb-tab { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d1d5db; background: #fff; color: #374151; border-radius: 999px; padding: 8px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; min-height: 40px; }
@@ -152,7 +154,7 @@
                             <x-filament::badge color="gray" icon="heroicon-m-wrench">{{ $order->lift_bay ?: 'Chưa xếp cầu' }}</x-filament::badge>
                             @if ($order->promised_at)
                                 <x-filament::badge :color="$isLate ? 'danger' : 'info'" icon="heroicon-m-clock">
-                                    {{ $isLate ? 'Trễ hẹn · ' : 'Hẹn ' }}{{ $order->promised_at->timezone($timezone)->format('H:i d/m') }}
+                                    {{ $isLate ? 'Trễ hẹn · ' : 'Hẹn ' }}{{ $order->promised_at->timezone($timezone)->format('H:i d/m/Y') }}
                                 </x-filament::badge>
                             @endif
                             @if ($order->needs_restock)

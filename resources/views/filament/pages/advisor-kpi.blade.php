@@ -29,7 +29,7 @@
                 <tr>
                     <th>Cố vấn</th>
                     <th class="num hide-phone">RO tạo</th>
-                    <th class="num hide-phone">Đã BG</th>
+                    <th class="num hide-phone">Đã bàn giao</th>
                     <th class="num hide-phone">Đã duyệt</th>
                     <th class="num">Conversion</th>
                     <th class="num hide-phone">Xe giao</th>

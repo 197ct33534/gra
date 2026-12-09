@@ -6,7 +6,9 @@ use App\Enums\WorkOrderStatus;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Services\WorkshopBoardService;
 use BackedEnum;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
@@ -46,7 +48,7 @@ class TechnicianMyJobs extends Page
         }
 
         $query = WorkOrder::query()
-            ->with(['vehicle.customer', 'items'])
+            ->with(['vehicle.customer', 'items.part', 'items.service'])
             ->whereNotIn('status', [WorkOrderStatus::Delivered])
             ->orderByRaw("case status
                 when 'in_progress' then 1
@@ -61,6 +63,21 @@ class TechnicianMyJobs extends Page
         }
 
         return $query->limit(80)->get();
+    }
+
+    public function moveJob(int $id, string $column): void
+    {
+        $user = User::current();
+        abort_unless($user && static::canAccess() && in_array($column, WorkshopBoardService::workshopColumns(), true), 403);
+        $order = $this->getJobs()->firstWhere('id', $id);
+        abort_unless($order && in_array($order->status, [WorkOrderStatus::InProgress, WorkOrderStatus::Qc], true), 403);
+
+        try {
+            app(WorkshopBoardService::class)->move($order, $column, $user->id);
+            Notification::make()->success()->title('Đã cập nhật '.$order->code)->send();
+        } catch (\DomainException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+        }
     }
 
     public function orderUrl(WorkOrder $order): string

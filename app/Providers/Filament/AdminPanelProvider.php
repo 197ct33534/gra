@@ -6,7 +6,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
+use App\Filament\GarageDashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -28,22 +28,25 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => config('garage.onboarding_tour_enabled') ? view('filament.onboarding-tour.help-button') : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => config('garage.onboarding_tour_enabled') ? view('filament.onboarding-tour.tour') : '')
+            ->sidebarWidth('15rem')
+            ->sidebarCollapsibleOnDesktop()
+            ->maxContentWidth(\Filament\Support\Enums\Width::Full)
             ->brandName(fn (): string => (string) config('garage.name'))
+            ->brandLogo(fn (): View => view('filament.brand-name'))
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Red,
                 'purple' => Color::Violet,
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
-                Dashboard::class,
+                GarageDashboard::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([])
             ->databaseNotifications()
-            // Robot "Cờ Lê" dẫn đường lần đầu đăng nhập + nút Trợ giúp trên thanh trên cùng để chạy lại.
-            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): View => view('filament.onboarding-tour.help-button'))
-            ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.onboarding-tour.tour'))
             // Bảng danh sách gọn trên điện thoại (App\Filament\Support\PhoneTable).
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): View => view('filament.phone-table-styles'))
             ->middleware([

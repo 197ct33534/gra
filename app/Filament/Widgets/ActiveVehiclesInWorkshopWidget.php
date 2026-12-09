@@ -17,7 +17,7 @@ class ActiveVehiclesInWorkshopWidget extends TableWidget
 
     protected static bool $isLazy = false;
 
-    protected int|string|array $columnSpan = 1;
+    protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {
@@ -39,7 +39,7 @@ class ActiveVehiclesInWorkshopWidget extends TableWidget
                         $record->vehicle?->customer?->phone,
                         'Thợ: '.$record->leadTechnicianName(),
                         $record->created_at !== null
-                            ? 'Nhận '.$record->created_at->timezone((string) config('garage.timezone'))->format('H:i d/m')
+                            ? 'Nhận '.$record->created_at->timezone((string) config('garage.timezone'))->format('H:i d/m/Y')
                             : null,
                     ])),
                 TextColumn::make('vehicle.customer.name')

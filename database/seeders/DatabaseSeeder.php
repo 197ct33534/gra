@@ -67,6 +67,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->workOrders = app(WorkOrderService::class);
         $this->wipe();
+        $previousTime = Carbon::getTestNow();
 
         try {
             DB::transaction(function (): void {
@@ -82,11 +83,14 @@ class DatabaseSeeder extends Seeder
                 $this->scenarioSantafeWaitingParts();
                 $this->scenarioMazdaCustomerPartsAndSubcontract();
 
+                if (config('garage.preview')) {
+                    $this->seedPreviewOperations();
+                }
                 $this->settleOpeningStock();
                 $this->settleMessages();
             });
         } finally {
-            Carbon::setTestNow();
+            Carbon::setTestNow($previousTime);
             Auth::guard()->forgetUser();
         }
     }
@@ -126,6 +130,52 @@ class DatabaseSeeder extends Seeder
     // ------------------------------------------------------------------
     // Nhân sự, danh mục
     // ------------------------------------------------------------------
+
+    private function seedPreviewOperations(): void
+    {
+        $advisor = $this->users['sa1']->id;
+        $today = Carbon::now(self::TIMEZONE);
+        $appointments = app(\App\Services\AppointmentService::class);
+        $vehicles = Vehicle::query()->whereIn('license_plate', [
+            '51F-246.81', '51H-102.37', '51D-556.12', '30K-812.45', '51G-377.90',
+        ])->orderBy('id')->get();
+
+        foreach ($vehicles as $i => $vehicle) {
+            $slot = $today->copy()->addDays($i >= 3 ? 1 : 0)->setTime([8, 14, 16, 9, 11][$i], 0);
+            $appointment = $appointments->create([
+                'vehicle_id' => $vehicle->id,
+                'customer_id' => $vehicle->customer_id,
+                'scheduled_start' => $slot->utc(),
+                'customer_request' => 'Website · '.['Kiểm tra phanh', 'Thay dầu máy', 'Đèn báo động cơ', 'Kiểm tra điều hòa', 'Kiểm tra ắc quy'][$i],
+            ], $advisor);
+            if ($i === 0) {
+                $appointments->checkIn($appointment, $advisor)->update(['promised_at' => $today->copy()->addHours(3)->utc()]);
+            } elseif ($i === 4) {
+                $appointments->cancel($appointment, 'Khách đổi kế hoạch đi công tác.');
+            }
+        }
+
+        foreach ([WorkOrderStatus::Diagnosing, WorkOrderStatus::CustomerApproved, WorkOrderStatus::Qc] as $i => $status) {
+            $vehicle = Vehicle::query()->where('license_plate', ['62C-145.67', '51K-209.14', '51H-660.18'][$i])->firstOrFail();
+            $order = $this->createOrder($vehicle, 'sa2', $vehicle->current_odo + 50, [['service', 'BD-5K', 1, 'tech1']], [
+                'customer_request' => ['Kiểm tra tiếng ồn khi khởi động', 'Bảo dưỡng trước chuyến đi', 'Kiểm tra sau bảo dưỡng'][$i],
+                'promised_at' => $today->copy()->addHours(2 + $i),
+                'status' => WorkOrderStatus::Diagnosing,
+            ]);
+            if ($status !== WorkOrderStatus::Diagnosing) {
+                $this->workOrders->approveWorkOrder($order, $this->users['sa2']->id);
+                $order->refresh()->update(['status' => $status]);
+            }
+        }
+
+        $supplier = \App\Models\Supplier::create([
+            'name' => 'Phụ tùng An Dân', 'code' => 'NCC-AD', 'payment_terms_days' => 30, 'is_active' => true,
+        ]);
+        $part = Part::where('sku', 'CAST-5W30')->firstOrFail();
+        app(\App\Services\PurchasingService::class)->receiveGoods($supplier, [
+            ['part_id' => $part->id, 'quantity' => 20, 'unit_cost' => $part->cost_price],
+        ], $this->users['admin']->id, invoiceNo: 'AD-'.$today->format('ymd'), invoiceDate: $today->copy()->startOfDay());
+    }
 
     private function seedUsers(): void
     {
@@ -307,7 +357,7 @@ class DatabaseSeeder extends Seeder
         ], 'Bảo dưỡng 80k sớm, gầm có tiếng lục cục khi qua gờ.', PaymentMethod::BankTransfer);
 
         // Hôm nay 85.000 km: bảo dưỡng lớn + làm luôn rotuyn đã hoãn. Đã thu đủ, xe chờ khách lấy.
-        $today = $this->todayAt(7, 45);
+        $today = $this->pastTime(7, 45, 60);
         $order = $this->at($today, fn (): WorkOrder => $this->createOrder($vios, 'sa1', 85000, [
             ['service', 'BD-40K', 1, 'tech1'],
             ['part', 'CAST-5W30', 4, 'tech1'],
@@ -323,8 +373,8 @@ class DatabaseSeeder extends Seeder
             'promised_at' => $this->todayAt(16, 0),
         ]));
         $this->at($today->copy()->addMinutes(20), fn (): array => $this->workOrders->approveWorkOrder($order, $this->users['sa1']->id));
-        $this->at($this->todayAt(8, 30), fn (): bool => $order->refresh()->update(['status' => WorkOrderStatus::InProgress]));
-        $this->at($this->todayAt(11, 15), fn () => $this->workOrders->issueInvoice($order->refresh(), PaymentMethod::BankTransfer, (float) $order->final_amount, 'Khách chuyển khoản đủ, chờ lấy xe chiều.'));
+        $this->at($this->pastTime(8, 30, 20), fn (): bool => $order->refresh()->update(['status' => WorkOrderStatus::InProgress]));
+        $this->at($this->pastTime(11, 15, 1), fn () => $this->workOrders->issueInvoice($order->refresh(), PaymentMethod::BankTransfer, (float) $order->final_amount, 'Khách chuyển khoản đủ, chờ lấy xe chiều.'));
     }
 
     // ------------------------------------------------------------------
@@ -404,13 +454,16 @@ class DatabaseSeeder extends Seeder
             if ($date->copy()->setTime(16, 40)->gt($now)) {
                 $date->subMonthNoOverflow();
             }
+            if (config('garage.preview')) {
+                $date = $now->copy()->subDays(count($visits) - $index)->setTime(8 + $index % 3, 15);
+            }
             $order = $this->deliveredVisit($vehicles[$key], $date, $odo, $advisor, $items, $request, $method);
 
             if ($score !== null) {
                 $order->update([
                     'feedback_score' => $score,
-                    'feedback_comment' => $score >= 5 ? 'Làm nhanh, báo giá rõ ràng.' : ($score === 3 ? 'Chờ lấy xe hơi lâu so với hẹn.' : null),
-                    'feedback_at' => $date->copy()->addDay()->utc(),
+                    'feedback_comment' => $score >= 5 ? 'Đã được tư vấn về '.mb_strtolower(rtrim($request, '.')).'.' : ($score === 3 ? 'Chờ lấy xe hơi lâu so với hẹn.' : null),
+                    'feedback_at' => $date->copy()->addDay()->min($now)->utc(),
                 ]);
             }
         }
@@ -450,7 +503,7 @@ class DatabaseSeeder extends Seeder
         $this->at($start->copy()->addHours(5), fn (): array => $this->workOrders->approveWorkOrder($order, $this->users['sa2']->id));
         $this->at($start->copy()->addDay()->setTime(8, 0), fn (): bool => $order->refresh()->update(['status' => WorkOrderStatus::InProgress]));
 
-        $issueAt = $this->todayAt(9, 30);
+        $issueAt = $this->pastTime(9, 30, 6);
         $this->at($issueAt, fn () => $this->workOrders->issueInvoice($order->refresh(), PaymentMethod::Insurance, 0, 'Chờ PVI giải ngân theo hồ sơ PVI-HCM-2026-08812.', InvoicePayer::Insurance));
         $this->at($issueAt->copy()->addMinutes(5), fn () => $this->workOrders->issueInvoice($order->refresh(), PaymentMethod::BankTransfer, 0, 'Khấu trừ 500.000 đ + đánh bóng 1.200.000 đ. Khách quét QR khi lấy xe.'));
         app(CustomerPortalService::class)->ensureStatusToken($order->refresh());
@@ -520,7 +573,7 @@ class DatabaseSeeder extends Seeder
     private function scenarioMazdaCustomerPartsAndSubcontract(): void
     {
         $mazda = $this->vehicle('Phan Mỹ Linh', '0933445566', '51K-555.22', 'Mazda', '3', 2022, 35000);
-        $start = $this->todayAt(8, 10);
+        $start = $this->pastTime(8, 10, 45);
 
         $order = $this->at($start, fn (): WorkOrder => $this->createOrder($mazda, 'sa1', 35200, [
             // Khách mang can nhớt 4L: không tính tiền, không trừ kho, gara không bảo hành phụ tùng.
@@ -586,7 +639,7 @@ class DatabaseSeeder extends Seeder
             ->each(fn (CustomerMessage $message): bool => $message->forceFill([
                 'status' => CustomerMessageStatus::Sent,
                 'sent_at' => $message->scheduled_at ?? $message->created_at,
-                'provider_message_id' => 'demo-'.$message->id,
+                'provider_message_id' => 'VT-'.$message->id,
                 'attempts' => 1,
             ])->saveQuietly());
     }
@@ -703,18 +756,24 @@ class DatabaseSeeder extends Seeder
      */
     private function at(Carbon $at, callable $callback): mixed
     {
+        $previousTime = Carbon::getTestNow();
         Carbon::setTestNow($at->copy()->utc());
 
         try {
             return $callback();
         } finally {
-            Carbon::setTestNow();
+            Carbon::setTestNow($previousTime);
         }
     }
 
     private function ago(int $months, int $day): Carbon
     {
         return Carbon::now(self::TIMEZONE)->subMonthsNoOverflow($months)->day(max(1, $day))->setTime(8, 30);
+    }
+
+    private function pastTime(int $hour, int $minute, int $lead): Carbon
+    {
+        return $this->todayAt($hour, $minute)->min(Carbon::now(self::TIMEZONE)->subMinutes($lead));
     }
 
     private function todayAt(int $hour, int $minute): Carbon

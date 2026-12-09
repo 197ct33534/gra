@@ -219,7 +219,7 @@ class RetentionAndBankTest extends TestCase
         $this->actingAs($advisor)
             ->get(CustomerCare::getUrl())
             ->assertOk()
-            ->assertSee('Đang chạy giả lập')
+            ->assertDontSee('Đang chạy giả lập')
             ->assertSee('51G-246.80')
             ->assertSee('Quá hạn')
             ->assertSee('Chưa nhắc');

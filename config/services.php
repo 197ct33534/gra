@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'telegram_booking' => [
+        'token' => env('TELEGRAM_BOOKING_BOT_TOKEN'),
+        'chat_id' => env('TELEGRAM_BOOKING_CHAT_ID'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

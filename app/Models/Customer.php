@@ -48,6 +48,11 @@ class Customer extends Model
         ];
     }
 
+    public function workOrders(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    {
+        return $this->hasManyThrough(WorkOrder::class, Vehicle::class);
+    }
+
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class);

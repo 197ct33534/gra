@@ -4,6 +4,9 @@
     @php($ap = $report['ap'])
     @php($pnl = $report['pnl'])
 
+    <div>
+        <x-filament::button icon="heroicon-o-arrow-down-tray" wire:click="exportPdf">Xuất báo cáo PDF</x-filament::button>
+    </div>
     <style>
         .fr-table { width: 100%; border-collapse: collapse; font-size: 14px; }
         .fr-table th, .fr-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; }
@@ -12,11 +15,11 @@
         .fr-stat { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: 12px; }
         .fr-stat .lbl { font-size: 12px; opacity: .7; }
         .fr-stat .val { font-size: 18px; font-weight: 700; margin-top: 4px; }
-        .fr-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+        .fr-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
     </style>
 
     <x-filament::section icon="heroicon-o-clock">
-        <x-slot name="heading">Aging công nợ phải thu — tổng {{ \App\Filament\Pages\FinancialReports::money($aging['total']) }}</x-slot>
+        <x-slot name="heading">Tuổi nợ phải thu — tổng {{ \App\Filament\Pages\FinancialReports::money($aging['total']) }}</x-slot>
         <div class="fr-grid">
             @foreach ($aging['buckets'] as $bucket)
                 <div class="fr-stat">
@@ -56,7 +59,7 @@
     </x-filament::section>
 
     <x-filament::section icon="heroicon-o-truck">
-        <x-slot name="heading">Aging công nợ phải trả NCC — tổng {{ \App\Filament\Pages\FinancialReports::money($ap['total']) }}</x-slot>
+        <x-slot name="heading">Tuổi nợ phải trả NCC — tổng {{ \App\Filament\Pages\FinancialReports::money($ap['total']) }}</x-slot>
         <div class="fr-grid">
             @foreach ($ap['buckets'] as $bucket)
                 <div class="fr-stat">
@@ -93,7 +96,7 @@
     </x-filament::section>
 
     <x-filament::section icon="heroicon-o-chart-bar">
-        <x-slot name="heading">P&L tháng (xe đã bàn giao)</x-slot>
+        <x-slot name="heading">Lãi lỗ tháng (xe đã bàn giao)</x-slot>
         <div class="fr-toolbar">
             <label for="fr-month" style="font-weight:600">Tháng</label>
             <x-filament::input.wrapper style="min-width:160px">
@@ -103,19 +106,19 @@
                     @endforeach
                 </x-filament::input.select>
             </x-filament::input.wrapper>
-            <x-filament::button wire:click="exportSalesCsv" color="gray" icon="heroicon-o-arrow-down-tray">
+            <x-filament::button wire:click="exportSalesCsv" icon="heroicon-o-arrow-down-tray">
                 CSV bán hàng
             </x-filament::button>
-            <x-filament::button wire:click="exportPurchaseCsv" color="gray" icon="heroicon-o-arrow-down-tray">
+            <x-filament::button wire:click="exportPurchaseCsv" icon="heroicon-o-arrow-down-tray">
                 CSV mua hàng
             </x-filament::button>
         </div>
         <div class="fr-grid">
             <div class="fr-stat"><div class="lbl">Số xe giao</div><div class="val">{{ $pnl['cars'] }}</div></div>
-            <div class="fr-stat"><div class="lbl">Doanh thu RO</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_revenue']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Doanh thu lệnh sửa chữa</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_revenue']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Tiền công</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_labor']) }}</div></div>
-            <div class="fr-stat"><div class="lbl">Tiền PT</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_parts']) }}</div></div>
-            <div class="fr-stat"><div class="lbl">Giá vốn (COGS)</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_cogs']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Tiền phụ tùng</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_parts']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Giá vốn</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_cogs']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Lãi gộp</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_gross_profit']) }}</div></div>
             <div class="fr-stat"><div class="lbl">HĐ phát hành</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['invoice_billed']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Đã thu trong kỳ</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['invoice_collected']) }}</div></div>

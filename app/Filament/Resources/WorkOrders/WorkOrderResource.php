@@ -615,18 +615,20 @@ class WorkOrderResource extends Resource
                     ->visibleFrom('md')
                     ->searchable(),
                 TextColumn::make('reception_odo')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('ODO tiếp nhận')
                     ->numeric(decimalPlaces: 0, locale: 'vi')
                     ->suffix(' km')
                     ->visibleFrom('md')
                     ->sortable(),
                 TextColumn::make('lift_bay')
+                    ->toggleable()
                     ->label('Cầu nâng')
                     ->visibleFrom('md')
                     ->placeholder('—'),
                 TextColumn::make('promised_at')
                     ->label('Hẹn giao')
-                    ->dateTime('H:i d/m')
+                    ->dateTime('H:i d/m/Y')->timezone(config('garage.timezone'))
                     ->placeholder('—')
                     ->color(fn (WorkOrder $record): string => $record->promised_at?->isPast() && $record->status !== WorkOrderStatus::Delivered ? 'danger' : 'gray')
                     ->visibleFrom('md')
@@ -651,6 +653,7 @@ class WorkOrderResource extends Resource
                     ->formatStateUsing(fn (WorkOrderStatus $state): string => $state->getLabel())
                     ->color(fn (WorkOrderStatus $state): string => $state->getColor()),
                 IconColumn::make('needs_restock')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Thiếu hàng')
                     ->visibleFrom('md')
                     ->boolean()
@@ -725,7 +728,7 @@ class WorkOrderResource extends Resource
 
         if ($record->promised_at !== null) {
             $late = $record->promised_at->isPast() && $record->status !== WorkOrderStatus::Delivered;
-            $time = e($record->promised_at->timezone((string) config('garage.timezone'))->format('H:i d/m'));
+            $time = e($record->promised_at->timezone((string) config('garage.timezone'))->format('H:i d/m/Y'));
             $promise = new HtmlString($late ? '<span style="color:#dc2626;font-weight:600">Trễ hẹn '.$time.'</span>' : 'Hẹn '.$time);
         }
 
@@ -762,7 +765,7 @@ class WorkOrderResource extends Resource
     {
         return Action::make('copyQuoteLink')
             ->authorize(fn (): bool => self::isOfficeUser())
-            ->label('Link duyệt BG (KH)')
+            ->label('Liên kết duyệt báo giá')
             ->icon(Heroicon::OutlinedLink)
             ->color('purple')
             ->visible(fn (WorkOrder $record): bool => in_array($record->status, [

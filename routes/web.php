@@ -12,7 +12,7 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return view('public.home', ['garage' => config('garage')]);
 });
 
 Route::get('/quote/{token}', [PublicQuoteController::class, 'show'])->name('public.quote.show');

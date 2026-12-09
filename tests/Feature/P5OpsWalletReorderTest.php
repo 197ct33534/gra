@@ -82,7 +82,7 @@ class P5OpsWalletReorderTest extends TestCase
         Livewire::test(FinancialReports::class)
             ->assertOk()
             ->call('exportSalesCsv')
-            ->assertFileDownloaded('so-ban-hang-'.$month.'.csv');
+            ->assertFileDownloaded('so-ban-hang-'.$month.'-'.now(config('garage.timezone'))->format('d-m-Y').'.csv');
     }
 
     public function test_wallet_deposit_and_apply_to_invoice(): void

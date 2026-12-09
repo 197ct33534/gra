@@ -36,6 +36,11 @@ use UnitEnum;
 
 class StocktakeResource extends Resource
 {
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation() && (! config('garage.preview') || static::getModel()::query()->exists());
+    }
+
     protected static ?string $model = Stocktake::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
@@ -81,7 +86,7 @@ class StocktakeResource extends Resource
                         ->disabled()
                         ->dehydrated(),
                     TextInput::make('system_quantity')
-                        ->label('Tồn HT')
+                        ->label('Tồn hệ thống')
                         ->disabled()
                         ->dehydrated(),
                     TextInput::make('counted_quantity')
@@ -121,7 +126,7 @@ class StocktakeResource extends Resource
                 ->schema([
                     TextEntry::make('part.sku')->label('SKU'),
                     TextEntry::make('part.name')->label('Tên'),
-                    TextEntry::make('system_quantity')->label('HT'),
+                    TextEntry::make('system_quantity')->label('Tồn hệ thống'),
                     TextEntry::make('counted_quantity')->label('Đếm')->placeholder('—'),
                     TextEntry::make('difference')->label('Lệch')->placeholder('—'),
                     TextEntry::make('line_value')

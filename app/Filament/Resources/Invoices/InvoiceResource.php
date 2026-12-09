@@ -53,7 +53,7 @@ class InvoiceResource extends Resource
 
     protected static ?string $modelLabel = 'hóa đơn';
 
-    protected static ?string $pluralModelLabel = 'hóa đơn';
+    protected static ?string $pluralModelLabel = 'Hóa đơn & công nợ';
 
     public static function canCreate(): bool
     {
@@ -93,6 +93,7 @@ class InvoiceResource extends Resource
                     // Điện thoại: các cột lệnh / bên trả / tiền / ngày bị ẩn nên ghi gọn dưới số hóa đơn.
                     ->description(fn (Invoice $record): Htmlable => self::phoneSummary($record)),
                 TextColumn::make('workOrder.code')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Lệnh sửa chữa')
                     ->description(fn (Invoice $record): string => $record->workOrder?->vehicle?->license_plate ?? '')
                     ->url(fn (Invoice $record): ?string => $record->workOrder !== null
@@ -139,6 +140,7 @@ class InvoiceResource extends Resource
                     })
                     ->visibleFrom('md'),
                 TextColumn::make('created_at')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Ngày lập')
                     ->dateTime('d/m/Y')
                     ->description(fn (Invoice $record): ?string => self::debtAgeLabel($record))
@@ -318,7 +320,7 @@ class InvoiceResource extends Resource
     public static function creditNoteAction(): Action
     {
         return Action::make('creditNote')
-            ->label('Credit note / hoàn tiền')
+            ->label('Điều chỉnh giảm / hoàn tiền')
             ->icon(Heroicon::OutlinedReceiptRefund)
             ->color('danger')
             ->visible(fn (Invoice $record): bool => (float) $record->paid_amount > 0 && (User::current()?->isAdmin() ?? false))

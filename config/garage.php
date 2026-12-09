@@ -1,12 +1,22 @@
 <?php
 
 return [
-    'name' => env('GARAGE_NAME', 'Gara Ô tô Đức Phát'),
+    'preview' => env('GARAGE_PREVIEW', false),
+    'bank_simulation' => env('GARAGE_BANK_SIMULATION', false),
+    'public_services' => [
+        'maintenance' => 'Bảo dưỡng định kỳ',
+        'repair' => 'Sửa chữa gầm, máy, điện',
+        'bodywork' => 'Đồng sơn',
+    ],
+    'public_maps_url' => env('GARAGE_PUBLIC_MAPS_URL'),
+    'public_hours' => env('GARAGE_PUBLIC_HOURS'),
+    'onboarding_tour_enabled' => env('GARAGE_ONBOARDING_TOUR_ENABLED', false),
+    'name' => env('GARAGE_NAME', 'Vĩnh Thịnh'),
     'address' => env('GARAGE_ADDRESS', 'Số 123 Đường Xe Hơi, Quận 7, TP. Hồ Chí Minh'),
     'hotline' => env('GARAGE_HOTLINE', '0901234567'),
     'bank_id' => env('GARAGE_BANK_ID', 'MB'),
     'account_no' => env('GARAGE_ACCOUNT_NO', '0901234567'),
-    'account_name' => env('GARAGE_ACCOUNT_NAME', 'GARA O TO DUC PHAT'),
+    'account_name' => env('GARAGE_ACCOUNT_NAME', 'GARAGE VINH THINH'),
     'warranty_terms' => env('GARAGE_WARRANTY', 'Bảo hành phụ tùng 06 tháng hoặc 10.000 km tùy điều kiện nào đến trước.'),
     // Alias cũ: một số view/PDF còn đọc config('garage.warranty') dạng chuỗi.
     'warranty' => env('GARAGE_WARRANTY', 'Bảo hành phụ tùng 06 tháng hoặc 10.000 km tùy điều kiện nào đến trước.'),

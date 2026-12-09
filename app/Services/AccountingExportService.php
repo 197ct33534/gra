@@ -18,7 +18,7 @@ class AccountingExportService
             ->orderBy('id')
             ->get();
 
-        $filename = 'so-ban-hang-'.$month.'.csv';
+        $filename = 'so-ban-hang-'.$month.'-'.now(config('garage.timezone'))->format('d-m-Y').'.csv';
 
         return response()->streamDownload(function () use ($invoices): void {
             $out = fopen('php://output', 'w');
@@ -58,7 +58,7 @@ class AccountingExportService
             ->orderBy('id')
             ->get();
 
-        $filename = 'so-mua-hang-'.$month.'.csv';
+        $filename = 'so-mua-hang-'.$month.'-'.now(config('garage.timezone'))->format('d-m-Y').'.csv';
 
         return response()->streamDownload(function () use ($bills): void {
             $out = fopen('php://output', 'w');

@@ -27,4 +27,7 @@ return [
 
     ],
 
+    'result_count' => ':count kết quả',
+    'loading' => 'Đang tải…',
+    'columns' => ['icon' => ['boolean' => ['false' => 'Không', 'true' => 'Có']]],
 ];

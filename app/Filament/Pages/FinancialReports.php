@@ -22,9 +22,9 @@ class FinancialReports extends Page
 
     protected static ?int $navigationSort = 5;
 
-    protected static ?string $navigationLabel = 'Aging AR & P&L';
+    protected static ?string $navigationLabel = 'Tuổi nợ và lãi lỗ';
 
-    protected static ?string $title = 'Công nợ theo tuổi & P&L tháng';
+    protected static ?string $title = 'Tuổi nợ và lãi lỗ';
 
     protected static ?string $slug = 'financial-reports';
 
@@ -76,6 +76,22 @@ class FinancialReports extends Page
     public static function money(float $amount): string
     {
         return VietnameseMoney::format($amount);
+    }
+
+    public function exportPdf(): StreamedResponse
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->validate(['month' => ['required', 'date_format:Y-m']]);
+        $date = now(config('garage.timezone'));
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.financial-summary', [
+            'month' => $this->month,
+            'date' => $date,
+            'report' => $this->getReport(),
+        ]);
+
+        return response()->streamDownload(fn () => print($pdf->output()),
+            'bao-cao-tai-chinh-'.$this->month.'-'.$date->format('d-m-Y').'.pdf',
+            ['Content-Type' => 'application/pdf']);
     }
 
     public function exportSalesCsv(): StreamedResponse

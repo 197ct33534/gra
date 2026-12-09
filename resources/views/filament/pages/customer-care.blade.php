@@ -15,12 +15,7 @@
         .cc-body { max-width: 520px; white-space: normal; }
     </style>
 
-    @if (\App\Filament\Pages\CustomerCare::isSimulated())
-        <x-filament::section compact icon="heroicon-o-beaker" icon-color="warning">
-            <x-slot name="heading">Đang chạy giả lập — tin không gửi thật cho khách</x-slot>
-            Tin "đã gửi" chỉ được ghi vào log. Khi có tài khoản Zalo ZNS hoặc SMS brandname, đổi <code>GARAGE_MESSAGING_DRIVER</code> trong <code>.env</code>.
-        </x-filament::section>
-    @endif
+
 
     <x-filament::section icon="heroicon-o-bell-alert">
         <x-slot name="heading">Xe đến hạn / sắp đến hạn bảo dưỡng ({{ $due->count() }})</x-slot>
@@ -97,12 +92,12 @@
                 <tbody>
                     @forelse ($messages as $message)
                         <tr wire:key="msg-{{ $message->id }}">
-                            <td class="hide-phone">{{ $message->created_at->timezone($timezone)->format('H:i d/m') }}</td>
+                            <td class="hide-phone">{{ $message->created_at->timezone($timezone)->format('H:i d/m/Y') }}</td>
                             <td>
                                 {{ $message->customer?->name }}
                                 <div class="cc-muted">{{ $message->phone }} · {{ strtoupper($message->channel) }}</div>
                                 {{-- Điện thoại: các cột Thời gian / Loại / Nội dung bị ẩn nên ghi gọn ở đây. --}}
-                                <div class="phone-only cc-muted">{{ $message->created_at->timezone($timezone)->format('H:i d/m') }} · {{ $message->type->getLabel() }}</div>
+                                <div class="phone-only cc-muted">{{ $message->created_at->timezone($timezone)->format('H:i d/m/Y') }} · {{ $message->type->getLabel() }}</div>
                             </td>
                             <td class="hide-phone">{{ $message->type->getLabel() }}</td>
                             <td class="cc-body hide-phone">{{ $message->body }}</td>

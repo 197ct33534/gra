@@ -20,7 +20,7 @@
                     <div class="tc-code">Đang làm: {{ $open->workOrder?->code }}</div>
                     <div class="tc-muted">
                         Xe {{ $open->workOrder?->vehicle?->license_plate }} —
-                        bắt đầu {{ $open->started_at?->timezone($tz)->format('H:i d/m') }}
+                        bắt đầu {{ $open->started_at?->timezone($tz)->format('H:i d/m/Y') }}
                     </div>
                 </div>
                 <x-filament::button color="danger" wire:click="stopClock" wire:confirm="Dừng chấm công lệnh này?">
@@ -45,7 +45,7 @@
                         <div class="tc-muted">
                             {{ $order->status->getLabel() }}
                             @if ($order->promised_at)
-                                · hẹn {{ $order->promised_at->timezone($tz)->format('H:i d/m') }}
+                                · hẹn {{ $order->promised_at->timezone($tz)->format('H:i d/m/Y') }}
                             @endif
                             · {{ $order->vehicle?->customer?->name }}
                         </div>

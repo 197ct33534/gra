@@ -23,7 +23,7 @@ class ListBankTransactions extends ListRecords
                 ->label('Giả lập chuyển khoản')
                 ->icon(Heroicon::OutlinedBeaker)
                 ->color('gray')
-                ->visible(fn (): bool => ! app()->isProduction())
+                ->visible(fn (): bool => app()->environment(['local', 'dev']) && config('garage.bank_simulation') && ! config('garage.preview'))
                 ->schema([
                     TextInput::make('content')
                         ->label('Nội dung chuyển khoản')

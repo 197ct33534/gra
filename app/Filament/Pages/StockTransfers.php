@@ -18,13 +18,18 @@ use UnitEnum;
 
 class StockTransfers extends Page
 {
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation() && Branch::query()->where('is_active', true)->count() > 1;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTruck;
 
     protected static string|UnitEnum|null $navigationGroup = 'Kho & dịch vụ';
 
     protected static ?int $navigationSort = 6;
 
-    protected static ?string $navigationLabel = 'Chuyển kho CN';
+    protected static ?string $navigationLabel = 'Điều chuyển kho liên chi nhánh';
 
     protected static ?string $title = 'Điều chuyển kho liên chi nhánh';
 

@@ -54,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Filament\Forms\Components\DateTimePicker::configureUsing(function ($picker): void {
+            $picker->native(false)->displayFormat(fn () => $picker->hasTime() ? 'd/m/Y H:i' : 'd/m/Y');
+        });
+
         // Đặt ở đây (không phải bootstrap/app.php) vì lúc cấu hình middleware .env chưa được nạp.
         $trustedProxies = config('app.trusted_proxies');
         if (is_string($trustedProxies) && $trustedProxies !== '') {

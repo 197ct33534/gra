@@ -34,6 +34,11 @@ use UnitEnum;
 
 class CashSessionResource extends Resource
 {
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation() && (! config('garage.preview') || static::getModel()::query()->exists());
+    }
+
     protected static ?string $model = CashSession::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCurrencyDollar;
@@ -46,7 +51,7 @@ class CashSessionResource extends Resource
 
     protected static ?string $modelLabel = 'ca quỹ';
 
-    protected static ?string $pluralModelLabel = 'ca quỹ';
+    protected static ?string $pluralModelLabel = 'Sổ quỹ tiền mặt';
 
     public static function canCreate(): bool
     {
@@ -89,7 +94,7 @@ class CashSessionResource extends Resource
             RepeatableEntry::make('movements')
                 ->label('Biến động')
                 ->schema([
-                    TextEntry::make('occurred_at')->label('Lúc')->dateTime('d/m H:i'),
+                    TextEntry::make('occurred_at')->label('Lúc')->dateTime('d/m/Y H:i'),
                     TextEntry::make('direction')->label('Chiều')->badge(),
                     TextEntry::make('category')->label('Loại')->badge(),
                     TextEntry::make('amount')->label('Số tiền')->formatStateUsing(fn (mixed $s): string => VietnameseMoney::format($s)),

@@ -39,6 +39,11 @@ use UnitEnum;
 
 class PurchaseOrderResource extends Resource
 {
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation() && (! config('garage.preview') || static::getModel()::query()->exists());
+    }
+
     protected static ?string $model = PurchaseOrder::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
