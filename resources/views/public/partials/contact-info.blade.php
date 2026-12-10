@@ -1,10 +1,10 @@
+@if ($site['has_contact'])
 <div class="details">
-    <strong>{{ $site['address'] ?: 'Địa chỉ · chờ cập nhật' }}</strong>
-    <span>{{ $site['hours'] ?: 'Giờ mở cửa · chờ cập nhật' }}</span>
+    @if ($site['address'])<strong>{{ $site['address'] }}</strong>@endif
+    @if ($site['hours'])<span>Giờ mở cửa · {{ $site['hours'] }}</span>@endif
     @include('public.partials.contact-links')
     @if ($site['maps'])
         <a href="{{ $site['maps'] }}">Chỉ đường trên Google Maps ↗</a>
-    @else
-        <span>Chỉ đường · chờ vị trí gara</span>
     @endif
 </div>
+@endif

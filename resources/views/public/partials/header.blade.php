@@ -1,3 +1,6 @@
+@if ($site['sample'])
+    <div class="sample-notice">Bản demo · Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</div>
+@endif
 <header class="site-header">
     <div class="wrap">
         <a class="wordmark" href="{{ url('/') }}"><span class="wordmark-box">{{ $garage['name'] }}</span></a>
@@ -9,8 +12,6 @@
         <div class="tools">
             @if ($site['phone'])
                 <a class="phone" href="tel:{{ preg_replace('/[^+0-9]/', '', $site['phone']) }}">{{ $site['phone'] }}</a>
-            @else
-                <small class="phone">Hotline · chờ cập nhật</small>
             @endif
             <a class="btn btn-primary btn-sm" href="{{ $book }}">Đặt lịch</a>
             <button type="button" id="toggle" aria-expanded="false" aria-controls="navigation" aria-label="Menu">☰</button>

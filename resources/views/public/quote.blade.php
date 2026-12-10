@@ -27,7 +27,10 @@
 <div class="wrap">
     <div class="card">
         <h1>{{ $garage['name'] }}</h1>
-        <p class="muted">{{ $garage['address'] }} · {{ $garage['hotline'] }}</p>
+        @php($site = \App\Support\Showroom::data())
+        @if ($site['address'] || $site['phone'])
+            <p class="muted">{{ implode(' · ', array_filter([$site['address'], $site['phone']])) }}</p>
+        @endif
         <p><strong>Báo giá {{ $order->code }}</strong></p>
         <p class="muted">
             Xe {{ $order->vehicle?->license_plate }} —

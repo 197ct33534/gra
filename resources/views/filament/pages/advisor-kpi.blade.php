@@ -18,11 +18,11 @@
                 @endforeach
             </x-filament::input.select>
         </x-filament::input.wrapper>
-        <span class="ak-muted">Conversion = RO đã duyệt / RO đã báo giá trong tháng tạo lệnh. Doanh thu theo xe bàn giao trong tháng.</span>
+        <span class="ak-muted">Tỷ lệ duyệt = RO đã duyệt / RO đã báo giá trong tháng tạo lệnh. Doanh thu theo xe bàn giao trong tháng.</span>
     </div>
 
     <x-filament::section>
-        {{-- Điện thoại (< 768px): chỉ giữ Cố vấn · Conversion · Doanh thu; cột khác có class hide-phone. --}}
+        {{-- Điện thoại (< 768px): chỉ giữ Cố vấn · Tỷ lệ duyệt · Doanh thu; cột khác có class hide-phone. --}}
         <div style="overflow-x:auto">
             <table class="ak-table">
                 <thead>
@@ -31,7 +31,7 @@
                     <th class="num hide-phone">RO tạo</th>
                     <th class="num hide-phone">Đã bàn giao</th>
                     <th class="num hide-phone">Đã duyệt</th>
-                    <th class="num">Conversion</th>
+                    <th class="num">Tỷ lệ duyệt</th>
                     <th class="num hide-phone">Xe giao</th>
                     <th class="num">Doanh thu</th>
                     <th class="num hide-phone">Điểm TB</th>

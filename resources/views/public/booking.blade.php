@@ -12,7 +12,7 @@
     $fromHome = request()->query('dich-vu');
     $selectedService = (string) old('service', is_string($fromHome) && array_key_exists($fromHome, $services) ? $fromHome : '');
 
-    $site = config('showroom');
+    $site = \App\Support\Showroom::data();
     $book = $success ? route('public.booking.create') : '#booking-form';
 
     $fieldLabels = [
@@ -169,7 +169,9 @@
                                         <label class="choice">
                                             <input type="radio" name="service" value="{{ $key }}" @checked($selectedService === (string) $key)>
                                             <span><b>{{ $name }}
-                                                <small>{{ ($price = $site['services'][$key]['price']) ? 'Từ '.$price : 'Giá · chờ cập nhật' }}</small>
+                                                @php($item = $site['services'][$key])
+                                                @if (filled($item['price']))<small>Từ {{ $item['price'] }}</small>@endif
+                                                @if (filled($item['duration']))<small>Dự kiến · {{ $item['duration'] }}</small>@endif
                                             </b></span>
                                         </label>
                                     @endforeach
@@ -210,10 +212,12 @@
                         <li><div><strong>Mang xe đến gara</strong><span>Đến đúng giờ đã hẹn để xe được tiếp nhận.</span></div></li>
                     </ol>
                 </div>
+                @if ($site['has_contact'])
                 <div class="aside-info">
                     <h2>Liên hệ {{ $garage['name'] }}</h2>
                     @include('public.partials.contact-info')
                 </div>
+                @endif
             </aside>
         </div>
     </main>

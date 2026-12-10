@@ -168,6 +168,12 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        // Giữ các xe đang làm trong hạn ở bản trình diễn, kể cả khi nạp dữ liệu cuối ngày.
+        WorkOrder::query()
+            ->where('status', '!=', WorkOrderStatus::Delivered)
+            ->where('promised_at', '<', $today->copy()->setTime(18, 0)->max($today->copy()->addHours(2))->utc())
+            ->update(['promised_at' => $today->copy()->addDay()->setTime(17, 0)->utc()]);
+
         $supplier = \App\Models\Supplier::create([
             'name' => 'Phụ tùng An Dân', 'code' => 'NCC-AD', 'payment_terms_days' => 30, 'is_active' => true,
         ]);

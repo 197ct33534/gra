@@ -100,7 +100,9 @@
                                 <div class="phone-only cc-muted">{{ $message->created_at->timezone($timezone)->format('H:i d/m/Y') }} · {{ $message->type->getLabel() }}</div>
                             </td>
                             <td class="hide-phone">{{ $message->type->getLabel() }}</td>
-                            <td class="cc-body hide-phone">{{ $message->body }}</td>
+                            <td class="cc-body hide-phone">
+                                {{ config('garage.preview') ? preg_replace('~https?://(?:localhost|127\.0\.0\.1)(?::\d+)?/\S+~i', 'Liên kết nội bộ', $message->body) : $message->body }}
+                            </td>
                             <td>
                                 <x-filament::badge :color="$message->status->getColor()">{{ $message->status->getLabel() }}</x-filament::badge>
                                 @if ($message->error)

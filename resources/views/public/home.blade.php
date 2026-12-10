@@ -10,7 +10,7 @@
             'desc' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
         ],
     ];
-    $site = config('showroom');
+    $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
     $icons = [
         'maintenance' => 'M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM9 15q0 3 3 3',
@@ -36,27 +36,37 @@
             <p class="hero-lead">Chọn giờ bảo dưỡng, sửa chữa hoặc đồng sơn. Gara gọi lại để chốt lịch trước khi bạn đến.</p>
             <div class="actions">
                 <a class="btn btn-primary" href="{{ $book }}">Đặt lịch ngay →</a>
-                <a class="btn btn-ghost" href="#dich-vu">Xem bảng giá</a>
+                <a class="btn btn-ghost" href="#dich-vu">{{ $site['has_prices'] ? 'Xem bảng giá' : 'Xem dịch vụ' }}</a>
+                @if ($site['phone'])
+                    <a class="btn btn-ghost" href="tel:{{ preg_replace('/[^+0-9]/', '', $site['phone']) }}">Gọi {{ $site['phone'] }}</a>
+                @endif
             </div>
-            <p class="assure">Không cần tài khoản · Duyệt báo giá trực tuyến<br>Bảo hành · {{ $site['stats']['Bảo hành'] ?: 'Chờ cập nhật' }}</p>
-            <strong>{{ $site['address'] ?: 'Địa chỉ · chờ cập nhật' }}</strong>
+            <p class="assure">Không cần tài khoản · Duyệt báo giá trực tuyến
+                @isset($site['stats']['Bảo hành'])<br>Bảo hành · {{ $site['stats']['Bảo hành'] }}@endisset
+            </p>
+            @if ($site['address'])<strong>{{ $site['address'] }}</strong>@endif
         </div>
         <figure>
             <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
-            <figcaption>Giờ mở cửa <b>{{ $site['hours'] ?: 'Chờ cập nhật' }}</b>
-                <span>Đánh giá · {{ $site['stats']['Điểm đánh giá'] ?: 'Chờ cập nhật' }}</span>
-            </figcaption>
+            @if ($site['hours'] || isset($site['stats']['Điểm đánh giá']))
+                <figcaption>
+                    @if ($site['hours'])Giờ mở cửa <b>{{ $site['hours'] }}</b>@endif
+                    @isset($site['stats']['Điểm đánh giá'])<span>Đánh giá · {{ $site['stats']['Điểm đánh giá'] }}</span>@endisset
+                </figcaption>
+            @endif
         </figure>
     </section>
+    @if ($site['stats'])
     <div class="proof">
         <dl class="wrap">
             @foreach ($site['stats'] as $label => $value)
-                <div><dt>{{ $label }}</dt><dd @class(['pending' => !$value])>{{ $value ?: 'Chờ cập nhật' }}</dd></div>
+                <div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>
             @endforeach
         </dl>
     </div>
+    @endif
     <section class="wrap section" id="dich-vu">
-        <p class="eyebrow">Dịch vụ & giá tham khảo</p>
+        <p class="eyebrow">{{ $site['has_prices'] ? 'Dịch vụ & giá tham khảo' : 'Dịch vụ' }}</p>
         <h2>Xe của bạn cần gì?</h2>
         <div class="cards">
             @foreach ($garage['public_services'] as $key => $name)
@@ -66,8 +76,8 @@
                     <h3>{{ $name }}</h3>
                     <p>{{ $serviceDetails[$key]['desc'] }}</p>
                     <ul>@foreach ($item['items'] as $task)<li>{{ $task }}</li>@endforeach</ul>
-                    <small>Dự kiến · {{ $item['duration'] ?: 'Chờ cập nhật' }}</small>
-                    <b>{{ $item['price'] ? 'Từ '.$item['price'] : 'Giá · chờ cập nhật' }}</b>
+                    @if (filled($item['duration']))<small>Dự kiến · {{ $item['duration'] }}</small>@endif
+                    @if (filled($item['price']))<b>Từ {{ $item['price'] }}</b>@endif
                     <a class="btn btn-primary" href="{{ route('public.booking.create', ['dich-vu' => $key]) }}">Đặt lịch <span class="sr-only">{{ $name }}</span>→</a>
                 </article>
             @endforeach
@@ -79,7 +89,10 @@
             <h2>Vì sao chọn {{ $garage['name'] }}?</h2>
             <h3>Chủ động giờ đến</h3><p>Gửi khung giờ thuận tiện và chốt lại với gara qua điện thoại.</p>
             <h3>Xem từng khoản trước khi duyệt</h3><p>Qua liên kết báo giá, bạn có thể xem tiền công và phụ tùng, đồng ý hoặc từ chối.</p>
-            <h3>Theo dõi sau sửa chữa</h3><p>Gara có thể tra cứu lịch sử theo biển số và kiểm tra thời hạn trên phiếu bảo hành.</p>
+            <h3>Theo dõi sau sửa chữa</h3><p>Gara có thể tra cứu lịch sử theo biển số.</p>
+            @isset($site['stats']['Bảo hành'])
+                <h3>Bảo hành</h3><p>{{ $site['stats']['Bảo hành'] }}</p>
+            @endisset
         </div>
     </section>
         {{-- Quy trình đặt lịch --}}
@@ -105,23 +118,27 @@
                 </ol>
             </div>
         </section>
+    @if ($site['reviews'])
     <section class="wrap section" id="danh-gia">
-        <h2>Đánh giá của khách hàng</h2>
+        <h2>{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
         <div class="cards reviews">
             @foreach ($site['reviews'] as $review)
                 <article>
-                    <p>{{ $review['quote'] ?: 'Chờ đánh giá được khách hàng cho phép đăng.' }}</p>
-                    <b>{{ $review['name'] ?: '[Tên khách]' }}</b>
-                    <small>{{ $review['car'] ?: '[Dòng xe]' }} · {{ $review['service'] ?: '[Dịch vụ]' }}</small>
+                    <p>{{ $review['quote'] }}</p>
+                    <b>{{ $review['name'] }}</b>
+                    <small>{{ $review['car'] }} · {{ $review['service'] }}</small>
                 </article>
             @endforeach
         </div>
     </section>
+    @endif
+    @if ($site['has_contact'])
     <section class="reach" id="lien-he">
         <div class="wrap"><div><h2>Liên hệ {{ $garage['name'] }}</h2><a class="btn" href="{{ $book }}">Đặt lịch ngay →</a></div>
             @include('public.partials.contact-info')
         </div>
     </section>
+    @endif
 </main>
 @include('public.partials.footer')
 </body>

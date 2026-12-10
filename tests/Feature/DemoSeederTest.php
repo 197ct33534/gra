@@ -29,6 +29,10 @@ class DemoSeederTest extends TestCase
     {
         parent::setUp();
 
+        if ($this->name() === 'test_preview_has_no_overdue_vehicles_on_the_board') {
+            config(['garage.preview' => true]);
+        }
+
         $this->seedDemoAt('2026-10-21 18:00:00');
     }
 
@@ -51,6 +55,13 @@ class DemoSeederTest extends TestCase
         Carbon::setTestNow();
 
         parent::tearDown();
+    }
+
+    public function test_preview_has_no_overdue_vehicles_on_the_board(): void
+    {
+        $open = WorkOrder::query()->where('status', '!=', WorkOrderStatus::Delivered);
+        $this->assertTrue($open->exists());
+        $this->assertFalse($open->where('promised_at', '<', now()->utc())->exists());
     }
 
     private function vehicle(string $plate): Vehicle
