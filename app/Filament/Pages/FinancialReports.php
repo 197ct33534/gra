@@ -2,15 +2,26 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Branch;
+use App\Models\OperatingExpense;
 use App\Models\User;
 use App\Services\AccountingExportService;
 use App\Services\FinancialReportService;
 use App\Services\PayrollService;
+use App\Support\ReportWorkbook;
 use App\Support\VietnameseMoney;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
@@ -22,9 +33,9 @@ class FinancialReports extends Page
 
     protected static ?int $navigationSort = 5;
 
-    protected static ?string $navigationLabel = 'Tuổi nợ và lãi lỗ';
+    protected static ?string $navigationLabel = 'Tuổi nợ và lãi gộp';
 
-    protected static ?string $title = 'Tuổi nợ và lãi lỗ';
+    protected static ?string $title = 'Tuổi nợ và lãi gộp';
 
     protected static ?string $slug = 'financial-reports';
 
@@ -60,7 +71,12 @@ class FinancialReports extends Page
     }
 
     /**
-     * @return array{aging: array, ap: array, pnl: array}
+     * @return array{
+     *     aging: array<string, mixed>,
+     *     ap: array<string, mixed>,
+     *     pnl: array<string, mixed>,
+     *     expenses: Collection<int, OperatingExpense>
+     * }
      */
     public function getReport(): array
     {
@@ -70,12 +86,184 @@ class FinancialReports extends Page
             'aging' => $finance->agingReceivables(),
             'ap' => $finance->agingPayables(),
             'pnl' => $finance->monthlyPnL($this->month),
+            'expenses' => $finance->monthlyOperatingExpenses($this->month),
         ];
+    }
+
+    public function editDueDateAction(): Action
+    {
+        return Action::make('editDueDate')
+            ->label('Sửa hạn thanh toán')
+            ->authorize(fn (): bool => static::canAccess())
+            ->fillForm(fn (array $arguments): array => [
+                'due_date' => \App\Models\Invoice::query()->outstanding()->findOrFail($arguments['id'])->due_date?->toDateString(),
+            ])
+            ->schema([DatePicker::make('due_date')->label('Hạn thanh toán')->native(false)
+                ->helperText('Để trống để dùng kỳ hạn của khách hoặc ngày dự kiến bảo hiểm thanh toán.')])
+            ->action(function (array $arguments, array $data): void {
+                \App\Models\Invoice::query()->outstanding()->findOrFail($arguments['id'])
+                    ->update(['due_date' => $data['due_date'] ?: null]);
+            });
+    }
+
+    public function addExpenseAction(): Action
+    {
+        return Action::make('addExpense')
+            ->label('Thêm chi phí vận hành')
+            ->authorize(fn (): bool => static::canAccess())
+            ->fillForm(fn (): array => [
+                'expense_date' => $this->defaultExpenseDate(),
+                'category' => 'Khác',
+                'branch_id' => OperatingExpense::defaultBranchIdForCurrentUser(),
+            ])
+            ->schema([
+                DatePicker::make('expense_date')
+                    ->label('Ngày chi')
+                    ->required()
+                    ->native(false),
+                Select::make('category')
+                    ->label('Nhóm chi phí')
+                    ->options(OperatingExpense::categories())
+                    ->required(),
+                TextInput::make('description')
+                    ->label('Nội dung chi')
+                    ->required()
+                    ->maxLength(255),
+                TextInput::make('amount')
+                    ->label('Số tiền (VND)')
+                    ->numeric()
+                    ->minValue(1)
+                    ->required(),
+                Select::make('branch_id')
+                    ->label('Chi nhánh')
+                    ->options(fn (): array => Branch::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->nullable(),
+                Textarea::make('note')
+                    ->label('Ghi chú')
+                    ->rows(2)
+                    ->maxLength(500),
+            ])
+            ->action(function (array $data): void {
+                DB::transaction(function () use ($data): void {
+                    OperatingExpense::query()->create([
+                        'branch_id' => filled($data['branch_id'] ?? null) ? (int) $data['branch_id'] : null,
+                        'expense_date' => $data['expense_date'],
+                        'category' => $data['category'],
+                        'description' => $data['description'],
+                        'amount' => $data['amount'],
+                        'note' => $data['note'] ?? null,
+                        'created_by' => auth()->id(),
+                    ]);
+                });
+
+                Notification::make()
+                    ->title('Đã thêm chi phí vận hành')
+                    ->success()
+                    ->send();
+            });
+    }
+
+    public function deleteExpenseAction(): Action
+    {
+        return Action::make('deleteExpense')
+            ->label('Xóa chi phí')
+            ->requiresConfirmation()
+            ->modalHeading('Xóa khoản chi phí vận hành?')
+            ->modalDescription('Khoản chi này sẽ bị xóa khỏi báo cáo lợi nhuận ròng tháng.')
+            ->authorize(fn (): bool => static::canAccess())
+            ->action(function (array $arguments): void {
+                DB::transaction(function () use ($arguments): void {
+                    OperatingExpense::query()->findOrFail($arguments['id'])->delete();
+                });
+
+                Notification::make()
+                    ->title('Đã xóa chi phí vận hành')
+                    ->success()
+                    ->send();
+            });
     }
 
     public static function money(float $amount): string
     {
         return VietnameseMoney::format($amount);
+    }
+
+    public function exportExcel(): StreamedResponse
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->validate(['month' => ['required', 'date_format:Y-m']]);
+
+        $report = $this->getReport();
+        $pnl = $report['pnl'];
+        $aging = $report['aging'];
+        $ap = $report['ap'];
+        $expenses = $report['expenses'];
+        $tz = (string) config('garage.timezone');
+
+        $sheets = [
+            'Tổng hợp' => [
+                ['Chỉ tiêu', 'Giá trị'],
+                ['Tháng báo cáo', Carbon::createFromFormat('Y-m-d', $this->month.'-01')->format('m/Y')],
+                ['Số xe đã bàn giao', $pnl['cars']],
+                ['Doanh thu lệnh sửa chữa', $pnl['delivered_revenue']],
+                ['Tiền công', $pnl['delivered_labor']],
+                ['Tiền phụ tùng', $pnl['delivered_parts']],
+                ['Giá vốn', $pnl['delivered_cogs']],
+                ['Lãi gộp', $pnl['delivered_gross_profit']],
+                ['Chi phí lương', $pnl['payroll_cost']],
+                ['Chi phí vận hành', $pnl['operating_expenses']],
+                ['Tổng chi phí lương & vận hành', $pnl['total_operating_cost']],
+                ['Lợi nhuận ròng ước tính', $pnl['net_profit']],
+                ['Hóa đơn phát hành', $pnl['invoice_billed']],
+                ['Đã thu trong kỳ', $pnl['invoice_collected']],
+                ['Chưa thu trong kỳ', $pnl['invoice_outstanding']],
+                ['Tổng phải thu (Tuổi nợ)', $aging['total']],
+                ['Tổng phải trả NCC (Tuổi nợ)', $ap['total']],
+            ],
+            'Tuổi nợ phải thu' => array_merge(
+                [['Số hóa đơn', 'Khách / đơn vị trả', 'Biển số', 'Ngày tạo', 'Nhóm tuổi nợ', 'Tuổi nợ (ngày)', 'Hạn thanh toán', 'Quá hạn (ngày)', 'Còn phải thu']],
+                array_map(fn (array $row): array => [
+                    $row['invoice']->invoice_number,
+                    $row['invoice']->payer_name ?: ($row['invoice']->workOrder?->vehicle?->customer?->name ?? ''),
+                    $row['invoice']->workOrder?->vehicle?->license_plate,
+                    $row['invoice']->created_at?->timezone($tz)->format('d/m/Y'),
+                    $aging['buckets'][$row['bucket']]['label'] ?? $row['bucket'],
+                    $row['days'],
+                    $row['due_date'] ? Carbon::parse($row['due_date'])->format('d/m/Y') : null,
+                    $row['overdue_days'],
+                    $row['outstanding'],
+                ], $aging['rows']),
+                [['Tổng', null, null, null, null, null, null, null, $aging['total']]],
+            ),
+            'Tuổi nợ NCC' => array_merge(
+                [['Số phiếu', 'Nhà cung cấp', 'Ngày lập', 'Nhóm tuổi nợ', 'Tuổi nợ (ngày)', 'Hạn thanh toán', 'Quá hạn (ngày)', 'Còn phải trả']],
+                array_map(fn (array $row): array => [
+                    $row['bill']->bill_number ?? ('#'.$row['bill']->id),
+                    $row['bill']->supplier?->name,
+                    ($row['bill']->bill_date ?? $row['bill']->created_at)?->format('d/m/Y'),
+                    $ap['buckets'][$row['bucket']]['label'] ?? $row['bucket'],
+                    $row['days'],
+                    $row['due_date'] ? Carbon::parse($row['due_date'])->format('d/m/Y') : null,
+                    $row['overdue_days'],
+                    $row['outstanding'],
+                ], $ap['rows']),
+                [['Tổng', null, null, null, null, null, null, $ap['total']]],
+            ),
+            'Chi phí vận hành' => array_merge(
+                [['Ngày chi', 'Nhóm chi phí', 'Nội dung', 'Chi nhánh', 'Số tiền', 'Ghi chú']],
+                $expenses->map(fn (OperatingExpense $expense): array => [
+                    $expense->expense_date?->format('d/m/Y'),
+                    $expense->category,
+                    $expense->description,
+                    $expense->branch?->name,
+                    (float) $expense->amount,
+                    $expense->note,
+                ])->all(),
+                [['Tổng', null, null, null, $pnl['operating_expenses'], null]],
+            ),
+        ];
+
+        return ReportWorkbook::download('tuoi-no-lai-gop-'.$this->month.'.xlsx', $sheets);
     }
 
     public function exportPdf(): StreamedResponse
@@ -89,7 +277,7 @@ class FinancialReports extends Page
             'report' => $this->getReport(),
         ]);
 
-        return response()->streamDownload(fn () => print($pdf->output()),
+        return response()->streamDownload(fn () => print ($pdf->output()),
             'bao-cao-tai-chinh-'.$this->month.'-'.$date->format('d-m-Y').'.pdf',
             ['Content-Type' => 'application/pdf']);
     }
@@ -102,5 +290,14 @@ class FinancialReports extends Page
     public function exportPurchaseCsv(): StreamedResponse
     {
         return app(AccountingExportService::class)->monthlyPurchaseCsv($this->month);
+    }
+
+    private function defaultExpenseDate(): string
+    {
+        $tz = (string) config('garage.timezone');
+
+        return $this->month === PayrollService::currentMonth()
+            ? now($tz)->toDateString()
+            : $this->month.'-01';
     }
 }

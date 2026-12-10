@@ -76,7 +76,7 @@ class BankReconciliationService
         $candidates = $this->candidateInvoices($transaction);
 
         if ($candidates->count() === 1) {
-            $this->matchToInvoice($transaction, $candidates->first());
+            $this->matchToInvoice($transaction, $candidates->first(), automatic: true);
 
             return;
         }
@@ -125,16 +125,30 @@ class BankReconciliationService
     /**
      * Ghi nhận tiền vào hóa đơn; tiền dư (khách chuyển thừa) được ghi chú để kế toán xử lý.
      */
-    public function matchToInvoice(BankTransaction $transaction, Invoice $invoice, ?int $userId = null): BankTransaction
+    public function matchToInvoice(BankTransaction $transaction, Invoice $invoice, ?int $userId = null, bool $automatic = false): BankTransaction
     {
-        $result = DB::transaction(function () use ($transaction, $invoice): array {
+        $result = DB::transaction(function () use ($transaction, $invoice, $automatic): array {
             $locked = BankTransaction::query()->whereKey($transaction->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== BankTransactionStatus::Unmatched) {
                 throw new DomainException('Giao dịch này đã được xử lý.');
             }
 
-            $invoice->refresh();
+            $invoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            // Hai nguồn không có chung mã giao dịch. Giữ lại để thu ngân xác minh.
+            if ($automatic && BankTransaction::query()
+                ->where('invoice_id', $invoice->id)
+                ->where('provider', 'counter')
+                ->where('status', BankTransactionStatus::Matched)
+                ->where('amount', $locked->amount)
+                ->lockForUpdate()->first()) {
+                $locked->note = 'Có khoản thu cùng số tiền tại quầy cho '.$invoice->invoice_number
+                    .'. Đối chiếu sao kê trước khi gán. Nếu trùng, chọn Bỏ qua.';
+                $locked->save();
+
+                return ['transaction' => $locked, 'applied' => 0];
+            }
+
             $outstanding = $invoice->outstandingAmount();
 
             if ($outstanding <= 0) {
@@ -146,6 +160,7 @@ class BankReconciliationService
                 $invoice,
                 $applied,
                 'Chuyển khoản '.($locked->bank ?? '').' '.($locked->reference_code ?? $locked->provider_id),
+                recordBankTransaction: false,
             );
 
             $over = round((float) $locked->amount - $applied, 2);
@@ -158,7 +173,9 @@ class BankReconciliationService
             return ['transaction' => $locked, 'applied' => $applied];
         });
 
-        $this->messaging->queuePaymentReceipt($invoice->refresh(), $result['applied']);
+        if ($result['applied'] > 0) {
+            $this->messaging->queuePaymentReceipt($invoice->refresh(), $result['applied']);
+        }
 
         return $result['transaction'];
     }

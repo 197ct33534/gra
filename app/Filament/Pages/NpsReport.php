@@ -5,10 +5,13 @@ namespace App\Filament\Pages;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\PayrollService;
+use App\Support\ReportWorkbook;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
 class NpsReport extends Page
@@ -60,7 +63,120 @@ class NpsReport extends Page
      */
     public function getStats(): array
     {
+        return $this->computeStatsForMonth($this->month);
+    }
+
+    /**
+     * Xu hướng NPS 6 tháng gần nhất tính đến tháng đang chọn (cũ → mới).
+     *
+     * @return list<array{month: string, label: string, count: int, avg: float, promoters: int, detractors: int, nps: float}>
+     */
+    public function getTrend(int $months = 6): array
+    {
+        $tz = (string) config('garage.timezone');
+        $cursor = Carbon::createFromFormat('Y-m-d', $this->month.'-01', $tz)->startOfMonth();
+        $trend = [];
+
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $target = $cursor->copy()->subMonths($i);
+            $ym = $target->format('Y-m');
+            $stats = $this->computeStatsForMonth($ym);
+            $trend[] = [
+                'month' => $ym,
+                'label' => $target->format('m/Y'),
+                'count' => $stats['count'],
+                'avg' => $stats['avg'],
+                'promoters' => $stats['promoters'],
+                'detractors' => $stats['detractors'],
+                'nps' => $stats['nps'],
+            ];
+        }
+
+        return $trend;
+    }
+
+    /**
+     * @return Collection<int, WorkOrder>
+     */
+    public function getFeedbackEntries(): Collection
+    {
         ['start' => $start, 'end' => $end] = PayrollService::monthRange($this->month);
+
+        return WorkOrder::query()
+            ->whereNotNull('feedback_at')
+            ->whereBetween('feedback_at', [$start, $end])
+            ->with(['vehicle.customer', 'serviceAdvisor'])
+            ->orderByDesc('feedback_at')
+            ->get();
+    }
+
+    public function exportExcel(): StreamedResponse
+    {
+        abort_unless(static::canAccess(), 403);
+
+        $tz = (string) config('garage.timezone');
+        $stats = $this->getStats();
+        $trend = $this->getTrend();
+        $entries = $this->getFeedbackEntries();
+
+        $summarySheet = [
+            ['Tháng đang xem', $this->month],
+            ['Số đánh giá', $stats['count']],
+            ['Điểm trung bình', $stats['avg']],
+            ['5★ (Promoters)', $stats['promoters']],
+            ['≤2★ (Detractors)', $stats['detractors']],
+            ['Chỉ số NPS', $stats['nps']],
+            [],
+            ['Xu hướng 6 tháng gần nhất', 'Số đánh giá', 'Điểm TB', '5★', '≤2★', 'NPS'],
+        ];
+
+        foreach ($trend as $item) {
+            $summarySheet[] = [
+                $item['label'],
+                $item['count'],
+                $item['avg'],
+                $item['promoters'],
+                $item['detractors'],
+                $item['nps'],
+            ];
+        }
+
+        $detailSheet = [[
+            'Ngày đánh giá',
+            'Ngày bàn giao',
+            'Mã lệnh',
+            'Biển số',
+            'Khách hàng',
+            'Cố vấn',
+            'Điểm',
+            'Nhận xét',
+        ]];
+
+        foreach ($entries as $order) {
+            $detailSheet[] = [
+                $order->feedback_at?->timezone($tz)->format('d/m/Y H:i') ?? '',
+                $order->delivered_at?->timezone($tz)->format('d/m/Y') ?? '',
+                $order->code,
+                $order->vehicle?->license_plate ?? '',
+                $order->vehicle?->customer?->name ?? '',
+                $order->serviceAdvisor?->name ?? '',
+                (int) $order->feedback_score,
+                $order->feedback_comment ?? '',
+            ];
+        }
+
+        return ReportWorkbook::download('bao-cao-nps-'.$this->month.'.xlsx', [
+            'Tổng hợp & xu hướng' => $summarySheet,
+            'Chi tiết đánh giá' => $detailSheet,
+        ]);
+    }
+
+    /**
+     * @return array{count: int, avg: float, promoters: int, detractors: int, nps: float, distribution: array<int, int>}
+     */
+    private function computeStatsForMonth(string $month): array
+    {
+        ['start' => $start, 'end' => $end] = PayrollService::monthRange($month);
 
         $scores = WorkOrder::query()
             ->whereNotNull('feedback_at')

@@ -138,6 +138,29 @@ class WorkshopBoardService
         return $warnings;
     }
 
+    public function assignLift(WorkOrder $workOrder, ?string $liftBay): void
+    {
+        $bay = filled($liftBay) ? trim((string) $liftBay) : null;
+        $validBays = config('garage.lift_bays', []);
+
+        if ($bay !== null && ! in_array($bay, $validBays, true)) {
+            throw new DomainException('Cầu nâng không hợp lệ.');
+        }
+
+        DB::transaction(function () use ($workOrder, $bay): void {
+            $locked = WorkOrder::query()->whereKey($workOrder->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === WorkOrderStatus::Delivered) {
+                throw new DomainException('Xe đã bàn giao, không đổi cầu nâng được.');
+            }
+
+            $locked->lift_bay = $bay;
+            $locked->save();
+        });
+
+        $workOrder->refresh();
+    }
+
     /**
      * Cột thợ được tự chuyển: chỉ trong khâu sửa chữa. Duyệt / hủy duyệt là việc của cố vấn với khách.
      *

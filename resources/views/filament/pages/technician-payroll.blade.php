@@ -2,7 +2,7 @@
     @php($report = $this->getReport())
 
     <style>
-        .pr-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .pr-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
         .pr-table th { text-align: left; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.3); white-space: nowrap; }
         .pr-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); vertical-align: top; }
         .pr-table .num { text-align: right; white-space: nowrap; }
@@ -12,24 +12,40 @@
         .pr-payout { font-weight: 700; color: #16a34a; }
         .pr-detail summary { cursor: pointer; font-size: 13px; opacity: .8; margin-top: 4px; }
         .pr-detail table { margin-top: 6px; font-size: 13px; }
-        .pr-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .pr-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+        .pr-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+        .pr-stat { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: 12px; }
+        .pr-stat .lbl { font-size: 12px; opacity: .7; }
+        .pr-stat .val { font-size: 18px; font-weight: 700; margin-top: 4px; }
     </style>
 
-    <div class="pr-toolbar">
-        <label for="pr-month" style="font-weight: 600;">Kỳ lương</label>
-        <x-filament::input.wrapper style="min-width: 200px;">
-            <x-filament::input.select id="pr-month" wire:model.live="month">
-                @foreach (\App\Filament\Pages\TechnicianPayroll::monthOptions() as $value => $label)
-                    <option value="{{ $value }}">{{ $label }}</option>
-                @endforeach
-            </x-filament::input.select>
-        </x-filament::input.wrapper>
-        <span class="pr-muted">Tính trên xe đã bàn giao trong tháng. Mặc định thợ hưởng {{ \App\Services\PayrollService::defaultRate() }}% tiền công; dịch vụ có mức khoán cố định thì tính theo mức đó.</span>
+    <div class="pr-toolbar report-filter">
+        <div class="pr-filter">
+            <label for="pr-month" style="font-weight: 600;">Kỳ lương</label>
+            <x-filament::input.wrapper style="min-width: 200px;">
+                <x-filament::input.select id="pr-month" wire:model.live="month">
+                    @foreach (\App\Filament\Pages\TechnicianPayroll::monthOptions() as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </x-filament::input.select>
+            </x-filament::input.wrapper>
+            <span class="pr-muted">Khoán tính trên xe bàn giao trong tháng (mặc định {{ \App\Services\PayrollService::defaultRate() }}% tiền công). Tổng thực nhận = Lương cứng + Phụ cấp + Tiền khoán − Khấu trừ.</span>
+        </div>
+        @include('filament.pages.report-actions')
+    </div>
+
+    <div class="pr-grid">
+        <div class="pr-stat"><div class="lbl">Tổng lương cứng</div><div class="val">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_base_salary']) }}</div></div>
+        <div class="pr-stat"><div class="lbl">Tổng phụ cấp</div><div class="val">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_allowances']) }}</div></div>
+        <div class="pr-stat"><div class="lbl">Tổng lương khoán</div><div class="val">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total']) }}</div></div>
+        <div class="pr-stat"><div class="lbl">Tổng khấu trừ</div><div class="val">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_deductions']) }}</div></div>
+        <div class="pr-stat"><div class="lbl">Tổng quỹ lương thực nhận</div><div class="val pr-payout">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_payroll']) }}</div></div>
     </div>
 
     <x-filament::section icon="heroicon-o-banknotes">
         <x-slot name="heading">Lương khoán thợ — tổng {{ \App\Filament\Pages\TechnicianPayroll::money($report['total']) }}</x-slot>
-        {{-- Điện thoại (< 768px): chỉ giữ Thợ · Tiền khoán; cột khác có class hide-phone. --}}
+        {{-- Điện thoại (< 768px): chỉ giữ Thợ · Tiền khoán · Tổng nhận; cột khác có class hide-phone. --}}
         <div class="pr-wrap">
             <table class="pr-table">
                 <thead>
@@ -37,11 +53,16 @@
                         <th>Thợ</th>
                         <th class="num hide-phone">Hạng mục</th>
                         <th class="num hide-phone">Số xe</th>
-                        <th class="num hide-phone">Tiền công làm ra</th>
+                        <th class="num hide-phone">Tiền công</th>
                         <th class="num hide-phone">Giờ chuẩn</th>
                         <th class="num hide-phone">Giờ thực tế</th>
                         <th class="num hide-phone">Làm lại (BH)</th>
                         <th class="num">Tiền khoán</th>
+                        <th class="num hide-phone">Lương cứng</th>
+                        <th class="num hide-phone">Phụ cấp</th>
+                        <th class="num hide-phone">Khấu trừ</th>
+                        <th class="num">Tổng nhận</th>
+                        <th class="num report-edit"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -73,12 +94,45 @@
                             <td class="num hide-phone">{{ number_format($row['minutes'] / 60, 1, ',', '.') }} giờ</td>
                             <td class="num hide-phone">{{ number_format(($row['actual_minutes'] ?? 0) / 60, 1, ',', '.') }} giờ</td>
                             <td class="num hide-phone" style="{{ $row['redo'] > 0 ? 'color:#dc2626;font-weight:700' : '' }}">{{ $row['redo'] }}</td>
-                            <td class="num pr-payout">{{ \App\Filament\Pages\TechnicianPayroll::money($row['payout']) }}</td>
+                            <td class="num">{{ \App\Filament\Pages\TechnicianPayroll::money($row['payout']) }}</td>
+                            <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['base_salary']) }}</td>
+                            <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['allowances']) }}</td>
+                            <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['deductions']) }}</td>
+                            <td class="num pr-payout">{{ \App\Filament\Pages\TechnicianPayroll::money($row['total_pay']) }}</td>
+                            <td class="num report-edit">
+                                <x-filament::button
+                                    size="xs"
+                                    color="gray"
+                                    icon="heroicon-o-pencil-square"
+                                    wire:click="mountAction('editAdjustment', { technician_id: {{ $row['technician']->id }} })"
+                                >
+                                    Chỉnh
+                                </x-filament::button>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="pr-muted">Chưa có kỹ thuật viên.</td></tr>
+                        <tr><td colspan="13" class="pr-muted">Chưa có kỹ thuật viên.</td></tr>
                     @endforelse
                 </tbody>
+                @if ($report['technicians'] !== [])
+                    <tfoot>
+                        <tr>
+                            <td>Tổng cộng</td>
+                            <td class="num hide-phone">{{ collect($report['technicians'])->sum('jobs') }}</td>
+                            <td class="num hide-phone"></td>
+                            <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money(collect($report['technicians'])->sum('labor')) }}</td>
+                            <td class="num hide-phone">{{ number_format(collect($report['technicians'])->sum('minutes') / 60, 1, ',', '.') }} giờ</td>
+                            <td class="num hide-phone">{{ number_format(collect($report['technicians'])->sum('actual_minutes') / 60, 1, ',', '.') }} giờ</td>
+                            <td class="num hide-phone">{{ collect($report['technicians'])->sum('redo') }}</td>
+                            <td class="num">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total']) }}</td>
+                            <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_base_salary']) }}</td>
+                            <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_allowances']) }}</td>
+                            <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_deductions']) }}</td>
+                            <td class="num pr-payout">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_payroll']) }}</td>
+                            <td class="report-edit"></td>
+                        </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
     </x-filament::section>
@@ -113,4 +167,6 @@
             </table>
         </div>
     </x-filament::section>
+
+    <x-filament-actions::modals />
 </x-filament-panels::page>

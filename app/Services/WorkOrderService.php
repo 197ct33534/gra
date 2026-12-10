@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\BankTransactionStatus;
 use App\Enums\InvoicePayer;
 use App\Enums\PaymentMethod;
 use App\Enums\StockTransactionType;
 use App\Enums\WorkOrderItemType;
 use App\Enums\WorkOrderStatus;
+use App\Models\BankTransaction;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Part;
@@ -21,6 +23,7 @@ use App\Support\VietnameseMoney;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class WorkOrderService
 {
@@ -133,6 +136,10 @@ class WorkOrderService
                 $this->postCashPayment($invoice, $paid);
             }
 
+            if ($method === PaymentMethod::BankTransfer && $paid > 0) {
+                $this->recordCounterBankTransfer($invoice, $paid, $notes);
+            }
+
             $locked->status = WorkOrderStatus::Completed;
             $locked->save();
 
@@ -147,9 +154,9 @@ class WorkOrderService
     /**
      * Ghi nhận thêm một lần thu tiền trên hóa đơn còn nợ (VD: công ty bảo hiểm chuyển khoản sau giám định).
      */
-    public function recordPayment(Invoice $invoice, int|float|string $amount, ?string $note = null): Invoice
+    public function recordPayment(Invoice $invoice, int|float|string $amount, ?string $note = null, bool $recordBankTransaction = true, bool $confirmedSeparateTransfer = false): Invoice
     {
-        $updated = DB::transaction(function () use ($invoice, $amount, $note): Invoice {
+        $updated = DB::transaction(function () use ($invoice, $amount, $note, $recordBankTransaction, $confirmedSeparateTransfer): Invoice {
             $locked = Invoice::query()->whereKey($invoice->getKey())->lockForUpdate()->firstOrFail();
             $received = round((float) $amount, 2);
             $outstanding = $locked->outstandingAmount();
@@ -170,6 +177,13 @@ class WorkOrderService
                 $this->assertCashSessionReady($received);
             }
 
+            if ($recordBankTransaction && ! $confirmedSeparateTransfer && $locked->payment_method === PaymentMethod::BankTransfer
+                && BankTransaction::query()->where('invoice_id', $locked->id)
+                    ->where('status', BankTransactionStatus::Matched)->where('provider', '!=', 'counter')
+                    ->where('matched_amount', $received)->exists()) {
+                throw new DomainException('Ngân hàng đã ghi nhận khoản cùng số tiền. Kiểm tra sao kê và xác nhận nếu đây là lần chuyển khác.');
+            }
+
             $paid = round((float) $locked->paid_amount + $received, 2);
             $locked->paid_amount = $paid;
             $locked->payment_status = Invoice::statusFor($locked->amountDue(), $paid);
@@ -183,6 +197,10 @@ class WorkOrderService
 
             if ($locked->payment_method === PaymentMethod::Cash) {
                 $this->postCashPayment($locked, $received);
+            }
+
+            if ($locked->payment_method === PaymentMethod::BankTransfer && $recordBankTransaction) {
+                $this->recordCounterBankTransfer($locked, $received, $note);
             }
 
             return $locked;
@@ -218,6 +236,29 @@ class WorkOrderService
         }
 
         app(CashService::class)->recordInvoiceCashPayment($invoice, $amount, $userId);
+    }
+
+    private function recordCounterBankTransfer(Invoice $invoice, float $amount, ?string $note = null): void
+    {
+        if (User::current() === null) {
+            // Seeder / console: bỏ qua tự ghi giao dịch ngân hàng nếu không có nhân viên thao tác trực tiếp.
+            return;
+        }
+
+        BankTransaction::query()->create([
+            'provider' => 'counter',
+            'provider_id' => 'COUNTER-'.$invoice->invoice_number.'-'.Str::lower(Str::random(6)),
+            'bank' => (string) config('garage.bank_id'),
+            'account_number' => (string) config('garage.account_no'),
+            'reference_code' => 'TT-'.$invoice->invoice_number,
+            'content' => 'Thanh toán chuyển khoản '.$invoice->invoice_number,
+            'invoice_id' => $invoice->id,
+            'amount' => $amount,
+            'matched_amount' => $amount,
+            'transacted_at' => now(),
+            'status' => BankTransactionStatus::Matched,
+            'note' => filled($note) ? trim($note) : 'Ghi nhận chuyển khoản tại quầy.',
+        ]);
     }
 
     public function nextCode(): string

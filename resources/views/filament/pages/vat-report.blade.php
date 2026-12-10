@@ -1,96 +1,154 @@
 <x-filament-panels::page>
-    <form wire:submit.prevent="$refresh" class="space-y-6">
+    <form wire:submit.prevent="applyPeriod" class="report-filter space-y-4">
         {{ $this->form }}
 
-        <x-filament::button type="submit" color="primary">
-            Xem báo cáo
-        </x-filament::button>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+            <x-filament::button type="submit" color="primary">
+                Xem báo cáo
+            </x-filament::button>
+        </div>
     </form>
 
     @php
-        $out = $this->outputInvoices();
-        $outTot = $this->outputTotals();
-        $in = $this->inputBills();
-        $inTot = $this->inputTotals();
+        $report = $this->report();
+        $outRows = $report['sections']['Đầu ra']['rows'];
+        $inRows = $report['sections']['Đầu vào']['rows'];
+        $outVat = (float) $outRows->sum('vat');
+        $inVat = (float) $inRows->sum('vat');
     @endphp
 
-    <div class="fi-section rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10 p-4 space-y-3">
-        <h3 class="text-base font-semibold">VAT đầu ra (hóa đơn bán)</h3>
-        <p class="text-sm text-gray-600 dark:text-gray-300">
-            Trước thuế: <strong>{{ $this->money($outTot['before']) }}</strong>
-            · VAT: <strong>{{ $this->money($outTot['vat']) }}</strong>
-            · Tổng: <strong>{{ $this->money($outTot['total']) }}</strong>
-        </p>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left border-b">
-                        {{-- Điện thoại (< 768px): chỉ giữ Số HĐ · VAT · Tổng; tổng kỳ đã ghi ở dòng trên. --}}
-                        <th class="py-2 pr-3">Số HĐ</th>
-                        <th class="py-2 pr-3 hide-phone">Ngày</th>
-                        <th class="py-2 pr-3 hide-phone">Bên trả</th>
-                        <th class="py-2 pr-3 hide-phone">VAT%</th>
-                        <th class="py-2 pr-3 hide-phone">Trước thuế</th>
-                        <th class="py-2 pr-3">VAT</th>
-                        <th class="py-2">Tổng</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($out as $invoice)
-                        <tr class="border-b border-gray-100 dark:border-white/5">
-                            <td class="py-2 pr-3">{{ $invoice->invoice_number }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $invoice->created_at?->timezone(config('garage.timezone'))->format('d/m/Y') }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $invoice->payer()->getLabel() }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $invoice->vat_rate ?? '—' }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $this->money($invoice->amount_before_vat) }}</td>
-                            <td class="py-2 pr-3">{{ $this->money($invoice->vat_amount) }}</td>
-                            <td class="py-2">{{ $this->money($invoice->total_amount) }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="7" class="py-4 text-gray-500">Không có hóa đơn trong kỳ.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+    @include('filament.pages.report-actions')
+
+    <style>
+        .vat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+        .vat-card { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: 12px 14px; background: rgba(255,255,255,.5); }
+        .dark .vat-card { background: rgba(255,255,255,.02); }
+        .vat-card .lbl { font-size: 12px; opacity: .75; }
+        .vat-card .val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+        .vat-card .sub { font-size: 12px; opacity: .7; margin-top: 4px; }
+    </style>
+
+    <div class="vat-grid">
+        <div class="vat-card">
+            <div class="lbl">VAT đầu ra (hóa đơn bán)</div>
+            <div class="val">{{ $this->money($outVat) }}</div>
+            <div class="sub">Trước thuế: {{ $this->money($outRows->sum('before')) }} · {{ $outRows->count() }} hóa đơn</div>
+        </div>
+        <div class="vat-card">
+            <div class="lbl">VAT đầu vào (hóa đơn NCC)</div>
+            <div class="val">{{ $this->money($inVat) }}</div>
+            <div class="sub">Trước thuế: {{ $this->money($inRows->sum('before')) }} · {{ $inRows->count() }} hóa đơn</div>
+        </div>
+        <div class="vat-card">
+            <div class="lbl">Chênh lệch tạm tính</div>
+            <div class="val" style="color: {{ $report['net'] >= 0 ? '#b91c1c' : '#15803d' }}">
+                {{ $this->money($report['net']) }}
+            </div>
+            <div class="sub">Kỳ {{ $report['period'] }} · nếu đủ điều kiện khấu trừ</div>
         </div>
     </div>
 
-    <div class="fi-section rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10 p-4 space-y-3 mt-6">
-        <h3 class="text-base font-semibold">VAT đầu vào (hóa đơn NCC)</h3>
-        <p class="text-sm text-gray-600 dark:text-gray-300">
-            Trước thuế: <strong>{{ $this->money($inTot['before']) }}</strong>
-            · VAT: <strong>{{ $this->money($inTot['vat']) }}</strong>
-            · Tổng: <strong>{{ $this->money($inTot['total']) }}</strong>
-        </p>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left border-b">
-                        {{-- Điện thoại: chỉ giữ NCC · VAT · Tổng. --}}
-                        <th class="py-2 pr-3">NCC</th>
-                        <th class="py-2 pr-3 hide-phone">Số HĐ</th>
-                        <th class="py-2 pr-3 hide-phone">Ngày</th>
-                        <th class="py-2 pr-3 hide-phone">VAT%</th>
-                        <th class="py-2 pr-3 hide-phone">Trước thuế</th>
-                        <th class="py-2 pr-3">VAT</th>
-                        <th class="py-2">Tổng</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($in as $bill)
-                        <tr class="border-b border-gray-100 dark:border-white/5">
-                            <td class="py-2 pr-3">{{ $bill->supplier?->name }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $bill->bill_number ?? '—' }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $bill->bill_date?->format('d/m/Y') }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $bill->vat_rate }}</td>
-                            <td class="py-2 pr-3 hide-phone">{{ $this->money($bill->amount_before_vat) }}</td>
-                            <td class="py-2 pr-3">{{ $this->money($bill->vat_amount) }}</td>
-                            <td class="py-2">{{ $this->money($bill->total_amount) }}</td>
+    @foreach ($report['sections'] as $sectionName => $section)
+        @php
+            $rows = $section['rows'];
+            $isOutput = $sectionName === 'Đầu ra';
+        @endphp
+        <x-filament::section :icon="$isOutput ? 'heroicon-o-arrow-up-right' : 'heroicon-o-arrow-down-left'">
+            <x-slot name="heading">VAT {{ mb_strtolower($sectionName) }} ({{ $report['period'] }})</x-slot>
+            <x-slot name="description">
+                Trước thuế: {{ $this->money($rows->sum('before')) }}
+                · VAT: {{ $this->money($rows->sum('vat')) }}
+                · Tổng: {{ $this->money($rows->sum('total')) }}
+            </x-slot>
+
+            <div class="report-scroll">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            {{-- Điện thoại (< 768px): chỉ giữ Số HĐ · VAT · Tổng; thông tin khác thu gọn vào dòng phụ. --}}
+                            <th>Số HĐ</th>
+                            <th class="hide-phone">Ngày</th>
+                            <th class="hide-phone">{{ $section['party'] }}</th>
+                            <th class="hide-phone">MST</th>
+                            <th class="num hide-phone">VAT%</th>
+                            <th class="num hide-phone">Trước thuế</th>
+                            <th class="num">VAT</th>
+                            <th class="num">Tổng</th>
+                            <th class="hide-phone">Lý do 0%</th>
                         </tr>
-                    @empty
-                        <tr><td colspan="7" class="py-4 text-gray-500">Không có hóa đơn NCC trong kỳ.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
+                    </thead>
+                    <tbody>
+                        @forelse ($rows as $row)
+                            <tr>
+                                <td>
+                                    <div style="font-weight:600">{{ $row['code'] ?? '—' }}</div>
+                                    <div class="phone-only">
+                                        <small>
+                                            {{ collect([$row['date'], $row['date_source'], $row['name'], $row['tax'] ? 'MST '.$row['tax'] : null])->filter()->implode(' · ') }}
+                                        </small>
+                                        @if ($isOutput && $row['rate'] === 0)
+                                            <small>{{ $row['reason'] }}</small>
+                                            <button
+                                                type="button"
+                                                class="report-edit text-xs text-primary-600 hover:underline mt-1"
+                                                wire:click="mountAction('editReason', { id: {{ $row['id'] }} })"
+                                            >
+                                                Ghi lý do 0%
+                                            </button>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td class="hide-phone">{{ $row['date'] ?? '—' }}
+                                    @if ($isOutput)<small style="display:block">{{ $row['date_source'] }}</small>@endif
+                                </td>
+                                <td class="hide-phone">{{ $row['name'] ?: '—' }}</td>
+                                <td class="hide-phone">{{ $row['tax'] ?: '—' }}</td>
+                                <td class="num hide-phone">{{ $row['rate'] !== null ? $row['rate'].'%' : '—' }}</td>
+                                <td class="num hide-phone">{{ $this->money($row['before']) }}</td>
+                                <td class="num">{{ $this->money($row['vat']) }}</td>
+                                <td class="num">{{ $this->money($row['total']) }}</td>
+                                <td class="hide-phone">
+                                    @if ($isOutput && $row['rate'] === 0)
+                                        <div>{{ $row['reason'] }}</div>
+                                        <button
+                                            type="button"
+                                            class="report-edit text-xs font-medium text-primary-600 hover:underline mt-1"
+                                            wire:click="mountAction('editReason', { id: {{ $row['id'] }} })"
+                                        >
+                                            Ghi / sửa lý do
+                                        </button>
+                                    @else
+                                        {{ $row['reason'] ?: '—' }}
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="9" style="opacity:.65">
+                                    {{ $isOutput ? 'Không có hóa đơn trong kỳ.' : 'Không có hóa đơn NCC trong kỳ.' }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                    @if ($rows->isNotEmpty())
+                        <tfoot>
+                            <tr style="font-weight:700">
+                                <td>Tổng ({{ $rows->count() }})</td>
+                                <td class="hide-phone"></td>
+                                <td class="hide-phone"></td>
+                                <td class="hide-phone"></td>
+                                <td class="num hide-phone"></td>
+                                <td class="num hide-phone">{{ $this->money($rows->sum('before')) }}</td>
+                                <td class="num">{{ $this->money($rows->sum('vat')) }}</td>
+                                <td class="num">{{ $this->money($rows->sum('total')) }}</td>
+                                <td class="hide-phone"></td>
+                            </tr>
+                        </tfoot>
+                    @endif
+                </table>
+            </div>
+        </x-filament::section>
+    @endforeach
+
+    <x-filament-actions::modals />
 </x-filament-panels::page>

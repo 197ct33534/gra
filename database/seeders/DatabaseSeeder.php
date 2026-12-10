@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\BankTransactionStatus;
 use App\Enums\CustomerMessageStatus;
 use App\Enums\CustomerType;
 use App\Enums\InsuranceClaimStatus;
@@ -13,7 +14,10 @@ use App\Enums\WorkOrderItemSource;
 use App\Enums\WorkOrderItemType;
 use App\Enums\WorkOrderStatus;
 use App\Enums\WorkOrderType;
+use App\Models\BankTransaction;
 use App\Models\Branch;
+use App\Models\Invoice;
+use App\Models\OperatingExpense;
 use App\Models\Customer;
 use App\Models\CustomerMessage;
 use App\Models\Part;
@@ -26,7 +30,10 @@ use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
 use App\Services\CustomerPortalService;
+use App\Services\PurchasingService;
 use App\Services\QuoteApprovalService;
+use App\Services\ReorderService;
+use App\Services\TimeClockService;
 use App\Services\WorkOrderService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -135,6 +142,7 @@ class DatabaseSeeder extends Seeder
     {
         $advisor = $this->users['sa1']->id;
         $today = Carbon::now(self::TIMEZONE);
+        $bays = config('garage.lift_bays');
         $appointments = app(\App\Services\AppointmentService::class);
         $vehicles = Vehicle::query()->whereIn('license_plate', [
             '51F-246.81', '51H-102.37', '51D-556.12', '30K-812.45', '51G-377.90',
@@ -146,6 +154,7 @@ class DatabaseSeeder extends Seeder
                 'vehicle_id' => $vehicle->id,
                 'customer_id' => $vehicle->customer_id,
                 'scheduled_start' => $slot->utc(),
+                'lift_bay' => $bays[($i + 3) % count($bays)],
                 'customer_request' => 'Website · '.['Kiểm tra phanh', 'Thay dầu máy', 'Đèn báo động cơ', 'Kiểm tra điều hòa', 'Kiểm tra ắc quy'][$i],
             ], $advisor);
             if ($i === 0) {
@@ -160,6 +169,7 @@ class DatabaseSeeder extends Seeder
             $order = $this->createOrder($vehicle, 'sa2', $vehicle->current_odo + 50, [['service', 'BD-5K', 1, 'tech1']], [
                 'customer_request' => ['Kiểm tra tiếng ồn khi khởi động', 'Bảo dưỡng trước chuyến đi', 'Kiểm tra sau bảo dưỡng'][$i],
                 'promised_at' => $today->copy()->addHours(2 + $i),
+                'lift_bay' => $bays[($i + 4) % count($bays)],
                 'status' => WorkOrderStatus::Diagnosing,
             ]);
             if ($status !== WorkOrderStatus::Diagnosing) {
@@ -178,9 +188,64 @@ class DatabaseSeeder extends Seeder
             'name' => 'Phụ tùng An Dân', 'code' => 'NCC-AD', 'payment_terms_days' => 30, 'is_active' => true,
         ]);
         $part = Part::where('sku', 'CAST-5W30')->firstOrFail();
-        app(\App\Services\PurchasingService::class)->receiveGoods($supplier, [
-            ['part_id' => $part->id, 'quantity' => 20, 'unit_cost' => $part->cost_price],
-        ], $this->users['admin']->id, invoiceNo: 'AD-'.$today->format('ymd'), invoiceDate: $today->copy()->startOfDay());
+        $admin = $this->users['admin']->id;
+        $purchasing = app(PurchasingService::class);
+        $order = app(ReorderService::class)->createDraftPurchaseOrder($supplier, [
+            ['part_id' => $part->id, 'quantity' => 20],
+        ], $admin);
+        $order = $purchasing->markOrdered($order);
+        $purchasing->receiveGoods($supplier, [
+            ['part_id' => $part->id, 'quantity' => 20, 'unit_cost' => $part->cost_price, 'purchase_order_item_id' => $order->items->first()->id],
+        ], $admin, purchaseOrder: $order, invoiceNo: 'AD-'.$today->format('ymd'), invoiceDate: $today->copy()->startOfDay());
+
+        foreach (['tech1' => 8500000, 'tech2' => 8000000, 'tech3' => 7500000, 'tech4' => 6500000] as $key => $salary) {
+            DB::table('technician_pay_adjustments')->insert([
+                'technician_id' => $this->users[$key]->id,
+                'month' => $today->format('Y-m'),
+                'base_salary' => $salary,
+                'allowances' => 500000,
+                'updated_by' => $admin,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        // Các hóa đơn này đã thu một lần lúc xuất. Không gọi luồng thu tiền lần hai.
+        $transfers = Invoice::query()->where('payment_method', PaymentMethod::BankTransfer)->where('paid_amount', '>', 0)->get();
+        foreach ($transfers as $invoice) {
+            if (BankTransaction::query()->where('invoice_id', $invoice->id)->exists()) {
+                continue;
+            }
+            BankTransaction::create([
+                'provider' => 'preview',
+                'provider_id' => 'VT-'.$invoice->invoice_number,
+                'bank' => config('garage.bank_id'),
+                'reference_code' => 'VT-'.$invoice->invoice_number,
+                'content' => 'Thanh toán '.$invoice->invoice_number,
+                'invoice_id' => $invoice->id,
+                'amount' => $invoice->paid_amount,
+                'matched_amount' => $invoice->paid_amount,
+                'transacted_at' => $invoice->created_at,
+                'status' => BankTransactionStatus::Matched,
+            ]);
+        }
+
+        $branchId = Branch::defaultId();
+        $monthStart = $today->copy()->startOfMonth();
+        foreach ([
+            ['Mặt bằng', 'Thuê mặt bằng xưởng tháng '.$today->format('m/Y'), 12000000, $monthStart->toDateString()],
+            ['Điện nước', 'Tiền điện 3 pha và nước rửa xe', 2450000, $monthStart->copy()->addDays(min(4, $today->day - 1))->toDateString()],
+            ['Dụng cụ', 'Vật tư tiêu hao và dung dịch vệ sinh khoang máy', 1350000, $monthStart->copy()->addDays(min(6, $today->day - 1))->toDateString()],
+        ] as [$category, $desc, $amount, $expenseDate]) {
+            OperatingExpense::query()->create([
+                'branch_id' => $branchId,
+                'expense_date' => $expenseDate,
+                'category' => $category,
+                'description' => $desc,
+                'amount' => $amount,
+                'created_by' => $admin,
+            ]);
+        }
     }
 
     private function seedUsers(): void
@@ -690,6 +755,18 @@ class DatabaseSeeder extends Seeder
 
         $this->at($at->copy()->addMinutes(30), fn (): array => $this->workOrders->approveWorkOrder($order, $sa->id));
         $this->at($at->copy()->addHour(), fn (): bool => $order->refresh()->update(['status' => WorkOrderStatus::InProgress]));
+        if (config('garage.preview')) {
+            $clock = app(TimeClockService::class);
+            $cursor = $at->copy()->addHour();
+            foreach ($order->items()->with(['technician', 'service'])->where('item_type', WorkOrderItemType::Service)->get() as $item) {
+                if (! $item->technician || ! $item->is_approved || $item->source() === WorkOrderItemSource::Subcontract) {
+                    continue;
+                }
+                $this->at($cursor->copy(), fn () => $clock->start($item->technician, $order->refresh(), $item->id));
+                $cursor->addMinutes(max(10, (int) ($item->service->standard_time_minutes * $item->quantity) + ($item->id % 3 - 1) * 5));
+                $this->at($cursor->copy(), fn () => $clock->stop($item->technician));
+            }
+        }
         $this->at($at->copy()->setTime(16, 10), fn () => $this->workOrders->issueInvoice($order->refresh(), $method, (float) $order->final_amount));
         $this->at($at->copy()->setTime(16, 40), fn (): array => $this->workOrders->completeDelivery($order->refresh(), $sa->id));
 
@@ -710,6 +787,11 @@ class DatabaseSeeder extends Seeder
             fn (mixed $value): mixed => $value instanceof Carbon ? $value->copy()->utc() : $value,
             $attributes,
         );
+
+        if (config('garage.preview') && ! isset($attributes['lift_bay'])) {
+            $bays = config('garage.lift_bays');
+            $attributes['lift_bay'] = $bays[$vehicle->id % count($bays)];
+        }
 
         $order = WorkOrder::query()->create(array_merge([
             'code' => $this->workOrders->nextCode(),

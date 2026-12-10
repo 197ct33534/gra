@@ -37,7 +37,7 @@ class WorkOrderObserver
             );
         }
 
-        if ($order->wasChanged('status')) {
+        if ($order->wasChanged('status') && $order->isDirty('status')) {
             $from = WorkOrderStatus::tryFrom((string) ($order->getRawOriginal('status') ?? ''));
 
             ActivityLogger::log(

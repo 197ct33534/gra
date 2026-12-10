@@ -141,8 +141,14 @@ class MessagingService
         $already = CustomerMessage::query()
             ->where('work_order_id', $order->id)
             ->where('type', CustomerMessageType::StatusUpdate)
-            ->where('status', CustomerMessageStatus::Pending)
             ->where('template_code', $order->status->value)
+            ->where(function (Builder $query): void {
+                $query->where('status', CustomerMessageStatus::Pending)
+                    ->orWhere(function (Builder $sent): void {
+                        $sent->where('status', CustomerMessageStatus::Sent)
+                            ->where('created_at', '>=', now()->subMinutes(15));
+                    });
+            })
             ->exists();
 
         if ($already) {

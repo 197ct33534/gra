@@ -5,6 +5,7 @@ namespace App\Filament\Resources\BankTransactions;
 use App\Enums\BankTransactionStatus;
 use App\Enums\InvoicePayer;
 use App\Filament\Resources\BankTransactions\Pages\ListBankTransactions;
+use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Support\PhoneTable;
 use App\Models\BankTransaction;
 use App\Models\Invoice;
@@ -96,6 +97,10 @@ class BankTransactionResource extends Resource
                 TextColumn::make('invoice.invoice_number')
                     ->label('Hóa đơn')
                     ->placeholder('—')
+                    ->url(fn (BankTransaction $record): ?string => $record->invoice !== null
+                        ? InvoiceResource::getUrl('index', ['tableSearch' => $record->invoice->invoice_number])
+                        : null)
+                    ->color(fn (BankTransaction $record): ?string => $record->invoice !== null ? 'primary' : null)
                     ->description(fn (BankTransaction $record): ?string => self::matchedLabel($record))
                     ->visibleFrom('md'),
                 TextColumn::make('note')
@@ -113,6 +118,7 @@ class BankTransactionResource extends Resource
             ->recordActions(PhoneTable::actions(fn (): array => [
                 Action::make('match')
                     ->label('Gán vào hóa đơn')
+                    ->modalDescription('Chỉ gán khi đã kiểm tra sao kê và xác nhận đây là khoản thu mới. Thao tác này sẽ cộng tiền vào hóa đơn.')
                     ->icon(Heroicon::OutlinedLink)
                     ->color('success')
                     ->visible(fn (BankTransaction $record): bool => $record->status === BankTransactionStatus::Unmatched)

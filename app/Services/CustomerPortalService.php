@@ -14,11 +14,7 @@ class CustomerPortalService
             return (string) $workOrder->status_token;
         }
 
-        $token = Str::random(48);
-        $workOrder->status_token = $token;
-        $workOrder->save();
-
-        return $token;
+        return $this->issueToken($workOrder, 'status_token');
     }
 
     public function statusUrl(WorkOrder $workOrder): string
@@ -46,9 +42,20 @@ class CustomerPortalService
             return (string) $workOrder->feedback_token;
         }
 
-        $token = Str::random(48);
-        $workOrder->feedback_token = $token;
-        $workOrder->save();
+        return $this->issueToken($workOrder, 'feedback_token');
+    }
+
+    private function issueToken(WorkOrder $order, string $column): string
+    {
+        // Có thể được gọi ngay trong sự kiện updated. Không lưu lại cả lệnh và phát sự kiện lần hai.
+        $query = WorkOrder::query()->whereKey($order->getKey());
+        (clone $query)->where(fn ($q) => $q->whereNull($column)->orWhere($column, ''))
+            ->update([$column => Str::random(48)]);
+        $token = $query->value($column);
+        if (blank($token)) {
+            throw new DomainException('Không thể tạo liên kết cho lệnh này.');
+        }
+        $order->setAttribute($column, $token)->syncOriginalAttribute($column);
 
         return $token;
     }

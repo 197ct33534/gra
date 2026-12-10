@@ -27,8 +27,8 @@
                 </x-filament::input.select>
             </x-filament::input.wrapper>
         </div>
-        <x-filament::button wire:click="createDraftPo" wire:confirm="Tạo PO nháp với các dòng đã chọn?">
-            Tạo PO nháp
+        <x-filament::button wire:click="createDraftPo" wire:confirm="Tạo đơn mua nháp với các dòng đã chọn?">
+            Tạo đơn mua nháp
         </x-filament::button>
         <span class="ro-muted">SL đề xuất ≈ max(ngưỡng×2 − tồn khả dụng, ngưỡng).</span>
     </div>

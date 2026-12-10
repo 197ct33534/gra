@@ -8,6 +8,8 @@ use App\Enums\WorkOrderItemType;
 use App\Enums\WorkOrderStatus;
 use App\Enums\WorkOrderType;
 use App\Models\Service;
+use App\Models\TechnicianPayAdjustment;
+use App\Models\TechnicianTimeLog;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
@@ -113,33 +115,98 @@ class PayrollService
     }
 
     /**
-     * @return list<array{technician: User, jobs: int, cars: int, labor: float, payout: float, minutes: int, actual_minutes: int, redo: int, rate: float}>
+     * @return list<array{
+     *     technician: User,
+     *     jobs: int,
+     *     cars: int,
+     *     labor: float,
+     *     payout: float,
+     *     base_salary: float,
+     *     allowances: float,
+     *     deductions: float,
+     *     total_pay: float,
+     *     minutes: int,
+     *     actual_minutes: int,
+     *     redo: int,
+     *     rate: float
+     * }>
      */
     public function technicianSummary(string $month): array
     {
+        ['start' => $start, 'end' => $end] = self::monthRange($month);
         $items = $this->deliveredLaborItems($month);
         $technicians = User::query()->where('role', UserRole::Technician)->orderBy('name')->get();
+        $adjustments = TechnicianPayAdjustment::query()
+            ->where('month', $month)
+            ->get()
+            ->keyBy('technician_id');
+
+        $orderLevelLogs = TechnicianTimeLog::query()
+            ->whereNull('work_order_item_id')
+            ->whereNotNull('minutes')
+            ->whereHas('workOrder', fn (Builder $query): Builder => $query
+                ->where('status', WorkOrderStatus::Delivered)
+                ->whereBetween('delivered_at', [$start, $end]))
+            ->get()
+            ->groupBy('technician_id');
+
         $rows = [];
 
         foreach ($technicians as $technician) {
             $own = $items->where('technician_id', $technician->id);
+            $adjustment = $adjustments->get($technician->id);
+
+            $payout = round((float) $own->sum(fn (WorkOrderItem $item): float => $this->itemPayout($item)), 2);
+            $baseSalary = round((float) ($adjustment?->base_salary ?? 0), 2);
+            $allowances = round((float) ($adjustment?->allowances ?? 0), 2);
+            $deductions = round((float) ($adjustment?->deductions ?? 0), 2);
+            $itemActual = (int) $own->sum(fn (WorkOrderItem $item): int => (int) ($item->actual_minutes ?? 0));
+            $orderActual = (int) ($orderLevelLogs->get($technician->id)?->sum('minutes') ?? 0);
 
             $rows[] = [
                 'technician' => $technician,
                 'jobs' => $own->count(),
                 'cars' => $own->pluck('work_order_id')->unique()->count(),
                 'labor' => round((float) $own->sum(fn (WorkOrderItem $item): float => (float) $item->subtotal), 2),
-                'payout' => round((float) $own->sum(fn (WorkOrderItem $item): float => $this->itemPayout($item)), 2),
+                'payout' => $payout,
+                'base_salary' => $baseSalary,
+                'allowances' => $allowances,
+                'deductions' => $deductions,
+                'total_pay' => round($baseSalary + $allowances + $payout - $deductions, 2),
                 'minutes' => (int) $own->sum(fn (WorkOrderItem $item): float => (float) $item->quantity * (int) ($item->service?->standard_time_minutes ?? 0)),
-                'actual_minutes' => (int) $own->sum(fn (WorkOrderItem $item): int => (int) ($item->actual_minutes ?? 0)),
+                'actual_minutes' => $itemActual + $orderActual,
                 'redo' => $own->filter(fn (WorkOrderItem $item): bool => $item->workOrder?->order_type === WorkOrderType::WarrantyRedo)->count(),
                 'rate' => self::rateFor($technician),
             ];
         }
 
-        usort($rows, fn (array $a, array $b): int => $b['payout'] <=> $a['payout']);
+        usort($rows, fn (array $a, array $b): int => $b['total_pay'] <=> $a['total_pay'] ?: $b['payout'] <=> $a['payout']);
 
         return $rows;
+    }
+
+    public function upsertAdjustment(
+        int $technicianId,
+        string $month,
+        float $baseSalary,
+        float $allowances,
+        float $deductions,
+        int $updatedBy,
+    ): TechnicianPayAdjustment {
+        return TechnicianPayAdjustment::query()->updateOrCreate(
+            ['technician_id' => $technicianId, 'month' => $month],
+            [
+                'base_salary' => max(0, round($baseSalary, 2)),
+                'allowances' => max(0, round($allowances, 2)),
+                'deductions' => max(0, round($deductions, 2)),
+                'updated_by' => $updatedBy,
+            ],
+        );
+    }
+
+    public function totalPayrollCost(string $month): float
+    {
+        return round((float) collect($this->technicianSummary($month))->sum('total_pay'), 2);
     }
 
     /**

@@ -103,6 +103,11 @@ class StockTransactionResource extends Resource
                     ->formatStateUsing(fn (int $state): string => ($state > 0 ? '+' : '').$state)
                     ->color(fn (int $state): string => $state < 0 ? 'danger' : 'success')
                     ->alignEnd(),
+                TextColumn::make('running_balance')
+                    ->label('Tồn lũy kế')
+                    ->state(fn (StockTransaction $record): int => (int) ($record->getAttribute('running_balance') ?? 0))
+                    ->numeric(decimalPlaces: 0)
+                    ->alignEnd(),
                 TextColumn::make('unit_price')
                     ->label('Đơn giá')
                     ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
@@ -154,7 +159,13 @@ class StockTransactionResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['part', 'creator', 'workOrder']);
+        return parent::getEloquentQuery()
+            ->with(['part', 'creator', 'workOrder'])
+            ->select('stock_transactions.*')
+            ->selectSub(
+                'SELECT COALESCE(SUM(st2.quantity), 0) FROM stock_transactions st2 WHERE st2.part_id = stock_transactions.part_id AND (st2.created_at < stock_transactions.created_at OR (st2.created_at = stock_transactions.created_at AND st2.id <= stock_transactions.id))',
+                'running_balance',
+            );
     }
 
     /**
@@ -168,6 +179,7 @@ class StockTransactionResource extends Resource
 
         return PhoneTable::summary([
             $record->transaction_type?->getLabel(),
+            'Tồn sau GD: '.(int) ($record->getAttribute('running_balance') ?? 0),
             $record->created_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
             $url !== null
                 ? new HtmlString('<a href="'.e($url).'" style="color:#2563eb;text-decoration:underline">'.e($reference).'</a>')

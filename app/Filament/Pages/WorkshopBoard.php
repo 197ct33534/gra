@@ -88,6 +88,31 @@ class WorkshopBoard extends Page
             ->send();
     }
 
+    public function assignLift(int $orderId, string $liftBay): void
+    {
+        $order = WorkOrder::query()->find($orderId);
+
+        if (! $order instanceof WorkOrder) {
+            return;
+        }
+
+        try {
+            $bay = $liftBay !== '' ? $liftBay : null;
+            app(WorkshopBoardService::class)->assignLift($order, $bay);
+
+            Notification::make()
+                ->title($order->code.' → '.($bay ?? 'Chưa xếp cầu'))
+                ->success()
+                ->send();
+        } catch (DomainException $exception) {
+            Notification::make()
+                ->title('Không xếp được cầu cho '.$order->code)
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
     public function viewOrderAction(): Action
     {
         return Action::make('viewOrder')

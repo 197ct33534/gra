@@ -2,6 +2,7 @@
     @php
         $board = $this->getBoard();
         $columnLabels = \App\Services\WorkshopBoardService::columns();
+        $liftBays = config('garage.lift_bays', []);
         $timezone = (string) config('garage.timezone');
         $viewer = \App\Models\User::current();
         $showMoney = \App\Models\User::currentCanSeeMoney();
@@ -169,6 +170,17 @@
                             <span class="wb-total">{{ $showMoney ? \App\Filament\Pages\WorkshopBoard::money($order->final_amount) : $order->code }}</span>
                             <span>{{ $order->approved_items_count }} hạng mục</span>
                         </div>
+
+                        <select
+                            class="wb-move"
+                            aria-label="Xếp cầu nâng"
+                            x-on:change="$wire.assignLift({{ $order->id }}, $event.target.value)"
+                        >
+                            <option value="">Chưa xếp cầu</option>
+                            @foreach ($liftBays as $bay)
+                                <option value="{{ $bay }}" @selected($order->lift_bay === $bay)>{{ $bay }}</option>
+                            @endforeach
+                        </select>
 
                         <select
                             class="wb-move"

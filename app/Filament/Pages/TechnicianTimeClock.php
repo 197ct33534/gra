@@ -2,9 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\WorkOrderItemSource;
+use App\Enums\WorkOrderItemType;
 use App\Models\TechnicianTimeLog;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Services\PayrollService;
 use App\Services\TimeClockService;
 use BackedEnum;
 use DomainException;
@@ -37,6 +40,18 @@ class TechnicianTimeClock extends Page
         return $user !== null && ($user->isTechnician() || $user->isAdmin() || $user->isServiceAdvisor());
     }
 
+    public function teamLogs(): Collection
+    {
+        abort_unless(User::current()?->isAdmin() || User::current()?->isServiceAdvisor(), 403);
+        ['start' => $start, 'end' => $end] = PayrollService::monthRange(PayrollService::currentMonth());
+
+        return TechnicianTimeLog::query()
+            ->whereHas('workOrder')
+            ->where(fn ($query) => $query->whereBetween('started_at', [$start, $end])->orWhereNull('ended_at'))
+            ->with(['technician', 'workOrder.vehicle', 'workOrderItem.service'])
+            ->latest('started_at')->get();
+    }
+
     public function getOpenLog(): ?TechnicianTimeLog
     {
         $user = User::current();
@@ -57,19 +72,55 @@ class TechnicianTimeClock extends Page
             return WorkOrder::query()->whereRaw('1=0')->get();
         }
 
-        return app(TimeClockService::class)->availableOrdersFor($user);
+        $orders = app(TimeClockService::class)->availableOrdersFor($user);
+        $orders->loadMissing('items.service');
+
+        return $orders;
     }
 
-    public function startClock(int $workOrderId): void
+    /**
+     * @return Collection<int, TechnicianTimeLog>
+     */
+    public function getRecentLogs()
     {
         $user = User::current();
         if ($user === null) {
-            return;
+            return TechnicianTimeLog::query()->whereRaw('1=0')->get();
         }
+
+        return TechnicianTimeLog::query()
+            ->where('technician_id', $user->id)
+            ->whereNotNull('ended_at')
+            ->with(['workOrder.vehicle', 'workOrderItem.service'])
+            ->latest('ended_at')
+            ->limit(20)
+            ->get();
+    }
+
+    public function getMonthlyMinutes(): int
+    {
+        $user = User::current();
+        if ($user === null) {
+            return 0;
+        }
+
+        ['start' => $start, 'end' => $end] = PayrollService::monthRange(PayrollService::currentMonth());
+
+        return (int) TechnicianTimeLog::query()
+            ->where('technician_id', $user->id)
+            ->whereNotNull('minutes')
+            ->whereBetween('started_at', [$start, $end])
+            ->sum('minutes');
+    }
+
+    public function startClock(int $workOrderId, ?int $itemId = null): void
+    {
+        $user = User::current();
+        abort_unless($user?->isTechnician(), 403);
 
         try {
             $order = WorkOrder::query()->findOrFail($workOrderId);
-            $log = app(TimeClockService::class)->start($user, $order);
+            $log = app(TimeClockService::class)->start($user, $order, $itemId);
             Notification::make()
                 ->title('Đã bắt đầu chấm công '.$log->workOrder?->code)
                 ->success()
@@ -82,9 +133,7 @@ class TechnicianTimeClock extends Page
     public function stopClock(): void
     {
         $user = User::current();
-        if ($user === null) {
-            return;
-        }
+        abort_unless($user?->isTechnician(), 403);
 
         try {
             $log = app(TimeClockService::class)->stop($user);
@@ -95,5 +144,20 @@ class TechnicianTimeClock extends Page
         } catch (DomainException $e) {
             Notification::make()->title($e->getMessage())->danger()->send();
         }
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, \App\Models\WorkOrderItem>
+     */
+    public function clockableItemsFor(WorkOrder $order): \Illuminate\Support\Collection
+    {
+        $user = User::current();
+
+        return $order->items
+            ->filter(fn ($item): bool => $item->item_type === WorkOrderItemType::Service
+                && $item->is_approved !== false
+                && $item->source() !== WorkOrderItemSource::Subcontract
+                && ($user?->isAdmin() || $user?->isServiceAdvisor() || $item->technician_id === null || $item->technician_id === $user?->id))
+            ->values();
     }
 }

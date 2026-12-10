@@ -77,7 +77,7 @@ class UserResource extends Resource
                 ->searchable()
                 ->preload()
                 ->native(false)
-                ->helperText('Dùng khi bật GARAGE_BRANCH_ENFORCE=true.'),
+                ->helperText('Chọn chi nhánh làm việc của nhân viên.'),
             TextInput::make('password')
                 ->label('Mật khẩu')
                 ->password()

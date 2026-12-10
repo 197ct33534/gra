@@ -334,7 +334,7 @@ class WorkOrder extends Model implements HasMedia
         });
 
         static::updated(function (WorkOrder $order): void {
-            if ($order->wasChanged('status')) {
+            if ($order->wasChanged('status') && $order->isDirty('status')) {
                 try {
                     app(MessagingService::class)->queueStatusUpdate($order);
                 } catch (\Throwable) {

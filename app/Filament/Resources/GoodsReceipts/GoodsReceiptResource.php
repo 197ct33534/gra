@@ -6,6 +6,8 @@ use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\GoodsReceipts\Pages\CreateGoodsReceipt;
 use App\Filament\Resources\GoodsReceipts\Pages\ListGoodsReceipts;
 use App\Filament\Resources\GoodsReceipts\Pages\ViewGoodsReceipt;
+use App\Filament\Resources\PurchaseOrders\PurchaseOrderResource;
+use App\Filament\Resources\SupplierBills\SupplierBillResource;
 use App\Filament\Support\PhoneTable;
 use App\Models\GoodsReceipt;
 use App\Models\Part;
@@ -19,6 +21,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -134,13 +137,61 @@ class GoodsReceiptResource extends Resource
         return $schema->components([
             TextEntry::make('code')->label('Mã phiếu'),
             TextEntry::make('supplier.name')->label('NCC'),
-            TextEntry::make('purchaseOrder.code')->label('Đơn mua')->placeholder('Nhập lẻ'),
+            TextEntry::make('purchaseOrder.code')->label('Đơn mua')->placeholder('Nhập lẻ')
+                ->url(fn (GoodsReceipt $record): ?string => $record->purchase_order_id
+                    ? PurchaseOrderResource::getUrl('view', ['record' => $record->purchase_order_id]) : null),
             TextEntry::make('received_at')->label('Nhập lúc')->dateTime('d/m/Y H:i'),
             TextEntry::make('invoice_no_supplier')->label('Số HĐ NCC')->placeholder('—'),
+            TextEntry::make('invoice_date')->label('Ngày hóa đơn')->date('d/m/Y')->placeholder('—'),
+            RepeatableEntry::make('items')
+                ->label('Phụ tùng đã nhập')
+                ->schema([
+                    TextEntry::make('part.sku')->label('Mã phụ tùng'),
+                    TextEntry::make('part.name')->label('Phụ tùng'),
+                    TextEntry::make('quantity')->label('Số lượng')->numeric(decimalPlaces: 0),
+                    TextEntry::make('unit_cost')->label('Đơn giá')
+                        ->formatStateUsing(fn ($state): string => VietnameseMoney::format($state))
+                        ->visible(fn (): bool => User::currentCanSeeCosts()),
+                    TextEntry::make('line_total')->label('Thành tiền trước thuế')
+                        ->formatStateUsing(fn ($state): string => VietnameseMoney::format($state))
+                        ->visible(fn (): bool => User::currentCanSeeCosts()),
+                ])->columns(['md' => 3, 'xl' => 5])->columnSpanFull(),
+            TextEntry::make('amount_before_vat')->label('Cộng trước thuế')
+                ->formatStateUsing(fn ($state): string => VietnameseMoney::format($state))
+                ->visible(fn (): bool => User::currentCanSeeCosts()),
+            TextEntry::make('vat_amount')->label(fn (GoodsReceipt $record): string => 'VAT ('.$record->vat_rate.'%)')
+                ->formatStateUsing(fn ($state): string => VietnameseMoney::format($state))
+                ->visible(fn (): bool => User::currentCanSeeCosts()),
             TextEntry::make('total_amount')
                 ->label('Tổng có VAT')
                 ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
                 ->visible(fn (): bool => User::currentCanSeeCosts()),
+            TextEntry::make('bill.status')
+                ->label('Trạng thái công nợ')
+                ->badge()
+                ->placeholder('—')
+                ->url(fn (GoodsReceipt $record): ?string => $record->bill
+                    ? SupplierBillResource::getUrl('index', ['tableSearch' => $record->code])
+                    : null),
+            TextEntry::make('bill.due_date')
+                ->label('Hạn thanh toán')
+                ->date('d/m/Y')
+                ->placeholder('Trả ngay')
+                ->visible(fn (GoodsReceipt $record): bool => $record->bill !== null),
+            TextEntry::make('bill.paid_amount')
+                ->label('Đã trả NCC')
+                ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
+                ->visible(fn (GoodsReceipt $record): bool => $record->bill !== null && User::currentCanSeeCosts()),
+            TextEntry::make('bill_outstanding')
+                ->label('Còn nợ NCC')
+                ->state(fn (GoodsReceipt $record): string => $record->bill
+                    ? VietnameseMoney::format($record->bill->outstandingAmount())
+                    : '—')
+                ->color(fn (GoodsReceipt $record): ?string => ($record->bill?->outstandingAmount() ?? 0) > 0 ? 'danger' : 'success')
+                ->url(fn (GoodsReceipt $record): ?string => $record->bill
+                    ? SupplierBillResource::getUrl('index', ['tableSearch' => $record->code])
+                    : null)
+                ->visible(fn (GoodsReceipt $record): bool => $record->bill !== null && User::currentCanSeeCosts()),
             TextEntry::make('notes')->label('Ghi chú')->placeholder('—')->columnSpanFull(),
         ]);
     }
@@ -153,11 +204,12 @@ class GoodsReceiptResource extends Resource
                     ->label('Mã')
                     ->searchable()
                     ->sortable()
-                    // Điện thoại: NCC / ngày nhập / PO / người nhập bị ẩn nên ghi gọn dưới mã.
+                    // Điện thoại: NCC / ngày nhập / đơn mua / công nợ / người nhập bị ẩn nên ghi gọn dưới mã.
                     ->description(fn (GoodsReceipt $record): Htmlable => PhoneTable::summary([
                         $record->supplier?->name,
                         $record->received_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
                         $record->purchaseOrder?->code ?? 'Nhập lẻ',
+                        $record->bill?->status?->getLabel(),
                         $record->creator?->name,
                     ])),
                 TextColumn::make('supplier.name')
@@ -165,8 +217,12 @@ class GoodsReceiptResource extends Resource
                     ->visibleFrom('md')
                     ->searchable(),
                 TextColumn::make('purchaseOrder.code')
-                    ->label('PO')
+                    ->label('Đơn mua')
                     ->placeholder('Nhập lẻ')
+                    ->url(fn (GoodsReceipt $record): ?string => $record->purchase_order_id
+                        ? PurchaseOrderResource::getUrl('view', ['record' => $record->purchase_order_id])
+                        : null)
+                    ->color(fn (GoodsReceipt $record): ?string => $record->purchase_order_id ? 'primary' : null)
                     ->visibleFrom('md')
                     ->toggleable(),
                 TextColumn::make('received_at')
@@ -178,6 +234,12 @@ class GoodsReceiptResource extends Resource
                     ->label('Tổng')
                     ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
                     ->visible(fn (): bool => User::currentCanSeeCosts()),
+                TextColumn::make('bill.status')
+                    ->label('Công nợ')
+                    ->badge()
+                    ->placeholder('—')
+                    ->visibleFrom('md')
+                    ->toggleable(),
                 TextColumn::make('creator.name')
                     ->label('Người nhập')
                     ->visibleFrom('md')
@@ -191,7 +253,7 @@ class GoodsReceiptResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['supplier', 'purchaseOrder', 'creator', 'items.part']);
+        return parent::getEloquentQuery()->with(['supplier', 'purchaseOrder', 'creator', 'items.part', 'bill']);
     }
 
     public static function getPages(): array

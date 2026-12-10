@@ -6,6 +6,8 @@ use App\Filament\Resources\GoodsReceipts\GoodsReceiptResource;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\PurchasingService;
+use DomainException;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -30,16 +32,26 @@ class CreateGoodsReceipt extends CreateRecord
             ];
         }
 
-        return app(PurchasingService::class)->receiveGoods(
-            $supplier,
-            $lines,
-            $user->id,
-            null,
-            $data['invoice_no_supplier'] ?? null,
-            isset($data['invoice_date']) ? Carbon::parse($data['invoice_date']) : null,
-            $data['notes'] ?? null,
-            isset($data['vat_rate']) ? (int) $data['vat_rate'] : null,
-            isset($data['received_at']) ? Carbon::parse($data['received_at']) : null,
-        );
+        try {
+            return app(PurchasingService::class)->receiveGoods(
+                $supplier,
+                $lines,
+                $user->id,
+                null,
+                $data['invoice_no_supplier'] ?? null,
+                isset($data['invoice_date']) ? Carbon::parse($data['invoice_date']) : null,
+                $data['notes'] ?? null,
+                isset($data['vat_rate']) ? (int) $data['vat_rate'] : null,
+                isset($data['received_at']) ? Carbon::parse($data['received_at']) : null,
+            );
+        } catch (DomainException $exception) {
+            Notification::make()
+                ->title($exception->getMessage())
+                ->danger()
+                ->send();
+            $this->halt();
+
+            throw $exception;
+        }
     }
 }

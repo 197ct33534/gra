@@ -481,6 +481,10 @@ class InvoiceResource extends Resource
                     ->label('Số tiền thu lần này')
                     ->required()
                     ->default(fn (Invoice $record): int => (int) round($record->outstandingAmount())),
+                \Filament\Forms\Components\Checkbox::make('separate_transfer')
+                    ->label('Đã đối chiếu sao kê và xác nhận đây là lần chuyển khác với khoản ngân hàng đã ghi nhận')
+                    ->visible(fn (Invoice $record): bool => $record->payment_method === \App\Enums\PaymentMethod::BankTransfer
+                        && \App\Models\BankTransaction::where('invoice_id', $record->id)->where('provider', '!=', 'counter')->exists()),
                 Textarea::make('note')
                     ->label('Ghi chú')
                     ->placeholder('VD: Bảo Việt chuyển khoản theo hồ sơ bồi thường số ...')
@@ -493,6 +497,7 @@ class InvoiceResource extends Resource
                         $record,
                         VietnameseMoney::parse($data['amount']) ?? 0,
                         isset($data['note']) ? (string) $data['note'] : null,
+                        confirmedSeparateTransfer: (bool) ($data['separate_transfer'] ?? false),
                     );
 
                     Notification::make()

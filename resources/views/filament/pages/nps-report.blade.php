@@ -1,5 +1,10 @@
 <x-filament-panels::page>
-    @php($stats = $this->getStats())
+    @php
+        $stats = $this->getStats();
+        $trend = $this->getTrend();
+        $entries = $this->getFeedbackEntries();
+        $tz = (string) config('garage.timezone');
+    @endphp
 
     <style>
         .nps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
@@ -9,18 +14,27 @@
         .nps-bar { display: flex; gap: 6px; align-items: flex-end; height: 120px; margin-top: 16px; }
         .nps-col { flex: 1; text-align: center; }
         .nps-col .fill { background: #f59e0b; border-radius: 6px 6px 0 0; min-height: 4px; }
-        .nps-toolbar { display: flex; gap: 12px; align-items: center; }
+        .nps-toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+        .nps-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .nps-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+        .nps-table th, .nps-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; }
+        .nps-table .num { text-align: right; white-space: nowrap; }
+        .nps-muted { opacity: .65; font-size: 12px; }
     </style>
 
-    <div class="nps-toolbar">
-        <label for="nps-month" style="font-weight:600">Tháng</label>
-        <x-filament::input.wrapper style="min-width:160px">
-            <x-filament::input.select id="nps-month" wire:model.live="month">
-                @foreach (\App\Filament\Pages\NpsReport::monthOptions() as $value => $label)
-                    <option value="{{ $value }}">{{ $label }}</option>
-                @endforeach
-            </x-filament::input.select>
-        </x-filament::input.wrapper>
+    <div class="nps-toolbar report-filter">
+        <div class="nps-filter">
+            <label for="nps-month" style="font-weight:600">Tháng</label>
+            <x-filament::input.wrapper style="min-width:160px">
+                <x-filament::input.select id="nps-month" wire:model.live="month">
+                    @foreach (\App\Filament\Pages\NpsReport::monthOptions() as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </x-filament::input.select>
+            </x-filament::input.wrapper>
+            <span class="nps-muted">Tính theo ngày khách gửi phản hồi; có thể bao gồm xe bàn giao tháng trước mới đánh giá trong tháng này.</span>
+        </div>
+        @include('filament.pages.report-actions')
     </div>
 
     <div class="nps-grid">
@@ -30,7 +44,9 @@
         <div class="nps-stat"><div class="lbl">5★ / ≤2★</div><div class="val">{{ $stats['promoters'] }} / {{ $stats['detractors'] }}</div></div>
     </div>
 
-    @php($max = max(1, max($stats['distribution'])))
+    @php
+        $max = max(1, max($stats['distribution']));
+    @endphp
     <div class="nps-bar">
         @foreach ($stats['distribution'] as $score => $qty)
             <div class="nps-col">
@@ -40,5 +56,78 @@
             </div>
         @endforeach
     </div>
-    <p style="opacity:.65;font-size:12px;margin-top:12px">* NPS gần đúng thang 1–5: (5★ − ≤2★) / tổng × 100.</p>
+    <p class="nps-muted" style="margin-top:12px">* NPS gần đúng thang 1–5: (5★ − ≤2★) / tổng × 100.</p>
+
+    <x-filament::section icon="heroicon-o-arrow-trending-up" class="mt-6">
+        <x-slot name="heading">Xu hướng NPS 6 tháng gần nhất</x-slot>
+        <div class="report-scroll">
+            <table class="nps-table">
+                <thead>
+                <tr>
+                    <th>Tháng</th>
+                    <th class="num">Số đánh giá</th>
+                    <th class="num">Điểm TB</th>
+                    <th class="num hide-phone">5★ / ≤2★</th>
+                    <th class="num">NPS</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach ($trend as $point)
+                    <tr style="{{ $point['month'] === $month ? 'font-weight:700' : '' }}">
+                        <td>{{ $point['label'] }}</td>
+                        <td class="num">{{ $point['count'] }}</td>
+                        <td class="num">{{ $point['count'] > 0 ? number_format($point['avg'], 2, ',', '.') : '—' }}</td>
+                        <td class="num hide-phone">{{ $point['promoters'] }} / {{ $point['detractors'] }}</td>
+                        <td class="num">{{ $point['count'] > 0 ? $point['nps'] : '—' }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    </x-filament::section>
+
+    <x-filament::section icon="heroicon-o-chat-bubble-bottom-center-text" class="mt-6">
+        <x-slot name="heading">Chi tiết đánh giá trong tháng ({{ $entries->count() }})</x-slot>
+        <div class="report-scroll">
+            <table class="nps-table">
+                <thead>
+                <tr>
+                    <th>Ngày phản hồi</th>
+                    <th class="hide-phone">Bàn giao</th>
+                    <th>Xe / Lệnh</th>
+                    <th class="hide-phone">Cố vấn</th>
+                    <th class="num">Điểm</th>
+                    <th>Nhận xét</th>
+                </tr>
+                </thead>
+                <tbody>
+                @forelse ($entries as $order)
+                    @php
+                        $feedbackMonth = $order->feedback_at?->timezone($tz)->format('Y-m');
+                        $deliveredMonth = $order->delivered_at?->timezone($tz)->format('Y-m');
+                        $crossMonth = $deliveredMonth !== null && $deliveredMonth !== $feedbackMonth;
+                    @endphp
+                    <tr>
+                        <td>{{ $order->feedback_at?->timezone($tz)->format('d/m/Y H:i') }}</td>
+                        <td class="hide-phone">
+                            {{ $order->delivered_at?->timezone($tz)->format('d/m/Y') ?? '—' }}
+                            @if ($crossMonth)
+                                <div class="nps-muted">Giao tháng trước</div>
+                            @endif
+                        </td>
+                        <td>
+                            <div style="font-weight:600">{{ $order->vehicle?->license_plate }} · {{ $order->code }}</div>
+                            <div class="nps-muted">{{ $order->vehicle?->customer?->name }}</div>
+                        </td>
+                        <td class="hide-phone">{{ $order->serviceAdvisor?->name ?? '—' }}</td>
+                        <td class="num" style="font-weight:700">{{ $order->feedback_score }}★</td>
+                        <td>{{ $order->feedback_comment ?: '—' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="nps-muted">Chưa có đánh giá nào trong tháng này.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-filament::section>
 </x-filament-panels::page>

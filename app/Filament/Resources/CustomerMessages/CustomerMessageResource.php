@@ -41,6 +41,11 @@ class CustomerMessageResource extends Resource
 
     protected static ?string $pluralModelLabel = 'tin nhắn khách';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public static function canCreate(): bool
     {
         return false;

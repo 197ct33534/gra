@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\PurchaseOrders\PurchaseOrderResource;
 use App\Models\Part;
 use App\Models\Supplier;
 use App\Models\User;
@@ -71,14 +72,18 @@ class ReorderSuggestions extends Page
         }
 
         try {
-            $supplier = Supplier::query()->findOrFail((int) $this->supplier_id);
+            $supplier = Supplier::query()->active()->find($this->supplier_id);
+            if (! $supplier) {
+                throw new DomainException('Chọn nhà cung cấp đang hợp tác.');
+            }
             $po = app(ReorderService::class)->createDraftPurchaseOrder($supplier, $lines, $user->id);
             Notification::make()
-                ->title('Đã tạo PO nháp '.$po->code)
+                ->title('Đã tạo đơn mua nháp '.$po->code)
                 ->body('Tạm tính '.VietnameseMoney::format($po->subtotal).' — mở đơn mua để chỉnh/đặt hàng.')
                 ->success()
                 ->send();
             $this->selected = [];
+            $this->redirect(PurchaseOrderResource::getUrl('view', ['record' => $po]));
         } catch (DomainException $e) {
             Notification::make()->title($e->getMessage())->danger()->send();
         }

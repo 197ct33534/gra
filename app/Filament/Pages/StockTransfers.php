@@ -20,7 +20,9 @@ class StockTransfers extends Page
 {
     public static function shouldRegisterNavigation(): bool
     {
-        return parent::shouldRegisterNavigation() && Branch::query()->where('is_active', true)->count() > 1;
+        return parent::shouldRegisterNavigation()
+            && Branch::query()->where('is_active', true)->count() > 1
+            && (! config('garage.preview') || StockTransfer::query()->exists());
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTruck;
