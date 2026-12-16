@@ -1,6 +1,6 @@
 <footer class="site-footer">
     <div class="wrap">
-        <div><span class="wordmark-box">{{ $garage['name'] }}</span><p>© {{ now()->year }} Gara ô tô {{ $garage['name'] }}</p></div>
+        <div><span class="wordmark-box">{{ $garage['name'] }}</span><p>© {{ now()->year }} {{ $garageTitle }}</p></div>
         <nav aria-label="Cuối trang">
             @foreach ($site['menu'] as $id => $label)
                 <a href="{{ url('/') }}#{{ $id }}">{{ $label }}</a>

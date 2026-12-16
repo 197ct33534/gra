@@ -12,6 +12,7 @@
     $fromHome = request()->query('dich-vu');
     $selectedService = (string) old('service', is_string($fromHome) && array_key_exists($fromHome, $services) ? $fromHome : '');
 
+    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
     $site = \App\Support\Showroom::data();
     $book = $success ? route('public.booking.create') : '#booking-form';
 
@@ -42,8 +43,8 @@
 <html lang="vi">
 <head>
     @include('public.partials.head')
-    <title>Đặt lịch sửa xe — Gara ô tô {{ $garage['name'] }}</title>
-    <meta name="description" content="Gửi yêu cầu đặt lịch bảo dưỡng, sửa chữa hoặc đồng sơn tại gara ô tô {{ $garage['name'] }}. Gara sẽ gọi lại xác nhận giờ hẹn.">
+    <title>Đặt lịch sửa xe — {{ $garageTitle }}</title>
+    <meta name="description" content="Gửi yêu cầu đặt lịch bảo dưỡng, sửa chữa hoặc đồng sơn tại {{ $garageTitle }}. Gara sẽ gọi lại xác nhận giờ hẹn.">
     <meta name="robots" content="noindex">
 </head>
 <body>

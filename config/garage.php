@@ -2,6 +2,7 @@
 
 return [
     'preview' => env('GARAGE_PREVIEW', false),
+    'product_name' => env('GARAGE_PRODUCT_NAME') ?: env('GARAGE_NAME', 'Vĩnh Thịnh'),
     'bank_simulation' => env('GARAGE_BANK_SIMULATION', false),
     'public_services' => [
         'maintenance' => 'Bảo dưỡng định kỳ',

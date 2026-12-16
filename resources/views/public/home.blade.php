@@ -10,6 +10,7 @@
             'desc' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
         ],
     ];
+    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
     $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
     $icons = [
@@ -22,8 +23,8 @@
 <html lang="vi">
 <head>
     @include('public.partials.head')
-    <title>Gara ô tô {{ $garage['name'] }} | Bảo dưỡng và sửa chữa ô tô</title>
-    <meta name="description" content="Gara ô tô {{ $garage['name'] }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
+    <title>{{ $garageTitle }} | Bảo dưỡng và sửa chữa ô tô</title>
+    <meta name="description" content="{{ $garageTitle }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
 </head>
 <body>
@@ -31,7 +32,7 @@
 <main>
     <section class="wrap cover">
         <div>
-            <p class="eyebrow">Gara ô tô {{ $garage['name'] }}</p>
+            <p class="eyebrow">{{ $garageTitle }}</p>
             <h1>Chăm xe theo<br><em>lịch của bạn.</em></h1>
             <p class="hero-lead">Chọn giờ bảo dưỡng, sửa chữa hoặc đồng sơn. Gara gọi lại để chốt lịch trước khi bạn đến.</p>
             <div class="actions">

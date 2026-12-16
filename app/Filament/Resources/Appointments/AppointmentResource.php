@@ -125,7 +125,17 @@ class AppointmentResource extends Resource
             TextEntry::make('customer.name')->label('Khách')->placeholder(fn (Appointment $r): string => $r->walk_in_name ?? '—'),
             TextEntry::make('phone')->label('SĐT')->state(fn (Appointment $r): string => $r->displayPhone() ?? '—'),
             TextEntry::make('plate')->label('Biển số')->state(fn (Appointment $r): string => $r->displayPlate() ?? '—'),
-            TextEntry::make('workOrder.code')->label('Lệnh RO')->placeholder('Chưa tiếp nhận'),
+            TextEntry::make('workOrder.code')
+                ->label('Lệnh RO')
+                ->placeholder('Chưa tiếp nhận')
+                ->color(fn (Appointment $record): ?string => $record->workOrder ? 'primary' : null)
+                ->url(function (Appointment $record): ?string {
+                    $order = $record->workOrder;
+
+                    return $order && WorkOrderResource::canView($order)
+                        ? WorkOrderResource::getUrl('view', ['record' => $order])
+                        : null;
+                }),
             TextEntry::make('customer_request')->label('Yêu cầu')->placeholder('—')->columnSpanFull(),
         ]);
     }

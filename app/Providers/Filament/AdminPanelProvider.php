@@ -33,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('15rem')
             ->sidebarCollapsibleOnDesktop()
             ->maxContentWidth(\Filament\Support\Enums\Width::Full)
-            ->brandName(fn (): string => (string) config('garage.name'))
+            ->brandName(fn (): string => (string) config('garage.product_name'))
             ->brandLogo(fn (): View => view('filament.brand-name'))
             ->colors([
                 'primary' => Color::Red,

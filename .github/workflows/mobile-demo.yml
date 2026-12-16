@@ -1,0 +1,50 @@
+name: Mobile demo replay
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    name: Mobile replay (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      APP_ENV: testing
+      APP_URL: http://127.0.0.1:8142
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ${{ runner.temp }}/mobile-demo.sqlite
+      GARAGE_PREVIEW: 'true'
+      GARAGE_BANK_SIMULATION: 'false'
+      GARAGE_MESSAGING_DRIVER: log
+      GARAGE_EINVOICE_DRIVER: log
+      TELEGRAM_BOOKING_BOT_TOKEN: ''
+      BROADCAST_CONNECTION: log
+      CACHE_STORE: array
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, sqlite, pdo_sqlite, intl, gd, zip, bcmath
+          coverage: none
+      - name: Start isolated demo
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+          touch "$DB_DATABASE"
+          php artisan migrate --seed --force
+          php artisan serve --host=127.0.0.1 --port=8142 > "$RUNNER_TEMP/mobile-demo.log" 2>&1 &
+          curl --fail --retry 15 --retry-connrefused http://127.0.0.1:8142/dat-lich -o /dev/null
+      - uses: pierridotite/web-agent-testers@a7a4dcbd9dfffdeec39d8103a4a917d91e15bfef
+        with:
+          base-url: http://127.0.0.1:8142
+          tests: web-agent-testers/tests
+          browsers: ${{ matrix.browser }}
+          artifact-name: mobile-replay-${{ matrix.browser }}
+          comment: 'false'
