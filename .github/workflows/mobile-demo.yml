@@ -17,7 +17,6 @@ jobs:
       APP_ENV: testing
       APP_URL: http://127.0.0.1:8142
       DB_CONNECTION: sqlite
-      DB_DATABASE: ${{ runner.temp }}/mobile-demo.sqlite
       GARAGE_PREVIEW: 'true'
       GARAGE_BANK_SIMULATION: 'false'
       GARAGE_MESSAGING_DRIVER: log
@@ -34,6 +33,7 @@ jobs:
           coverage: none
       - name: Start isolated demo
         run: |
+          export DB_DATABASE="$RUNNER_TEMP/mobile-demo.sqlite"
           composer install --no-interaction --prefer-dist
           cp .env.example .env
           php artisan key:generate
