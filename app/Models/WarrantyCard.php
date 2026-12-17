@@ -72,6 +72,39 @@ class WarrantyCard extends Model
         return $this->hasMany(WarrantyClaim::class);
     }
 
+    /**
+     * Điều khoản in trên phiếu: chính sách riêng của hạng mục nếu có; nếu không thì
+     * câu mô tả đúng thời hạn của chính thẻ (ngày hết hạn / km), không dùng câu chung
+     * "Bảo hành phụ tùng 06 tháng…" vì có thể mâu thuẫn với thẻ tiền công 3 tháng.
+     */
+    public function printedTerms(): string
+    {
+        $terms = trim((string) $this->terms);
+        $globalSentences = array_filter([
+            trim((string) config('garage.warranty_terms')),
+            trim((string) config('garage.warranty')),
+        ]);
+
+        if ($terms !== '' && ! in_array($terms, $globalSentences, true)) {
+            return $terms;
+        }
+
+        return static::describePeriod($this->ends_at, $this->end_odo);
+    }
+
+    public static function describePeriod(?Carbon $endsAt, ?int $endOdo): string
+    {
+        $date = $endsAt?->format('d/m/Y');
+        $km = $endOdo !== null ? number_format($endOdo, 0, ',', '.').' km' : null;
+
+        return match (true) {
+            $date !== null && $km !== null => "Bảo hành đến hết ngày {$date} hoặc đến khi xe đạt {$km}, tùy điều kiện nào đến trước.",
+            $date !== null => "Bảo hành đến hết ngày {$date}.",
+            $km !== null => "Bảo hành đến khi xe đạt {$km}.",
+            default => 'Thời hạn bảo hành theo thông tin trên phiếu.',
+        };
+    }
+
     public function isValidAt(?Carbon $date = null, ?int $odo = null): bool
     {
         if ($this->status !== WarrantyCardStatus::Active) {

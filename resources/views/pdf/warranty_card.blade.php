@@ -3,7 +3,10 @@
 <head>
     <meta charset="utf-8">
     <title>Phiếu bảo hành {{ $card->code }}</title>
-    @include('pdf.partials.styles')
+    <style>
+        @include('pdf.partials.styles')
+        @@page { size: A5; margin: 12mm; }
+    </style>
 </head>
 <body>
     <h2 style="text-align:center;margin:0 0 8px;">PHIẾU BẢO HÀNH</h2>
@@ -22,7 +25,7 @@
         </td></tr>
     </table>
 
-    <p style="margin-top:16px;"><strong>Điều khoản:</strong><br>{{ $card->terms ?: $garage['warranty'] }}</p>
-    <p style="font-size:11px;color:#555;">Bảo hành theo điều kiện đến trước (ngày hoặc km). Không áp dụng với phụ tùng khách tự mang.</p>
+    <p style="margin-top:16px;"><strong>Điều khoản:</strong><br>{{ $card->printedTerms() }}</p>
+    <p style="font-size:11px;color:#555;">Không áp dụng với phụ tùng khách tự mang.</p>
 </body>
 </html>

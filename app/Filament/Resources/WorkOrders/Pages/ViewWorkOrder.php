@@ -16,6 +16,7 @@ class ViewWorkOrder extends ViewRecord
             WorkOrderResource::printJobCardAction(),
             WorkOrderResource::printQuotationAction(),
             WorkOrderResource::createInvoiceAction(),
+            WorkOrderResource::collectInvoiceAction(),
             WorkOrderResource::printInvoiceAction(),
             WorkOrderResource::approveQuoteAction(),
             WorkOrderResource::approveAddendumAction(),

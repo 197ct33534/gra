@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Branch;
+use App\Models\Invoice;
 use App\Models\OperatingExpense;
 use App\Models\User;
 use App\Services\AccountingExportService;
@@ -11,6 +12,7 @@ use App\Services\PayrollService;
 use App\Support\ReportWorkbook;
 use App\Support\VietnameseMoney;
 use BackedEnum;
+use Barryvdh\DomPDF\PDF;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -96,12 +98,12 @@ class FinancialReports extends Page
             ->label('Sửa hạn thanh toán')
             ->authorize(fn (): bool => static::canAccess())
             ->fillForm(fn (array $arguments): array => [
-                'due_date' => \App\Models\Invoice::query()->outstanding()->findOrFail($arguments['id'])->due_date?->toDateString(),
+                'due_date' => Invoice::query()->outstanding()->findOrFail($arguments['id'])->due_date?->toDateString(),
             ])
             ->schema([DatePicker::make('due_date')->label('Hạn thanh toán')->native(false)
                 ->helperText('Để trống để dùng kỳ hạn của khách hoặc ngày dự kiến bảo hiểm thanh toán.')])
             ->action(function (array $arguments, array $data): void {
-                \App\Models\Invoice::query()->outstanding()->findOrFail($arguments['id'])
+                Invoice::query()->outstanding()->findOrFail($arguments['id'])
                     ->update(['due_date' => $data['due_date'] ?: null]);
             });
     }
@@ -271,15 +273,31 @@ class FinancialReports extends Page
         abort_unless(static::canAccess(), 403);
         $this->validate(['month' => ['required', 'date_format:Y-m']]);
         $date = now(config('garage.timezone'));
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.financial-summary', [
-            'month' => $this->month,
-            'date' => $date,
-            'report' => $this->getReport(),
-        ]);
+        $pdf = $this->makePdf($date);
 
         return response()->streamDownload(fn () => print ($pdf->output()),
             'bao-cao-tai-chinh-'.$this->month.'-'.$date->format('d-m-Y').'.pdf',
             ['Content-Type' => 'application/pdf']);
+    }
+
+    /**
+     * @return array{month: string, date: Carbon, report: array<string, mixed>}
+     */
+    public function pdfViewData(?Carbon $date = null): array
+    {
+        return [
+            'month' => $this->month,
+            'date' => $date ?? now(config('garage.timezone')),
+            'report' => $this->getReport(),
+        ];
+    }
+
+    /** Cùng cấu hình với các PDF lệnh sửa chữa: A4 + font DejaVu Sans (có dấu tiếng Việt). */
+    public function makePdf(?Carbon $date = null): PDF
+    {
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.financial-summary', $this->pdfViewData($date))
+            ->setPaper('a4')
+            ->setOption('defaultFont', 'DejaVu Sans');
     }
 
     public function exportSalesCsv(): StreamedResponse

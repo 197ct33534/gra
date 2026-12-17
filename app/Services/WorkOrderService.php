@@ -36,7 +36,7 @@ class WorkOrderService
      * Lập hóa đơn cho một bên trả tiền.
      *
      * Lệnh bảo hiểm được lập tối đa hai hóa đơn: phần khách trả (khấu trừ + hạng mục ngoài phạm vi)
-     * và phần công ty bảo hiểm trả. Lệnh thường chỉ có hóa đơn khách hàng cho toàn bộ số tiền.
+     * và phần công ty bảo hiểm trả. Lệnh thường chỉ có một hóa đơn khách hàng cho toàn bộ số tiền.
      */
     public function issueInvoice(
         WorkOrder $workOrder,
@@ -66,16 +66,18 @@ class WorkOrderService
 
             $payerName = null;
 
-            if ($locked->isInsuranceClaim()) {
-                $alreadyIssued = Invoice::query()
-                    ->where('work_order_id', $locked->id)
-                    ->where('payer_type', $payer)
-                    ->lockForUpdate()
-                    ->exists();
+            // Mỗi bên trả chỉ một hóa đơn trên một lệnh; hóa đơn thứ hai cho cùng bên làm doanh thu bị tính đôi.
+            // Còn nợ thì thu thêm trên hóa đơn cũ (recordPayment); hóa đơn đã xóa thì không còn chặn.
+            $existing = Invoice::query()
+                ->where('work_order_id', $locked->id)
+                ->where('payer_type', $payer)
+                ->lockForUpdate()
+                ->first();
 
-                if ($alreadyIssued) {
-                    throw new DomainException('Lệnh bảo hiểm đã có hóa đơn cho '.mb_strtolower($payer->getLabel()).'.');
-                }
+            if ($existing instanceof Invoice) {
+                throw new DomainException($locked->isInsuranceClaim()
+                    ? 'Lệnh bảo hiểm đã có hóa đơn cho '.mb_strtolower($payer->getLabel()).'.'
+                    : 'Lệnh '.$locked->code.' đã có hóa đơn '.$existing->invoice_number.'. Thu thêm tiền trên hóa đơn này ở mục Hóa đơn, không lập hóa đơn mới.');
             }
 
             if ($payer === InvoicePayer::Insurance) {

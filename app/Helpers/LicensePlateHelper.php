@@ -33,25 +33,41 @@ final class LicensePlateHelper
     public static function applyVehicleSearch(Builder $query, string $search, string $plateColumn = 'vehicles.license_plate'): Builder
     {
         $plate = self::clean($search);
-        $phone = preg_replace('/\D/', '', $search) ?? '';
-        $name = trim($search);
 
-        return $query->where(function (Builder $query) use ($plate, $phone, $name, $plateColumn): void {
+        return $query->where(function (Builder $query) use ($search, $plate, $plateColumn): void {
             if ($plate !== '') {
                 $query->orWhereRaw(self::cleanedColumnSql($plateColumn).' like ?', ['%'.$plate.'%']);
             }
 
-            $query->orWhereHas('customer', function (Builder $query) use ($phone, $name): void {
-                $query->where(function (Builder $query) use ($phone, $name): void {
-                    if (strlen($phone) >= 3) {
-                        $query->orWhere('phone', 'like', '%'.$phone.'%');
-                    }
+            $query->orWhereHas('customer', fn (Builder $query): Builder => self::applyCustomerSearch($query, $search));
+        });
+    }
 
-                    if ($name !== '') {
-                        $query->orWhere('name', 'like', '%'.$name.'%');
-                    }
-                });
-            });
+    /**
+     * Tìm khách theo số điện thoại (bỏ dấu cách/chấm, "+84 901..." hiểu là "0901...") hoặc theo tên.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query  truy vấn trên bảng customers
+     * @return Builder<TModel>
+     */
+    public static function applyCustomerSearch(Builder $query, string $search): Builder
+    {
+        $phone = preg_replace('/\D/', '', $search) ?? '';
+        // DB lưu "0901234567"; khách đọc số dạng quốc tế 84 + 9 số.
+        if (strlen($phone) === 11 && str_starts_with($phone, '84')) {
+            $phone = '0'.substr($phone, 2);
+        }
+        $name = trim($search);
+
+        return $query->where(function (Builder $query) use ($phone, $name): void {
+            if (strlen($phone) >= 3) {
+                $query->orWhere('phone', 'like', '%'.$phone.'%');
+            }
+
+            if ($name !== '') {
+                $query->orWhere('name', 'like', '%'.$name.'%');
+            }
         });
     }
 }

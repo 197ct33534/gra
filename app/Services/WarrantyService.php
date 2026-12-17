@@ -110,9 +110,9 @@ class WarrantyService
                 'start_odo' => $startOdo,
                 'end_odo' => $km > 0 && $startOdo !== null ? $startOdo + $km : null,
                 'status' => WarrantyCardStatus::Active,
-                'terms' => filled($item->warranty_policy)
-                    ? $item->warranty_policy
-                    : (string) config('garage.warranty_terms', config('garage.warranty')),
+                // Không có chính sách riêng → để trống; phiếu in tự mô tả theo ends_at/end_odo
+                // của chính thẻ (câu chung "phụ tùng 06 tháng" sai với thẻ tiền công).
+                'terms' => filled($item->warranty_policy) ? $item->warranty_policy : null,
             ]));
         }
 

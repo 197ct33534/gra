@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8">
 <style>
-body {font:12px DejaVu Sans,sans-serif;color:#25201e}
+@@page {size:A4;margin:15mm}
+body {font-family:"DejaVu Sans",sans-serif;font-size:12px;color:#25201e}
 h1 {font-size:22px;color:#a71c2a} h2 {font-size:15px;margin-top:24px}
 table {width:100%;border-collapse:collapse} td,th {padding:8px;border-bottom:1px solid #ddd;text-align:left}
 td:last-child,th:last-child {text-align:right}

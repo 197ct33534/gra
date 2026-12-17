@@ -10,6 +10,7 @@ use App\Enums\WorkOrderItemType;
 use App\Enums\WorkOrderStatus;
 use App\Enums\WorkOrderType;
 use App\Filament\Forms\MoneyInput;
+use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Resources\WorkOrders\Pages\CreateWorkOrder;
 use App\Filament\Resources\WorkOrders\Pages\EditWorkOrder;
 use App\Filament\Resources\WorkOrders\Pages\ListWorkOrders;
@@ -701,6 +702,7 @@ class WorkOrderResource extends Resource
                 self::copyStatusLinkAction(),
                 self::copyFeedbackLinkAction(),
                 self::createInvoiceAction(),
+                self::collectInvoiceAction(),
                 self::printInvoiceAction(),
                 self::printInsuranceInvoiceAction(),
                 self::approveQuoteAction(),
@@ -836,7 +838,7 @@ class WorkOrderResource extends Resource
                 WorkOrderStatus::CustomerApproved,
                 WorkOrderStatus::InProgress,
                 WorkOrderStatus::Completed,
-            ], true) && (! $record->isInsuranceClaim() || self::pendingPayers($record) !== []))
+            ], true) && self::pendingPayers($record) !== [])
             ->schema([
                 Select::make('payer')
                     ->label('Lập hóa đơn cho')
@@ -909,6 +911,23 @@ class WorkOrderResource extends Resource
             });
     }
 
+    /**
+     * Lệnh đã có hóa đơn còn nợ: dẫn sang danh sách Hóa đơn (lọc theo lệnh, còn công nợ) để bấm "Ghi nhận thu tiền".
+     */
+    public static function collectInvoiceAction(): Action
+    {
+        return Action::make('collectInvoice')
+            ->authorize(fn (): bool => self::isOfficeUser() && InvoiceResource::canViewAny())
+            ->label('Thu tiền hóa đơn')
+            ->icon(Heroicon::OutlinedBanknotes)
+            ->color('warning')
+            ->visible(fn (WorkOrder $record): bool => $record->invoices()->outstanding()->exists())
+            ->url(fn (WorkOrder $record): string => InvoiceResource::getUrl('index', [
+                'search' => $record->code,
+                'filters' => ['outstanding' => ['isActive' => true]],
+            ]));
+    }
+
     public static function printInvoiceAction(): Action
     {
         return Action::make('printInvoice')
@@ -940,20 +959,23 @@ class WorkOrderResource extends Resource
     }
 
     /**
-     * Các bên chưa có hóa đơn trên lệnh. Lệnh bảo hiểm: khách và/hoặc công ty bảo hiểm, bỏ bên có số tiền 0.
+     * Các bên chưa có hóa đơn trên lệnh. Lệnh thường: khách hàng nếu chưa có hóa đơn.
+     * Lệnh bảo hiểm: khách và/hoặc công ty bảo hiểm, bỏ bên có số tiền 0.
      *
      * @return list<InvoicePayer>
      */
     public static function pendingPayers(WorkOrder $record): array
     {
-        if (! $record->isInsuranceClaim()) {
-            return [InvoicePayer::Customer];
-        }
-
         $issued = $record->invoices()
             ->pluck('payer_type')
             ->map(fn (mixed $payer): string => $payer instanceof InvoicePayer ? $payer->value : (string) $payer)
             ->all();
+
+        // Lệnh thường: một hóa đơn khách hàng duy nhất; đã có thì thu tiền tiếp trên hóa đơn đó.
+        if (! $record->isInsuranceClaim()) {
+            return in_array(InvoicePayer::Customer->value, $issued, true) ? [] : [InvoicePayer::Customer];
+        }
+
         $split = $record->paymentSplit();
 
         return array_values(array_filter(

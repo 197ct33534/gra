@@ -18,6 +18,7 @@ class EditWorkOrder extends EditRecord
             WorkOrderResource::printJobCardAction(),
             WorkOrderResource::printQuotationAction(),
             WorkOrderResource::createInvoiceAction(),
+            WorkOrderResource::collectInvoiceAction(),
             WorkOrderResource::printInvoiceAction(),
             WorkOrderResource::approveQuoteAction(),
             WorkOrderResource::approveAddendumAction(),

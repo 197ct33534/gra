@@ -75,7 +75,8 @@ class InvoiceAndStockLedgerTest extends TestCase
         Livewire::test(ListWorkOrders::class)
             ->assertTableActionVisible('printQuotation', $approved)
             ->assertTableActionVisible('printInvoice', $approved)
-            ->assertTableActionVisible('createInvoice', $approved)
+            // RO-001 đã có hóa đơn trả đủ: không cho lập hóa đơn thứ hai (doanh thu tính đôi).
+            ->assertTableActionHidden('createInvoice', $approved)
             ->assertTableActionHidden('printInvoice', $quoted)
             ->assertTableActionHidden('createInvoice', $quoted);
 

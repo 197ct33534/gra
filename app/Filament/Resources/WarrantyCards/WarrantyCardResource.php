@@ -7,6 +7,7 @@ use App\Filament\Resources\WarrantyCards\Pages\ListWarrantyCards;
 use App\Filament\Resources\WarrantyCards\Pages\ViewWarrantyCard;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Filament\Support\PhoneTable;
+use App\Helpers\LicensePlateHelper;
 use App\Models\User;
 use App\Models\WarrantyCard;
 use App\Services\WarrantyService;
@@ -76,7 +77,9 @@ class WarrantyCardResource extends Resource
             TextEntry::make('start_odo')->label('ODO đầu')->placeholder('—'),
             TextEntry::make('end_odo')->label('ODO hết hạn')->placeholder('—'),
             TextEntry::make('workOrder.code')->label('RO gốc'),
-            TextEntry::make('terms')->label('Điều khoản')->columnSpanFull()->placeholder('—'),
+            TextEntry::make('terms')->label('Điều khoản')->columnSpanFull()
+                // Giống phiếu in: thẻ không có điều khoản riêng thì ghi theo hạn ngày/km của chính thẻ.
+                ->state(fn (WarrantyCard $record): string => $record->printedTerms()),
         ]);
     }
 
@@ -87,7 +90,13 @@ class WarrantyCardResource extends Resource
                 TextColumn::make('code')->label('Mã')->visibleFrom('md')->searchable()->sortable(),
                 TextColumn::make('vehicle.license_plate')
                     ->label('Biển số')
-                    ->searchable()
+                    // Khách mất phiếu: tra theo biển số gõ kiểu gì cũng được ("51g82345", "51G-823.45"),
+                    // SĐT hoặc tên chủ xe / chủ thẻ — cùng cách tìm với Lịch hẹn và Lệnh sửa chữa.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
+                        fn (Builder $query): Builder => $query
+                            ->whereHas('vehicle', fn (Builder $vehicle): Builder => LicensePlateHelper::applyVehicleSearch($vehicle, $search))
+                            ->orWhereHas('customer', fn (Builder $customer): Builder => LicensePlateHelper::applyCustomerSearch($customer, $search)),
+                    ))
                     // Điện thoại: các cột mã / hạng mục / hết hạn / km hết bị ẩn nên ghi gọn dưới biển số.
                     ->description(fn (WarrantyCard $record): Htmlable => self::phoneSummary($record)),
                 TextColumn::make('item_name')->label('Hạng mục')->limit(40)->visibleFrom('md'),
@@ -95,6 +104,8 @@ class WarrantyCardResource extends Resource
                 TextColumn::make('end_odo')->label('Km hết')->placeholder('—')->visibleFrom('md'),
                 TextColumn::make('status')->label('TT')->badge(),
             ])
+            // Cả chuỗi là một từ khóa: "+84 901 234 567" hay "51k 123.45" không bị tách thành nhiều mảnh.
+            ->splitSearchTerms(false)
             ->filters([
                 SelectFilter::make('status')->options(WarrantyCardStatus::class),
             ])
