@@ -2,7 +2,9 @@
 
 return [
     'preview' => env('GARAGE_PREVIEW', false),
-    'product_name' => env('GARAGE_PRODUCT_NAME') ?: env('GARAGE_NAME', 'Vĩnh Thịnh'),
+    // Mẫu giao diện trang công khai: classic | night | family | swiss (xem App\Support\PublicTheme).
+    'public_theme' => env('GARAGE_PUBLIC_THEME', 'classic'),
+    'product_name' => env('GARAGE_PRODUCT_NAME') ?: env('GARAGE_NAME', 'Trung Nghĩa'),
     'bank_simulation' => env('GARAGE_BANK_SIMULATION', false),
     'public_services' => [
         'maintenance' => 'Bảo dưỡng định kỳ',
@@ -12,12 +14,12 @@ return [
     'public_maps_url' => env('GARAGE_PUBLIC_MAPS_URL'),
     'public_hours' => env('GARAGE_PUBLIC_HOURS'),
     'onboarding_tour_enabled' => env('GARAGE_ONBOARDING_TOUR_ENABLED', false),
-    'name' => env('GARAGE_NAME', 'Vĩnh Thịnh'),
+    'name' => env('GARAGE_NAME', 'Trung Nghĩa'),
     'address' => env('GARAGE_ADDRESS', 'Số 123 Đường Xe Hơi, Quận 7, TP. Hồ Chí Minh'),
     'hotline' => env('GARAGE_HOTLINE', '0901234567'),
     'bank_id' => env('GARAGE_BANK_ID', 'MB'),
     'account_no' => env('GARAGE_ACCOUNT_NO', '0901234567'),
-    'account_name' => env('GARAGE_ACCOUNT_NAME', 'GARAGE VINH THINH'),
+    'account_name' => env('GARAGE_ACCOUNT_NAME', 'GARAGE TRUNG NGHIA'),
     'warranty_terms' => env('GARAGE_WARRANTY', 'Bảo hành phụ tùng 06 tháng hoặc 10.000 km tùy điều kiện nào đến trước.'),
     // Alias cũ: một số view/PDF còn đọc config('garage.warranty') dạng chuỗi.
     'warranty' => env('GARAGE_WARRANTY', 'Bảo hành phụ tùng 06 tháng hoặc 10.000 km tùy điều kiện nào đến trước.'),

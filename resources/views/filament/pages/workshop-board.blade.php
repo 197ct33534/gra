@@ -22,7 +22,7 @@
         .wb-card.wb-wait { border-left-color: #ea580c; }
         .wb-card:active { cursor: grabbing; }
         .wb-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
-        .wb-plate { display: inline-block; background: #111827; color: #fde68a; font-weight: 800; font-size: 20px; letter-spacing: 1px; padding: 2px 10px; border-radius: 6px; line-height: 1.3; }
+        .wb-plate { display: inline-block; background: #111827; color: #fde68a; font: 800 clamp(15px, 1.2vw, 20px)/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .5px; padding: 3px 9px; border-radius: 6px; white-space: nowrap; max-width: 100%; box-shadow: inset 0 0 0 1.5px #374151; }
         .wb-model { font-weight: 600; font-size: 14px; margin-top: 4px; color: #111827; }
         .wb-code { font-size: 11px; color: #6b7280; }
         .wb-body { margin-top: 6px; font-size: 13px; color: #374151; display: grid; gap: 2px; }

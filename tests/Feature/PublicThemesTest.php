@@ -1,0 +1,135 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Support\PublicTheme;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * Mẫu giao diện trang công khai: mẫu nào cũng phải giữ đủ chức năng cơ bản và luật ẩn thông tin chưa xác nhận.
+ */
+class PublicThemesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @return array<string, array{string}> */
+    public static function themes(): array
+    {
+        return collect(array_keys(PublicTheme::all()))->mapWithKeys(fn (string $k) => [$k => [$k]])->all();
+    }
+
+    private function fullShowroom(): void
+    {
+        config([
+            'garage.preview' => true,
+            'showroom.phone' => '0900 000 000',
+            'showroom.zalo' => '0900 000 000',
+            'showroom.address' => '1 Đường Thử, Quận Thử',
+            'showroom.hours' => '08h–17h',
+            'showroom.maps' => 'https://maps.example.test/gara',
+            'showroom.stats' => ['Bảo hành' => '6 tháng', 'Năm hoạt động' => '12 năm'],
+            'showroom.reviews' => [['name' => 'Anh Thử', 'car' => 'Xe Thử', 'service' => 'Bảo dưỡng', 'quote' => 'Nhận xét thử nghiệm']],
+            'showroom.services.maintenance.duration' => '45 phút',
+        ]);
+        foreach (['maintenance', 'repair', 'bodywork'] as $key) {
+            config(["showroom.services.$key.price" => '100.000đ']);
+        }
+    }
+
+    private function emptyShowroom(): void
+    {
+        config(['garage.preview' => true]);
+        foreach (['address', 'hours', 'phone', 'zalo', 'maps'] as $key) {
+            config(["showroom.$key" => null]);
+        }
+        config(['showroom.stats' => [], 'showroom.reviews' => []]);
+        foreach (['maintenance', 'repair', 'bodywork'] as $key) {
+            config(["showroom.services.$key.price" => null, "showroom.services.$key.duration" => null]);
+        }
+    }
+
+    #[DataProvider('themes')]
+    public function test_home_keeps_every_basic_function(string $theme): void
+    {
+        $this->fullShowroom();
+
+        $response = $this->get('/?theme='.$theme)->assertOk()
+            ->assertSee(route('public.booking.create'), false)
+            ->assertSee('id="dich-vu"', false)->assertSee('id="vi-sao"', false)
+            ->assertSee('id="danh-gia"', false)->assertSee('id="lien-he"', false)
+            ->assertSee('#dich-vu', false)
+            ->assertSee('tel:0900000000', false)->assertSee('https://zalo.me/0900000000', false)
+            ->assertSee('https://maps.example.test/gara', false)
+            ->assertSee('08h–17h')->assertSee('1 Đường Thử, Quận Thử')
+            ->assertSee('Từ 100.000đ')->assertSee('45 phút')
+            ->assertSee('Nhận xét thử nghiệm')->assertSee('6 tháng')->assertSee('12 năm')
+            ->assertSee('id="navigation"', false)->assertSee('class="dock"', false);
+
+        foreach (config('garage.public_services') as $key => $name) {
+            $response->assertSee($name)->assertSee(route('public.booking.create', ['dich-vu' => $key]), false);
+        }
+
+        if ($theme !== PublicTheme::DEFAULT) {
+            $response->assertSee("css/themes/{$theme}.css", false);
+            $this->assertSame("public.themes.{$theme}.home", PublicTheme::homeView($theme), "Thiếu trang chủ riêng của mẫu {$theme}");
+        }
+    }
+
+    #[DataProvider('themes')]
+    public function test_home_hides_details_that_are_not_confirmed(string $theme): void
+    {
+        $this->emptyShowroom();
+
+        $this->get('/?theme='.$theme)->assertOk()
+            ->assertSee(route('public.booking.create'), false)
+            ->assertDontSee('tel:', false)->assertDontSee('Zalo')
+            ->assertDontSee('#danh-gia', false)->assertDontSee('#lien-he', false)
+            ->assertDontSee('Bảo hành')->assertDontSee('100.000đ');
+    }
+
+    #[DataProvider('themes')]
+    public function test_booking_page_follows_the_chosen_theme_and_still_posts(string $theme): void
+    {
+        $this->fullShowroom();
+
+        $this->get('/?theme='.$theme)->assertOk();
+        $page = $this->get(route('public.booking.create'))->assertOk()
+            ->assertSee('action="'.route('public.booking.store').'"', false)
+            ->assertSee('name="license_plate"', false)->assertSee('name="scheduled_start"', false);
+
+        if ($theme !== PublicTheme::DEFAULT) {
+            $page->assertSee("css/themes/{$theme}.css", false);
+        }
+    }
+
+    public function test_visitors_cannot_switch_theme_outside_the_demo(): void
+    {
+        config(['garage.preview' => false, 'garage.public_theme' => 'classic']);
+
+        $this->get('/?theme=night')->assertOk()->assertDontSee('css/themes/night.css', false)
+            ->assertDontSee('id="theme-switcher"', false);
+        $this->get('/mau-giao-dien')->assertNotFound();
+    }
+
+    public function test_garage_picks_its_theme_in_config(): void
+    {
+        config(['garage.preview' => false, 'garage.public_theme' => 'swiss']);
+
+        $this->get('/')->assertOk()->assertSee('css/themes/swiss.css', false);
+        $this->get(route('public.booking.create'))->assertOk()->assertSee('css/themes/swiss.css', false);
+    }
+
+    public function test_demo_shows_the_theme_gallery_and_switcher(): void
+    {
+        config(['garage.preview' => true]);
+
+        $gallery = $this->get('/mau-giao-dien')->assertOk();
+        foreach (PublicTheme::all() as $key => $theme) {
+            $gallery->assertSee($theme['name'])->assertSee('?theme='.$key.'&amp;embed=1', false);
+        }
+        $this->get('/')->assertSee('id="theme-switcher"', false);
+        $this->get('/?embed=1')->assertDontSee('id="theme-switcher"', false);
+    }
+}

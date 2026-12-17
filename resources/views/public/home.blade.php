@@ -1,23 +1,14 @@
 @php
     $serviceDetails = [
-        'maintenance' => [
-            'desc' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
-        ],
-        'repair' => [
-            'desc' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
-        ],
-        'bodywork' => [
-            'desc' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
-        ],
+        'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
+        'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
+        'bodywork' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
     ];
     $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
     $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
-    $icons = [
-        'maintenance' => 'M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM9 15q0 3 3 3',
-        'repair' => 'M21 3l-5 5-3-3 3-4A6 6 0 0 0 9 9L2 16a3 3 0 0 0 4 4l8-8a6 6 0 0 0 7-9Z',
-        'bodywork' => 'M3 4h14v7H3zM17 7h4v7h-9v7H9v-7h3',
-    ];
+    $tel = $site['phone'] ? 'tel:'.preg_replace('/[^+0-9]/', '', $site['phone']) : null;
+    $trackSteps = ['Tiếp nhận xe', 'Kiểm tra & chẩn đoán', 'Báo giá đã duyệt', 'Đang sửa chữa', 'Bàn giao xe'];
 @endphp
 <!doctype html>
 <html lang="vi">
@@ -27,120 +18,242 @@
     <meta name="description" content="{{ $garageTitle }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
 </head>
-<body>
+<body class="home">
 @include('public.partials.header')
 <main>
-    <section class="wrap cover">
-        <div>
-            <p class="eyebrow">{{ $garageTitle }}</p>
-            <h1>Chăm xe theo<br><em>lịch của bạn.</em></h1>
-            <p class="hero-lead">Chọn giờ bảo dưỡng, sửa chữa hoặc đồng sơn. Gara gọi lại để chốt lịch trước khi bạn đến.</p>
-            <div class="actions">
-                <a class="btn btn-primary" href="{{ $book }}">Đặt lịch ngay →</a>
-                <a class="btn btn-ghost" href="#dich-vu">{{ $site['has_prices'] ? 'Xem bảng giá' : 'Xem dịch vụ' }}</a>
-                @if ($site['phone'])
-                    <a class="btn btn-ghost" href="tel:{{ preg_replace('/[^+0-9]/', '', $site['phone']) }}">Gọi {{ $site['phone'] }}</a>
+    {{-- ============ Mở đầu ============ --}}
+    <section class="cover">
+        <div class="wrap cover-grid">
+            <div class="cover-copy">
+                <p class="eyebrow">{{ $garageTitle }}</p>
+                <h1 >Chăm xe theo <em>lịch của bạn.</em></h1>
+                <p class="hero-lead">Chọn giờ bảo dưỡng, sửa chữa hoặc đồng sơn. Gara gọi lại chốt lịch, gửi báo giá qua điện thoại và báo tiến độ từng bước cho đến lúc giao xe.</p>
+                <div class="actions">
+                    <a class="btn btn-primary btn-lg" href="{{ $book }}">Đặt lịch ngay <span class="arrow" aria-hidden="true">→</span></a>
+                    <a class="btn btn-ghost btn-lg" href="#dich-vu">{{ $site['has_prices'] ? 'Xem bảng giá' : 'Xem dịch vụ' }}</a>
+                </div>
+                <ul class="assure" aria-label="Cam kết">
+                    <li>Không cần tài khoản</li>
+                    <li>Duyệt báo giá trực tuyến</li>
+                    @isset($site['stats']['Bảo hành'])<li>Bảo hành {{ $site['stats']['Bảo hành'] }}</li>@endisset
+                </ul>
+                @if ($tel)
+                    <p class="cover-call">Cần gấp? <a href="{{ $tel }}">Gọi {{ $site['phone'] }}</a></p>
                 @endif
             </div>
-            <p class="assure">Không cần tài khoản · Duyệt báo giá trực tuyến
-                @isset($site['stats']['Bảo hành'])<br>Bảo hành · {{ $site['stats']['Bảo hành'] }}@endisset
-            </p>
-            @if ($site['address'])<strong>{{ $site['address'] }}</strong>@endif
+
+            <figure class="cover-media">
+                <div class="cover-photo">
+                    <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
+                </div>
+
+                {{-- Minh họa giao diện theo dõi tiến độ mà khách nhận qua link --}}
+                <div class="track-card" aria-hidden="true">
+                    <div class="track-head">
+                        <span class="track-live"><i></i>Theo dõi xe</span>
+                        <span class="track-tag">Minh họa</span>
+                    </div>
+                    <div class="plate-chip">51K-123.45</div>
+                    <ol class="track-steps">
+                        @foreach ($trackSteps as $i => $label)
+                            <li class="{{ $i < 3 ? 'is-done' : ($i === 3 ? 'is-now' : '') }}">{{ $label }}</li>
+                        @endforeach
+                    </ol>
+                </div>
+
+                @if ($site['hours'] || isset($site['stats']['Điểm đánh giá']))
+                    <figcaption>
+                        @if ($site['hours'])<span><small>Giờ mở cửa</small><b>{{ $site['hours'] }}</b></span>@endif
+                        @isset($site['stats']['Điểm đánh giá'])<span><small>Đánh giá</small><b>{{ $site['stats']['Điểm đánh giá'] }}</b></span>@endisset
+                    </figcaption>
+                @endif
+            </figure>
         </div>
-        <figure>
-            <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
-            @if ($site['hours'] || isset($site['stats']['Điểm đánh giá']))
-                <figcaption>
-                    @if ($site['hours'])Giờ mở cửa <b>{{ $site['hours'] }}</b>@endif
-                    @isset($site['stats']['Điểm đánh giá'])<span>Đánh giá · {{ $site['stats']['Điểm đánh giá'] }}</span>@endisset
-                </figcaption>
-            @endif
-        </figure>
     </section>
+
+    {{-- ============ Số liệu ============ --}}
     @if ($site['stats'])
     <div class="proof">
         <dl class="wrap">
             @foreach ($site['stats'] as $label => $value)
-                <div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>
+                <div class="reveal{{ mb_strlen($value) > 14 ? ' is-long' : '' }}"><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>
             @endforeach
         </dl>
     </div>
     @endif
-    <section class="wrap section" id="dich-vu">
-        <p class="eyebrow">{{ $site['has_prices'] ? 'Dịch vụ & giá tham khảo' : 'Dịch vụ' }}</p>
-        <h2>Xe của bạn cần gì?</h2>
-        <div class="cards">
-            @foreach ($garage['public_services'] as $key => $name)
-                @php($item = $site['services'][$key])
-                <article>
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="{{ $icons[$key] }}"/></svg>
-                    <h3>{{ $name }}</h3>
-                    <p>{{ $serviceDetails[$key]['desc'] }}</p>
-                    <ul>@foreach ($item['items'] as $task)<li>{{ $task }}</li>@endforeach</ul>
-                    @if (filled($item['duration']))<small>Dự kiến · {{ $item['duration'] }}</small>@endif
-                    @if (filled($item['price']))<b>Từ {{ $item['price'] }}</b>@endif
-                    <a class="btn btn-primary" href="{{ route('public.booking.create', ['dich-vu' => $key]) }}">Đặt lịch <span class="sr-only">{{ $name }}</span>→</a>
-                </article>
-            @endforeach
-        </div>
-    </section>
-    <section class="wrap reasons" id="vi-sao">
-        <img loading="lazy" src="{{ asset($site['team']) }}" alt="Cận cảnh thao tác bảo dưỡng động cơ" width="900" height="600">
-        <div>
-            <h2>Vì sao chọn {{ $garage['name'] }}?</h2>
-            <h3>Chủ động giờ đến</h3><p>Gửi khung giờ thuận tiện và chốt lại với gara qua điện thoại.</p>
-            <h3>Xem từng khoản trước khi duyệt</h3><p>Qua liên kết báo giá, bạn có thể xem tiền công và phụ tùng, đồng ý hoặc từ chối.</p>
-            <h3>Theo dõi sau sửa chữa</h3><p>Gara có thể tra cứu lịch sử theo biển số.</p>
-            @isset($site['stats']['Bảo hành'])
-                <h3>Bảo hành</h3><p>{{ $site['stats']['Bảo hành'] }}</p>
-            @endisset
-        </div>
-    </section>
-        {{-- Quy trình đặt lịch --}}
-        <section class="section steps" aria-labelledby="quy-trinh-title">
-            <div class="wrap">
-                <div class="section-head">
-                    <h2 id="quy-trinh-title">Ba bước đặt lịch</h2>
-                    <p>Lịch bạn gửi chỉ là yêu cầu. Giờ hẹn chính thức được chốt khi gara gọi lại.</p>
+
+    {{-- ============ Dịch vụ ============ --}}
+    <section class="section" id="dich-vu">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <p class="eyebrow">{{ $site['has_prices'] ? 'Dịch vụ & giá tham khảo' : 'Dịch vụ' }}</p>
+                    <h2>Xe của bạn cần gì?</h2>
                 </div>
-                <ol class="step-list">
-                    <li class="step"><svg width="28" height="28" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M2 4h20v16H2zM2 5l10 8L22 5"/></svg>
-                        <h3>Gửi yêu cầu</h3>
-                        <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến.</p>
-                    </li>
-                    <li class="step"><svg width="28" height="28" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M3 3h5l2 5-3 2q2 5 7 7l2-3 5 2v5Q3 21 3 3Z"/></svg>
-                        <h3>Gara gọi xác nhận</h3>
-                        <p>Gara gọi lại để chốt giờ hẹn và hỏi thêm về tình trạng xe nếu cần.</p>
-                    </li>
-                    <li class="step"><svg width="28" height="28" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M3 18v-6l3-7h12l3 7v6zM4 11h16M6 15h3m6 0h3M5 18v3m14-3v3"/></svg>
-                        <h3>Mang xe đến</h3>
-                        <p>Đến đúng giờ đã hẹn, xe được tiếp nhận và kiểm tra theo yêu cầu.</p>
-                    </li>
-                </ol>
+                <p>Chọn nhóm dịch vụ khi đặt lịch. Chi phí cụ thể được báo trước và chỉ làm khi bạn đồng ý.</p>
             </div>
-        </section>
-    @if ($site['reviews'])
-    <section class="wrap section" id="danh-gia">
-        <h2>{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
-        <div class="cards reviews">
-            @foreach ($site['reviews'] as $review)
-                <article>
-                    <p>{{ $review['quote'] }}</p>
-                    <b>{{ $review['name'] }}</b>
-                    <small>{{ $review['car'] }} · {{ $review['service'] }}</small>
+
+            <ol class="service-list">
+                @foreach ($garage['public_services'] as $key => $name)
+                    @php($item = $site['services'][$key])
+                    <li class="service reveal">
+                        <span class="service-num" aria-hidden="true">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                        <div class="service-main">
+                            <h3>{{ $name }}</h3>
+                            <p>{{ $serviceDetails[$key] ?? '' }}</p>
+                            <ul class="service-tasks">@foreach ($item['items'] as $task)<li>{{ $task }}</li>@endforeach</ul>
+                        </div>
+                        <div class="service-meta">
+                            @if (filled($item['price']))<p class="service-price">Từ {{ $item['price'] }}</p>@endif
+                            @if (filled($item['duration']))<p class="service-time">Dự kiến · {{ $item['duration'] }}</p>@endif
+                            <a class="btn btn-dark" href="{{ route('public.booking.create', ['dich-vu' => $key]) }}">Đặt lịch <span class="sr-only">{{ $name }}</span><span class="arrow" aria-hidden="true">→</span></a>
+                        </div>
+                    </li>
+                @endforeach
+            </ol>
+        </div>
+    </section>
+
+    {{-- ============ Vì sao chọn ============ --}}
+    <section class="section why" id="vi-sao">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <p class="eyebrow">Minh bạch từng bước</p>
+                    <h2>Vì sao chọn {{ $garage['name'] }}?</h2>
+                </div>
+                <p>Mọi việc trên xe đều có lệnh sửa chữa riêng: bạn biết xe đang ở bước nào và trả tiền cho khoản nào.</p>
+            </div>
+
+            <div class="bento">
+                <article class="tile tile-quote reveal">
+                    <div class="tile-text">
+                        <span class="tile-num">01</span>
+                        <h3>Xem từng khoản trước khi duyệt</h3>
+                        <p>Gara gửi liên kết báo giá: tiền công và phụ tùng tách riêng. Bạn đồng ý hoặc từ chối ngay trên điện thoại.</p>
+                    </div>
+                    {{-- Minh họa màn hình báo giá trên điện thoại (không phải số liệu thật) --}}
+                    <div class="phone-mock" aria-hidden="true">
+                        <div class="phone-screen">
+                            <div class="ph-top"><span class="ph-brand">{{ $garage['name'] }}</span><span class="ph-tag">Minh họa</span></div>
+                            <p class="ph-title">Báo giá sửa chữa</p>
+                            <div class="plate-chip plate-sm">51K-123.45</div>
+                            <ul class="ph-items">
+                                @foreach ($site['services']['maintenance']['items'] ?? [] as $task)
+                                    <li><span>{{ $task }}</span><i></i></li>
+                                @endforeach
+                            </ul>
+                            <div class="ph-total"><span>Tổng cộng</span><i></i></div>
+                            <span class="ph-btn">Đồng ý sửa chữa</span>
+                            <span class="ph-link">Từ chối / yêu cầu chỉnh sửa</span>
+                        </div>
+                    </div>
                 </article>
-            @endforeach
+
+                <article class="tile tile-photo reveal">
+                    <img loading="lazy" src="{{ asset($site['team']) }}" alt="Cận cảnh thao tác bảo dưỡng động cơ" width="900" height="600">
+                </article>
+
+                <article class="tile reveal">
+                    <span class="tile-num">02</span>
+                    <h3>Chủ động giờ đến</h3>
+                    <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch. Đến là có người tiếp nhận.</p>
+                </article>
+
+                <article class="tile tile-dark reveal">
+                    <span class="tile-num">03</span>
+                    <h3>Theo dõi sau sửa chữa</h3>
+                    <p>Lịch sử sửa chữa lưu theo biển số. Lần sau đến, gara biết xe đã làm gì và đến hạn gì.</p>
+                </article>
+
+                @isset($site['stats']['Bảo hành'])
+                    <article class="tile tile-red reveal">
+                        <span class="tile-num">04</span>
+                        <h3>Bảo hành {{ $site['stats']['Bảo hành'] }}</h3>
+                        <p>Phiếu bảo hành theo từng hạng mục, tra lại được bất cứ lúc nào.</p>
+                    </article>
+                @endisset
+            </div>
+        </div>
+    </section>
+
+    {{-- ============ Quy trình đặt lịch ============ --}}
+    <section class="section steps" aria-labelledby="quy-trinh-title">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <p class="eyebrow eyebrow-light">Quy trình</p>
+                    <h2 id="quy-trinh-title">Ba bước đặt lịch</h2>
+                </div>
+                <p>Lịch bạn gửi chỉ là yêu cầu. Giờ hẹn chính thức được chốt khi gara gọi lại.</p>
+            </div>
+            <ol class="step-list">
+                <li class="step reveal">
+                    <h3>Gửi yêu cầu</h3>
+                    <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến. Mất khoảng một phút.</p>
+                </li>
+                <li class="step reveal">
+                    <h3>Gara gọi xác nhận</h3>
+                    <p>Gara gọi lại để chốt giờ hẹn và hỏi thêm về tình trạng xe nếu cần.</p>
+                </li>
+                <li class="step reveal">
+                    <h3>Mang xe đến</h3>
+                    <p>Đến đúng giờ đã hẹn, xe được tiếp nhận và kiểm tra theo yêu cầu.</p>
+                </li>
+            </ol>
+            <a class="btn btn-primary btn-lg steps-cta" href="{{ $book }}">Bắt đầu đặt lịch <span class="arrow" aria-hidden="true">→</span></a>
+        </div>
+    </section>
+
+    {{-- ============ Đánh giá ============ --}}
+    @if ($site['reviews'])
+    <section class="section" id="danh-gia">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <p class="eyebrow">Khách hàng nói</p>
+                    <h2>{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
+                </div>
+                @isset($site['stats']['Điểm đánh giá'])<p class="score"><b>{{ $site['stats']['Điểm đánh giá'] }}</b> điểm trung bình</p>@endisset
+            </div>
+            <div class="reviews">
+                @foreach ($site['reviews'] as $review)
+                    <figure class="review reveal">
+                        <blockquote><p>{{ $review['quote'] }}</p></blockquote>
+                        <figcaption><b>{{ $review['name'] }}</b><span>{{ $review['car'] }} · {{ $review['service'] }}</span></figcaption>
+                    </figure>
+                @endforeach
+            </div>
         </div>
     </section>
     @endif
+
+    {{-- ============ Liên hệ ============ --}}
     @if ($site['has_contact'])
     <section class="reach" id="lien-he">
-        <div class="wrap"><div><h2>Liên hệ {{ $garage['name'] }}</h2><a class="btn" href="{{ $book }}">Đặt lịch ngay →</a></div>
+        <div class="wrap reach-grid">
+            <div>
+                <p class="eyebrow eyebrow-light">Liên hệ</p>
+                <h2>Ghé {{ $garage['name'] }} hoặc đặt lịch trước</h2>
+                <a class="btn btn-light btn-lg" href="{{ $book }}">Đặt lịch ngay <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
             @include('public.partials.contact-info')
         </div>
     </section>
     @endif
 </main>
 @include('public.partials.footer')
+<script>
+    // Hiện dần khi cuộn tới (tắt khi người dùng chọn giảm chuyển động).
+    (function () {
+        const items = document.querySelectorAll('.reveal');
+        if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        document.documentElement.classList.add('js-reveal');
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+        }, { rootMargin: '0px 0px -8% 0px' });
+        items.forEach((el, i) => { el.style.setProperty('--d', (i % 4) * 70 + 'ms'); io.observe(el); });
+    })();
+</script>
 </body>
 </html>

@@ -1,83 +1,133 @@
+@php
+    $site = \App\Support\Showroom::data();
+    $tz = $garage['timezone'] ?? 'Asia/Ho_Chi_Minh';
+    $vehicle = $order->vehicle;
+    $vehicleName = trim(implode(' ', array_filter([$vehicle?->brand, $vehicle?->model, $vehicle?->year])));
+    $approved = $order->items->where('is_approved', true);
+    $groups = [
+        'Phụ tùng' => $approved->filter(fn ($item) => $item->item_type === \App\Enums\WorkOrderItemType::Part),
+        'Tiền công & dịch vụ' => $approved->reject(fn ($item) => $item->item_type === \App\Enums\WorkOrderItemType::Part),
+    ];
+    $qty = fn ($q) => str_contains((string) $q, '.') ? rtrim(rtrim((string) $q, '0'), '.') : (string) $q;
+    $canDecide = $order->status->value === 'quoted' && ! $order->quote_rejected_at;
+@endphp
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#faf6ef">
+    <meta name="robots" content="noindex">
     <title>Báo giá {{ $order->code }} — {{ $garage['name'] }}</title>
-    <style>
-        body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #111; }
-        .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
-        .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
-        h1 { font-size: 1.25rem; margin: 0 0 4px; }
-        .muted { color: #666; font-size: .9rem; }
-        table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-        td, th { padding: 8px 4px; border-bottom: 1px solid #eee; text-align: left; }
-        .total { font-size: 1.1rem; font-weight: 700; }
-        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        button, .btn { border: 0; border-radius: 8px; padding: 12px 16px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
-        .ok { background: #16a34a; color: #fff; }
-        .no { background: #dc2626; color: #fff; }
-        .flash { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
-        .flash.ok { background: #dcfce7; color: #166534; }
-        .flash.err { background: #fee2e2; color: #991b1b; }
-        textarea { width: 100%; min-height: 70px; border: 1px solid #ddd; border-radius: 8px; padding: 8px; }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/customer-portal.css') }}?v={{ @filemtime(public_path('css/customer-portal.css')) }}">
 </head>
 <body>
-<div class="wrap">
-    <div class="card">
-        <h1>{{ $garage['name'] }}</h1>
-        @php($site = \App\Support\Showroom::data())
+@if ($site['sample'])
+    <div class="sample-notice">Bản demo · Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</div>
+@endif
+<header class="cp-top">
+    <div class="cp-col">
+        <span class="wordmark-box">{{ $garage['name'] }}</span>
+        <span class="cp-doc">Báo giá<br>điện tử</span>
+    </div>
+</header>
+
+<main class="cp-col">
+    <section class="cp-head reveal" aria-labelledby="quote-title">
+        <p class="eyebrow">Báo giá sửa chữa</p>
+        <h1 id="quote-title">Xin chào{{ $vehicle?->customer?->name ? ' '.$vehicle->customer->name : '' }},
+            <span class="num">{{ $order->code }}</span>
+        </h1>
+        <div class="cp-vehicle">
+            @if ($vehicle?->license_plate)
+                <span class="plate" aria-label="Biển số {{ $vehicle->license_plate }}">{{ $vehicle->license_plate }}</span>
+            @endif
+            <p>
+                @if ($vehicleName){{ $vehicleName }}@endif
+                <small>Trạng thái · {{ $order->status->getLabel() }}</small>
+            </p>
+        </div>
         @if ($site['address'] || $site['phone'])
-            <p class="muted">{{ implode(' · ', array_filter([$site['address'], $site['phone']])) }}</p>
+            <p class="cp-contact">{{ implode(' · ', array_filter([$site['address'], $site['phone']])) }}</p>
         @endif
-        <p><strong>Báo giá {{ $order->code }}</strong></p>
-        <p class="muted">
-            Xe {{ $order->vehicle?->license_plate }} —
-            {{ $order->vehicle?->customer?->name }}
+    </section>
+
+    @if (session('success'))
+        <p class="flash flash-ok reveal" role="status">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            <span>{{ session('success') }}</span>
         </p>
-    </div>
-
-    @if(session('success'))
-        <div class="flash ok">{{ session('success') }}</div>
     @endif
-    @if(session('error'))
-        <div class="flash err">{{ session('error') }}</div>
+    @if (session('error'))
+        <p class="flash flash-err reveal" role="alert">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 17h.01"/></svg>
+            <span>{{ session('error') }}</span>
+        </p>
     @endif
 
-    <div class="card">
-        <table>
-            <thead>
-            <tr><th>Hạng mục</th><th>SL</th><th>Thành tiền</th></tr>
-            </thead>
-            <tbody>
-            @foreach($order->items->where('is_approved', true) as $item)
-                <tr>
-                    <td>{{ $item->catalogName() }}</td>
-                    <td>{{ $item->quantity }}</td>
-                    <td>{{ $money($item->subtotal) }}</td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table>
-        <p class="total">Tổng (gồm VAT {{ $order->vat_rate }}%): {{ $money($order->final_amount) }}</p>
-        <p class="muted">Trạng thái: {{ $order->status->getLabel() }}</p>
-    </div>
+    <section class="sheet receipt reveal" aria-label="Chi tiết báo giá">
+        @foreach ($groups as $label => $items)
+            @continue($items->isEmpty())
+            <div class="receipt-group">
+                <h2><span>{{ $label }}</span><span class="num">{{ $money($items->sum(fn ($i) => (float) $i->subtotal)) }}</span></h2>
+                <ul class="lines">
+                    @foreach ($items as $item)
+                        <li>
+                            <span class="name">{{ $item->catalogName() }}</span>
+                            <span class="qty num">SL {{ $qty($item->quantity) }}@if ((float) $item->unit_price > 0) × {{ $money($item->unit_price) }}@endif</span>
+                            <span class="amt">{{ $money($item->subtotal) }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endforeach
+        @if ($approved->isEmpty())
+            <div class="receipt-group"><p class="empty">Báo giá chưa có hạng mục nào.</p></div>
+        @endif
+        <div class="total">
+            <span class="label">Tổng thanh toán</span>
+            <span class="vat">Đã gồm VAT {{ $order->vat_rate }}%</span>
+            <span class="value">{{ $money($order->final_amount) }}</span>
+        </div>
+        <div class="receipt-meta">
+            <span>Lập lúc {{ $order->created_at?->timezone($tz)->format('H:i · d/m/Y') }}</span>
+            @if ($order->promised_at)
+                <span>Hẹn trả xe {{ $order->promised_at->timezone($tz)->format('H:i · d/m/Y') }}</span>
+            @endif
+        </div>
+    </section>
 
-    @if($order->status->value === 'quoted' && !$order->quote_rejected_at)
-        <div class="card">
-            <form method="post" action="{{ route('public.quote.approve', $token) }}" class="actions" style="margin-bottom:12px">
+    @if ($canDecide)
+        <section class="decide reveal" aria-label="Quyết định của quý khách">
+            <p class="decide-note">Bấm đồng ý, gara sẽ bắt đầu sửa theo đúng các hạng mục ở trên. Phát sinh thêm sẽ được báo lại để quý khách duyệt.</p>
+            <details class="reject">
+                <summary>Chưa đồng ý? Từ chối hoặc yêu cầu chỉnh sửa</summary>
+                <form method="post" action="{{ route('public.quote.reject', $token) }}">
+                    @csrf
+                    <label class="field-label" for="reason">Lý do (không bắt buộc)</label>
+                    <textarea id="reason" name="reason" placeholder="Ví dụ: chỉ làm phần phanh trước, phần còn lại để lần sau"></textarea>
+                    <button class="btn btn-ghost" type="submit">Từ chối báo giá</button>
+                </form>
+            </details>
+        </section>
+        <div class="approve-bar">
+            <form method="post" action="{{ route('public.quote.approve', $token) }}">
                 @csrf
-                <button class="ok" type="submit">Đồng ý sửa chữa</button>
-            </form>
-            <form method="post" action="{{ route('public.quote.reject', $token) }}">
-                @csrf
-                <label class="muted">Hoặc từ chối / yêu cầu chỉnh sửa:</label>
-                <textarea name="reason" placeholder="Lý do (không bắt buộc)"></textarea>
-                <p style="margin-top:8px"><button class="no" type="submit">Từ chối báo giá</button></p>
+                <span class="sum"><small>Tổng thanh toán</small><strong>{{ $money($order->final_amount) }}</strong></span>
+                <button class="btn btn-primary" type="submit">Đồng ý sửa chữa <span class="arrow" aria-hidden="true">→</span></button>
             </form>
         </div>
     @endif
-</div>
+</main>
+
+<footer class="cp-foot">
+    <div class="cp-col">
+        <span>{{ $garage['name'] }} · Báo giá {{ $order->code }}</span>
+        <span>Đường link này chỉ dành cho chủ xe.</span>
+    </div>
+</footer>
 </body>
 </html>

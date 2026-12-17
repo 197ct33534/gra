@@ -1,4 +1,4 @@
-# Bàn giao admin Vĩnh Thịnh
+# Bàn giao admin Trung Nghĩa
 
 Dữ liệu trên cổng 8139 là dữ liệu mẫu dùng để trình diễn. Dùng một SQLite riêng cho buổi demo. Seeder xóa mọi bảng nghiệp vụ của kết nối được chọn trước khi dựng lại dữ liệu. Chỉ chạy lệnh nạp lại trong cửa sổ PowerShell đã thiết lập đúng kết nối dưới đây.
 

@@ -1,3 +1,3 @@
-<span style="display:inline-flex;align-items:center;padding:0.375rem 0.75rem;border-radius:0.375rem;background:#b91c1c;color:#fff;font-size:1rem;font-weight:700;white-space:nowrap">
-    {{ config('garage.product_name') }}
+<span style="display:inline-flex;align-items:center;gap:.55rem;white-space:nowrap">
+    <span style="display:inline-block;padding:.32rem .7rem .36rem;border-radius:4px;background:#b3121f;color:#fff;font-size:1.05rem;font-weight:800;font-style:italic;letter-spacing:-.045em;line-height:1.15;box-shadow:inset 0 -3px 0 rgb(0 0 0 / .18)">{{ config('garage.product_name') }}</span>
 </span>

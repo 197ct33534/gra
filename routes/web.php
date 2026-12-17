@@ -12,8 +12,15 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('public.home', ['garage' => config('garage')]);
-});
+    return view(\App\Support\PublicTheme::homeView(), ['garage' => config('garage')]);
+})->name('public.home');
+
+// Trang giới thiệu các mẫu giao diện: chỉ mở trên bản trình diễn (GARAGE_PREVIEW=true).
+Route::get('/mau-giao-dien', function () {
+    abort_unless(config('garage.preview'), 404);
+
+    return view('public.themes-gallery', ['garage' => config('garage')]);
+})->name('public.themes');
 
 Route::get('/quote/{token}', [PublicQuoteController::class, 'show'])->name('public.quote.show');
 Route::post('/quote/{token}/approve', [PublicQuoteController::class, 'approve'])

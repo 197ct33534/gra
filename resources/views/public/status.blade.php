@@ -1,88 +1,125 @@
+@php
+    $site = \App\Support\Showroom::data();
+    $tz = $garage['timezone'] ?? 'Asia/Ho_Chi_Minh';
+    $vehicle = $order->vehicle;
+    $vehicleName = trim(implode(' ', array_filter([$vehicle?->brand, $vehicle?->model, $vehicle?->year])));
+    $stepCount = count($timeline);
+    $doneCount = collect($timeline)->where('done', true)->count();
+    $onTrack = collect($timeline)->contains('current', true);
+    $progress = $stepCount > 0 ? (int) round((($doneCount + 1) / $stepCount) * 100) : 0;
+    $bodyLines = \App\Support\BodyInspection::summaryLines(is_array($order->body_inspection) ? $order->body_inspection : null);
+@endphp
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#faf6ef">
+    <meta name="robots" content="noindex">
     <title>Theo dõi {{ $order->code }} — {{ $garage['name'] }}</title>
-    <style>
-        body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #111; }
-        .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
-        .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
-        h1 { font-size: 1.25rem; margin: 0 0 4px; }
-        .muted { color: #666; font-size: .9rem; }
-        .steps { display: grid; gap: 8px; }
-        .step { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; }
-        .step.done { background: #ecfdf5; }
-        .step.current { background: #fffbeb; font-weight: 700; }
-        .dot { width: 12px; height: 12px; border-radius: 999px; background: #d1d5db; flex-shrink: 0; }
-        .step.done .dot { background: #16a34a; }
-        .step.current .dot { background: #f59e0b; }
-        .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #eef2ff; font-size: .85rem; }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/customer-portal.css') }}?v={{ @filemtime(public_path('css/customer-portal.css')) }}">
 </head>
 <body>
-<div class="wrap">
-    <div class="card">
-        <h1>{{ $garage['name'] }}</h1>
-        @php($site = \App\Support\Showroom::data())
-        @if ($site['address'] || $site['phone'])
-            <p class="muted">{{ implode(' · ', array_filter([$site['address'], $site['phone']])) }}</p>
-        @endif
-        <p><strong>Theo dõi lệnh {{ $order->code }}</strong></p>
-        <p class="muted">
-            Xe {{ $order->vehicle?->license_plate }} —
-            {{ $order->vehicle?->customer?->name }}
-        </p>
-        <p><span class="badge">{{ $order->status->getLabel() }}</span></p>
-        @if($order->promised_at)
-            <p class="muted">Hẹn trả: {{ $order->promised_at->timezone($garage['timezone'] ?? 'Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</p>
-        @endif
+@if ($site['sample'])
+    <div class="sample-notice">Bản demo · Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</div>
+@endif
+<header class="cp-top">
+    <div class="cp-col">
+        <span class="wordmark-box">{{ $garage['name'] }}</span>
+        <span class="cp-doc">Theo dõi<br>sửa chữa</span>
     </div>
+</header>
 
-    <div class="card">
-        <p style="font-weight:600;margin-top:0">Tiến độ</p>
-        <div class="steps">
-            @foreach($timeline as $step)
-                <div class="step {{ $step['done'] ? 'done' : '' }} {{ $step['current'] ? 'current' : '' }}">
-                    <span class="dot"></span>
-                    <span>{{ $step['label'] }}</span>
-                </div>
-            @endforeach
+<main class="cp-col">
+    <section class="cp-head reveal" aria-labelledby="status-title">
+        <p class="eyebrow">Theo dõi lệnh {{ $order->code }}</p>
+        <h1 id="status-title" class="sr-only">Theo dõi lệnh {{ $order->code }}</h1>
+        <div class="cp-vehicle">
+            @if ($vehicle?->license_plate)
+                <span class="plate" aria-label="Biển số {{ $vehicle->license_plate }}">{{ $vehicle->license_plate }}</span>
+            @endif
+            <p>
+                {{ $vehicle?->customer?->name }}
+                @if ($vehicleName)<small>{{ $vehicleName }}</small>@endif
+            </p>
         </div>
-    </div>
+        @if ($site['address'] || $site['phone'])
+            <p class="cp-contact">{{ implode(' · ', array_filter([$site['address'], $site['phone']])) }}</p>
+        @endif
+    </section>
 
-    @php($bodyLines = \App\Support\BodyInspection::summaryLines(is_array($order->body_inspection) ? $order->body_inspection : null))
-    @if($bodyLines !== [])
-        <div class="card">
-            <p style="font-weight:600;margin-top:0">Hiện trạng thân vỏ đã ghi nhận</p>
-            <ul style="margin:0;padding-left:18px">
-                @foreach($bodyLines as $line)
+    <section class="status-hero reveal" aria-live="polite">
+        <div>
+            <p class="now">Xe của quý khách đang ở bước</p>
+            <p class="state">{{ $order->status->getLabel() }}</p>
+        </div>
+        @if ($onTrack)
+        <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress }}" aria-label="Tiến độ sửa chữa"><i style="width: {{ $progress }}%"></i></div>
+        <p class="meter-label">Bước {{ min($doneCount + 1, $stepCount) }} / {{ $stepCount }}</p>
+        @endif
+        @if ($order->promised_at)
+            <div class="promise">
+                <span>Hẹn trả xe</span>
+                <strong>{{ $order->promised_at->timezone($tz)->format('H:i · d/m/Y') }}</strong>
+            </div>
+        @endif
+    </section>
+
+    @if ($order->status->value === 'quoted' && $order->quote_approval_token)
+        <a class="btn btn-primary btn-block reveal" href="{{ url('/quote/'.$order->quote_approval_token) }}">Mở báo giá để duyệt <span class="arrow" aria-hidden="true">→</span></a>
+    @endif
+
+    <section class="sheet reveal" aria-labelledby="timeline-title">
+        <h2 class="sheet-title" id="timeline-title">Tiến độ</h2>
+        <ol class="timeline">
+            @foreach ($timeline as $step)
+                @php($state = $step['current'] ? 'current' : ($step['done'] ? 'done' : 'todo'))
+                <li class="{{ $state }}" @if ($step['current']) aria-current="step" @endif>
+                    <span class="dot" aria-hidden="true">
+                        @if ($state === 'done')
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                        @endif
+                    </span>
+                    <span class="step">
+                        <b>{{ $step['label'] }}</b>
+                        <small>{{ ['done' => 'Đã xong', 'current' => 'Đang thực hiện', 'todo' => 'Sắp tới'][$state] }}</small>
+                    </span>
+                </li>
+            @endforeach
+        </ol>
+    </section>
+
+    @if ($bodyLines !== [])
+        <section class="sheet reveal" aria-labelledby="body-title">
+            <h2 class="sheet-title" id="body-title">Hiện trạng thân vỏ đã ghi nhận</h2>
+            <ul class="body-list">
+                @foreach ($bodyLines as $line)
                     <li>{{ $line }}</li>
                 @endforeach
             </ul>
-        </div>
+        </section>
     @endif
 
-    @if($showMoney && $order->final_amount !== null)
-        <div class="card">
-            <p class="muted" style="margin:0">Tổng ước tính (tham khảo)</p>
-            <p style="font-size:1.2rem;font-weight:700;margin:4px 0 0">
-                {{ number_format((float) $order->final_amount, 0, ',', '.') }} đ
-            </p>
-        </div>
+    @if ($showMoney && $order->final_amount !== null)
+        <section class="sheet money reveal">
+            <span>Tổng ước tính (tham khảo)</span>
+            <strong>{{ number_format((float) $order->final_amount, 0, ',', '.') }} đ</strong>
+        </section>
     @endif
 
-    @if($order->status->value === 'quoted' && $order->quote_approval_token)
-        <div class="card">
-            <a href="{{ url('/quote/'.$order->quote_approval_token) }}">Mở báo giá để duyệt →</a>
-        </div>
+    @if ($order->delivered_at && $order->feedback_token && ! $order->feedback_at)
+        <a class="btn btn-ghost btn-block reveal" href="{{ url('/feedback/'.$order->feedback_token) }}">Đánh giá trải nghiệm sửa chữa <span class="arrow" aria-hidden="true">→</span></a>
     @endif
+</main>
 
-    @if($order->delivered_at && $order->feedback_token && ! $order->feedback_at)
-        <div class="card">
-            <a href="{{ url('/feedback/'.$order->feedback_token) }}">Đánh giá trải nghiệm sửa chữa →</a>
-        </div>
-    @endif
-</div>
+<footer class="cp-foot">
+    <div class="cp-col">
+        <span>{{ $garage['name'] }} · Lệnh {{ $order->code }}</span>
+        <span>Đường link này chỉ dành cho chủ xe.</span>
+    </div>
+</footer>
 </body>
 </html>

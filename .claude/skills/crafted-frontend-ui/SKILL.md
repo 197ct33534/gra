@@ -8,7 +8,7 @@ description: >
   custom Filament pages (Bảng điều phối xe, Việc của tôi…) — and when no design system is specified so
   colors, typography and layout must be decided. Covers aesthetic direction, a 60-30-10 palette,
   Vietnamese-safe typography, non-generic layout, micro-details and the gra_o_to specifics
-  (Vĩnh Thịnh brand tokens, Filament boundaries, 390/1440 verification).
+  (Trung Nghĩa brand tokens, Filament boundaries, 390/1440 verification).
 ---
 
 # Crafted Frontend UI
@@ -61,7 +61,7 @@ Typography là yếu tố dễ lộ "mùi AI" nhất. Luôn thiết lập hệ t
   "Language support"). Nhiều cặp phổ biến KHÔNG có: Instrument Serif, Syne… sẽ rơi dấu sang font dự phòng
   và vỡ chữ. Một số font có tiếng Việt hay dùng: Be Vietnam Pro, Plus Jakarta Sans, Lexend, Montserrat,
   Space Grotesk, Lora, Noto Serif, Playfair Display — vẫn kiểm tra lại subset trước khi dùng.
-  Kiểm tra thực tế bằng chuỗi có dấu chồng: "Đặt lịch sửa xe — Ưu đãi, bảo dưỡng, Vĩnh Thịnh".
+  Kiểm tra thực tế bằng chuỗi có dấu chồng: "Đặt lịch sửa xe — Ưu đãi, bảo dưỡng, Trung Nghĩa".
 - **Letter-spacing:** H1/H2 dùng tracking âm (`-0.02em` đến `-0.04em`). Nhãn nhỏ / uppercase dùng tracking
   dương (`+0.06em` đến `+0.12em`). Tiếng Việt có dấu chồng: đừng ép âm quá `-0.04em` và giữ line-height
   tiêu đề ≥ `1.05` để dấu không chạm dòng trên.
@@ -105,11 +105,11 @@ Typography là yếu tố dễ lộ "mùi AI" nhất. Luôn thiết lập hệ t
      riêng. Chỉ áp dụng nguyên tắc (tương phản, khoảng trắng, không nhồi icon, bố cục điện thoại) cho các
      trang Blade tự viết trong panel (`resources/views/filament/pages/*`) và dùng
      `App\Filament\Support\PhoneTable` + `resources/views/filament/phone-table-styles.blade.php` cho bảng.
-- **Nhận diện Vĩnh Thịnh (trang công khai)** — token đã có trong `public-site.css`, dùng lại, đừng tạo màu mới:
+- **Nhận diện Trung Nghĩa (trang công khai)** — token đã có trong `public-site.css`, dùng lại, đừng tạo màu mới:
   - Surface 60%: ivory `--ivory #faf6ef`, `--ivory-2 #f2ebe0`; trắng chỉ cho mặt phẳng nhập liệu.
   - Content 30%: `--charcoal #23201e`, `--ink #2b2623`, `--muted #6b625c`, đường kẻ `--line #e4dbcf`.
   - Accent 10%: đỏ `--red #b3121f` (hover `--red-dark #8c0d18`) cho CTA chính, trạng thái active, chữ
-    "Vĩnh Thịnh" trắng trên nền đỏ (wordmark — không dùng logo hình cũ).
+    "Trung Nghĩa" trắng trên nền đỏ (wordmark — không dùng logo hình cũ).
   - Font: **Be Vietnam Pro** (có tiếng Việt). Muốn thêm font Display khác thì phải có subset Vietnamese.
 - **Không đổi nghiệp vụ khi làm giao diện:** giữ route, controller, validation, tên trường form, `@csrf`,
   `old()`, `@error`, flash `success`/`error`. Thông báo lỗi mặc định có tên trường kỹ thuật

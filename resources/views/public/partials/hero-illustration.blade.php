@@ -1,6 +1,6 @@
 {{--
     Hình minh họa xưởng (SVG tự vẽ, không phải ảnh của gara). Khi có ảnh thật của xưởng, đặt file vào
-    public/images/vinh-thinh-xuong.jpg: trang chủ sẽ dùng ảnh đó thay cho hình này.
+    public/images/trung-nghia-xuong.jpg: trang chủ sẽ dùng ảnh đó thay cho hình này.
 --}}
 <svg viewBox="0 0 600 500" role="img" aria-labelledby="hero-illus-title" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
     <title id="hero-illus-title">Hình minh họa: ô tô được nâng trên cầu trong xưởng sửa chữa</title>
