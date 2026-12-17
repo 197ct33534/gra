@@ -1,6 +1,10 @@
-@include('public.partials.theme-switcher')
-@if ($site['sample'])
-    <div class="sample-notice">Bản demo · Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</div>
+@if (($site['sample'] || config('garage.preview')) && ! \App\Support\PublicTheme::presenting())
+    <div class="sample-notice">
+        <div class="sample-notice-in">
+            <span class="sample-notice-text">Bản demo · <span class="sample-notice-full">Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</span><span class="sample-notice-short">dữ liệu minh họa</span></span>
+            @include('public.partials.theme-switcher')
+        </div>
+    </div>
 @endif
 <header class="site-header">
     <div class="wrap">

@@ -1,4 +1,5 @@
 @php
+    $demoLinks = \App\Support\PublicTheme::demoLinks();
     $serviceDetails = [
         'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
         'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
@@ -32,9 +33,9 @@
     <section class="fm-hero">
         <div class="wrap fm-hero-grid">
             <div class="fm-hero-copy">
-                <p class="fm-hello"><span aria-hidden="true"></span>{{ $garageTitle }}</p>
-                <h1>Xe khỏe, cả&nbsp;nhà <em class="fm-squiggle">an tâm<svg viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12c22-7 40-7 58-2s36 6 56 0 44-7 80-1"/></svg></em> lên đường.</h1>
-                <p class="fm-lead">Bạn chọn giờ tiện cho mình, gara gọi lại xác nhận. Báo giá gửi qua điện thoại, việc gì cũng nói trước — bạn đồng ý thì mình mới làm.</p>
+                <p class="fm-hello">{{ $garageTitle }}</p>
+                <h1>Xe khỏe, cả nhà <em class="fm-squiggle">an tâm<svg viewBox="0 0 200 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12c22-7 40-7 58-2s36 6 56 0 44-7 80-1"/></svg></em> lên đường.</h1>
+                <p class="fm-lead">Bạn chọn giờ thuận tiện, gara gọi lại xác nhận. Gara gửi báo giá qua điện thoại và chỉ sửa khi bạn đồng ý.</p>
                 <div class="fm-actions">
                     <a class="btn btn-primary btn-lg" href="{{ $book }}">Đặt lịch cho xe <span class="arrow" aria-hidden="true">→</span></a>
                     <a class="btn btn-ghost btn-lg" href="#dich-vu">{{ $site['has_prices'] ? 'Xem bảng giá' : 'Xem dịch vụ' }}</a>
@@ -131,15 +132,18 @@
                         <p>Gara gửi liên kết báo giá: tiền công và phụ tùng tách riêng. Bạn đồng ý hoặc từ chối ngay trên điện thoại, không ai hối thúc.</p>
                     </div>
                     {{-- Minh họa màn hình duyệt báo giá (không phải số liệu thật) --}}
-                    <div class="fm-mock" aria-hidden="true">
+                    <{{ isset($demoLinks['quote']) ? 'a' : 'div' }} class="fm-mock" @if (isset($demoLinks['quote'])) href="{{ $demoLinks['quote'] }}" target="_blank" rel="noopener" @else aria-hidden="true" @endif>
                         <div class="fm-mock-top"><span>Báo giá sửa chữa</span><i>Minh họa</i></div>
                         <ul>
                             @foreach ($site['services']['maintenance']['items'] ?? [] as $task)
                                 <li><span>{{ $task }}</span><b></b></li>
                             @endforeach
                         </ul>
-                        <div class="fm-mock-actions"><span class="is-yes">Đồng ý sửa</span><span>Để mình xem lại</span></div>
-                    </div>
+                        <div class="fm-mock-actions"><span>Đồng ý sửa</span><span>Xem lại sau</span></div>
+                        @if (isset($demoLinks['quote']))
+                            <span class="mock-link-label">Bấm để mở báo giá thật ↗</span>
+                        @endif
+                    </{{ isset($demoLinks['quote']) ? 'a' : 'div' }}>
                 </article>
 
                 <article class="fm-card fm-card-photo reveal">
@@ -148,8 +152,8 @@
 
                 <article class="fm-card fm-card-soft reveal">
                     <span class="fm-tag">Đúng hẹn</span>
-                    <h3>Đến là có người đón</h3>
-                    <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch. Bạn không phải xếp hàng chờ tới lượt.</p>
+                    <h3>Hẹn trước, đỡ phải chờ</h3>
+                    <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch và chuẩn bị trước khi bạn đến.</p>
                 </article>
 
                 <article class="fm-card fm-card-line reveal">
@@ -162,7 +166,7 @@
                     <article class="fm-card fm-card-accent reveal">
                         <span class="fm-tag">Cam kết</span>
                         <h3>Bảo hành {{ $site['stats']['Bảo hành'] }}</h3>
-                        <p>Phiếu bảo hành theo từng hạng mục, tra lại được bất cứ lúc nào.</p>
+                        <p>Phiếu bảo hành ghi rõ từng hạng mục và điều kiện; mất phiếu, gara vẫn tra lại theo biển số.</p>
                     </article>
                 @endisset
             </div>
@@ -170,6 +174,8 @@
     </section>
 
     {{-- ============ Quy trình: ba hòn đá bước nối bằng nét đứt ============ --}}
+    @include('public.partials.demo-flow')
+
     <section class="fm-section fm-steps" aria-labelledby="quy-trinh-title">
         <div class="wrap">
             <header class="fm-head fm-head-center">
@@ -183,7 +189,7 @@
                     <li class="reveal">
                         <span class="fm-stone" aria-hidden="true">1</span>
                         <h3>Gửi yêu cầu</h3>
-                        <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến. Mất khoảng một phút.</p>
+                        <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến.</p>
                     </li>
                     <li class="reveal">
                         <span class="fm-stone" aria-hidden="true">2</span>
@@ -210,7 +216,7 @@
             <header class="fm-head fm-head-split">
                 <div>
                     <p class="fm-eyebrow">Khách hàng kể lại</p>
-                    <h2>{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
+                    <h2>{{ $site['reviews_title'] }}</h2>
                 </div>
                 @isset($site['stats']['Điểm đánh giá'])<p class="fm-score"><b>{{ $site['stats']['Điểm đánh giá'] }}</b> điểm trung bình</p>@endisset
             </header>
@@ -238,7 +244,7 @@
                 <div class="fm-postcard-msg">
                     <p class="fm-eyebrow">Liên hệ</p>
                     <h2>Hẹn gặp bạn ở <em>{{ $garage['name'] }}</em> nhé!</h2>
-                    <p>Đặt lịch trước để gara chuẩn bị chỗ và gọi lại xác nhận giờ cho bạn. Có gì thắc mắc, cứ hỏi mình.</p>
+                    <p>Đặt lịch trước để gara chuẩn bị chỗ và gọi lại xác nhận giờ cho bạn. Có gì thắc mắc, cứ hỏi gara.</p>
                     <a class="btn btn-primary btn-lg" href="{{ $book }}">Đặt lịch ngay <span class="arrow" aria-hidden="true">→</span></a>
                 </div>
                 <div class="fm-postcard-addr">

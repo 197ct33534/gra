@@ -141,7 +141,7 @@
                         <span class="nx-chk" aria-hidden="true">02</span>
                         <div>
                             <h3>Chủ động giờ đến</h3>
-                            <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch. Đến là có người tiếp nhận.</p>
+                            <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch và chuẩn bị trước khi bạn đến.</p>
                         </div>
                         <span class="nx-pass" aria-hidden="true">OK</span>
                     </li>
@@ -158,7 +158,7 @@
                             <span class="nx-chk" aria-hidden="true">04</span>
                             <div>
                                 <h3>Bảo hành {{ $site['stats']['Bảo hành'] }}</h3>
-                                <p>Phiếu bảo hành theo từng hạng mục, tra lại được bất cứ lúc nào.</p>
+                                <p>Phiếu bảo hành ghi rõ từng hạng mục và điều kiện; mất phiếu, gara vẫn tra lại theo biển số.</p>
                             </div>
                             <span class="nx-pass" aria-hidden="true">OK</span>
                         </li>
@@ -169,7 +169,7 @@
             {{-- Minh họa máy đọc lỗi OBD (tự vẽ, không phải kết quả kiểm tra thật) --}}
             <figure class="nx-scanner reveal">
                 <svg viewBox="0 0 360 540" role="img" aria-labelledby="nx-scan-title">
-                    <title id="nx-scan-title">Minh họa máy đọc lỗi OBD khi kiểm tra xe</title>
+                    <title id="nx-scan-title">Minh họa máy đọc lỗi khi kiểm tra xe</title>
                     <defs>
                         <pattern id="nx-dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#2a2d30"/></pattern>
                         <clipPath id="nx-screen"><rect x="38" y="58" width="284" height="300" rx="6"/></clipPath>
@@ -185,7 +185,7 @@
                     <rect x="34" y="54" width="292" height="308" rx="9" fill="#0a0b0c" stroke="#2a2d30" stroke-width="2"/>
                     <g clip-path="url(#nx-screen)" font-family="'JetBrains Mono', ui-monospace, monospace">
                         <rect x="38" y="58" width="284" height="34" fill="#16181a"/>
-                        <text x="52" y="80" fill="#e9e6df" font-size="12" font-weight="700" letter-spacing="1.2">QUÉT LỖI · OBD-II</text>
+                        <text x="52" y="80" fill="#e9e6df" font-size="12" font-weight="700" letter-spacing="1.2">MÁY ĐỌC LỖI XE</text>
                         <rect x="244" y="67" width="66" height="17" rx="3" fill="none" stroke="#f2a516"/>
                         <text x="277" y="79.5" fill="#f2a516" font-size="9.5" font-weight="700" text-anchor="middle" letter-spacing=".6">MINH HỌA</text>
                         <text x="52" y="118" fill="#9a978f" font-size="10" letter-spacing="1">BIỂN SỐ</text>
@@ -230,6 +230,8 @@
     </div>
 
     {{-- ============ Quy trình: đường thời gian ngang ============ --}}
+    @include('public.partials.demo-flow')
+
     <section class="nx-section nx-process" aria-labelledby="nx-process-title">
         <div class="wrap">
             <header class="nx-head">
@@ -242,7 +244,7 @@
                     <span class="nx-node" aria-hidden="true"></span>
                     <span class="nx-step">Bước 01</span>
                     <h3>Gửi yêu cầu</h3>
-                    <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến. Mất khoảng một phút.</p>
+                    <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến.</p>
                 </li>
                 <li class="reveal">
                     <span class="nx-node" aria-hidden="true"></span>
@@ -267,14 +269,14 @@
         <div class="wrap">
             <header class="nx-head">
                 <p class="nx-kicker">Khách hàng nói</p>
-                <h2>{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
+                <h2>{{ $site['reviews_title'] }}</h2>
                 @isset($site['stats']['Điểm đánh giá'])<p class="nx-score"><b>{{ $site['stats']['Điểm đánh giá'] }}</b> điểm trung bình</p>@endisset
             </header>
             <div class="nx-logs">
                 @foreach ($site['reviews'] as $review)
                     <figure class="nx-log reveal">
                         <div class="nx-log-head" aria-hidden="true">
-                            <span>LOG-{{ $pad($loop->iteration) }}</span>
+                            <span>Nhận xét {{ $pad($loop->iteration) }}</span>
                             <span class="nx-log-svc">{{ $review['service'] }}</span>
                         </div>
                         <blockquote><p>{{ $review['quote'] }}</p></blockquote>

@@ -158,7 +158,10 @@
                                 <input class="input" id="f-time" name="scheduled_start" type="datetime-local" value="{{ old('scheduled_start') }}" required
                                        aria-describedby="h-time @error('scheduled_start') e-time @enderror"
                                        @error('scheduled_start') aria-invalid="true" @enderror>
-                                <p class="hint" id="h-time">Gara sẽ gọi lại nếu cần đổi sang giờ khác.</p>
+                                <div>
+                                    <p class="hint" id="booking-date-warning" aria-live="polite"></p>
+                                    <p class="hint" id="h-time">Gara sẽ gọi lại nếu cần đổi sang giờ khác.</p>
+                                </div>
                                 @error('scheduled_start') <p class="field-error" id="e-time">@include('public.partials.error-icon') {{ $errorText('scheduled_start', $message) }}</p> @enderror
                             </div>
 
@@ -199,6 +202,7 @@
                                 Gửi yêu cầu đặt lịch <span class="arrow" aria-hidden="true">→</span>
                             </button>
                             <p>Mục có dấu <span style="color: var(--red)">*</span> là bắt buộc. Gara sẽ gọi xác nhận trước khi chốt giờ hẹn.</p>
+                            <p>Họ tên, số điện thoại và biển số chỉ dùng để gara liên hệ về lịch hẹn này.</p>
                         </div>
                     </form>
                 @endif
@@ -226,11 +230,17 @@
     @include('public.partials.footer')
 
     <script>
+        // Mốc giờ hẹn tính theo phút từ 00:00. Gara chỉnh tại đây khi đổi giờ mở cửa.
+        const firstSlot = 7 * 60 + 30; // 07:30
+        const lastSlot = 17 * 60 + 30; // 17:30
         const start = document.getElementById('f-time');
         if (start) {
+            const dateWarning = document.getElementById('booking-date-warning');
+            const garageDay = new Intl.DateTimeFormat('sv-SE', {timeZone: @js(config('garage.timezone'))});
             const [isoDay, hour] = start.value.split('T');
             const date = document.createElement('input');
-            const time = document.createElement('input');
+            // Giờ hẹn: danh sách khung 30 phút dạng 24 giờ (tránh ô giờ AM/PM theo máy người dùng).
+            const time = document.createElement('select');
             start.type = 'hidden';
             start.removeAttribute('id');
             date.id = 'f-time';
@@ -238,9 +248,13 @@
             date.inputMode = 'numeric';
             date.maxLength = 10;
             date.value = isoDay.split('-').reverse().join('/');
-            time.type = 'time';
             time.setAttribute('aria-label', 'Giờ hẹn');
-            time.value = hour || '';
+            time.add(new Option('Chọn giờ', ''));
+            for (let m = firstSlot; m <= lastSlot; m += 30) {
+                const hhmm = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+                time.add(new Option(hhmm, hhmm));
+            }
+            time.value = [...time.options].some(o => o.value === hour) ? hour : '';
             const pair = document.createElement('div');
             pair.className = 'date-pair';
             start.after(pair);
@@ -250,7 +264,9 @@
                 input.setAttribute('aria-describedby', start.getAttribute('aria-describedby'));
                 pair.append(input);
                 input.addEventListener('input', syncTime);
+                input.addEventListener('change', syncTime);
             }
+            date.setAttribute('aria-describedby', date.getAttribute('aria-describedby') + ' booking-date-warning');
             function syncTime(event) {
                 if (event?.target === date && event.inputType !== 'deleteContentBackward') {
                     date.value = date.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
@@ -260,6 +276,8 @@
                 const valid = !isNaN(parsed) && parsed.toISOString().slice(0, 10) === iso;
                 date.setCustomValidity(valid ? '' : 'Nhập ngày hợp lệ theo dạng dd/mm/yyyy.');
                 start.value = valid && time.value ? iso + 'T' + time.value : '';
+                const warning = valid && iso < garageDay.format(new Date()) ? 'Ngày này đã qua, vui lòng chọn ngày khác.' : '';
+                if (dateWarning.textContent !== warning) dateWarning.textContent = warning;
             }
             syncTime();
             start.form.addEventListener('submit', () => syncTime());

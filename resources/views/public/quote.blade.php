@@ -25,7 +25,8 @@
     <link rel="stylesheet" href="{{ asset('css/customer-portal.css') }}?v={{ @filemtime(public_path('css/customer-portal.css')) }}">
 </head>
 <body>
-@if ($site['sample'])
+@php($presenting = \App\Support\PublicTheme::presenting())
+@if ($site['sample'] && ! $presenting)
     <div class="sample-notice">Bản demo · Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</div>
 @endif
 <header class="cp-top">
@@ -128,6 +129,9 @@
         <span>{{ $garage['name'] }} · Báo giá {{ $order->code }}</span>
         <span>Đường link này chỉ dành cho chủ xe.</span>
     </div>
+    @if ($presenting)
+        <p class="cp-col sample-footnote">Dữ liệu minh họa của bản giới thiệu.</p>
+    @endif
 </footer>
 </body>
 </html>

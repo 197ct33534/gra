@@ -1,4 +1,5 @@
 @php
+    $demoLinks = \App\Support\PublicTheme::demoLinks();
     $serviceDetails = [
         'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
         'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
@@ -48,7 +49,7 @@
                 </div>
 
                 {{-- Minh họa giao diện theo dõi tiến độ mà khách nhận qua link --}}
-                <div class="track-card" aria-hidden="true">
+                <{{ isset($demoLinks['status']) ? 'a' : 'div' }} class="track-card" @if (isset($demoLinks['status'])) href="{{ $demoLinks['status'] }}" target="_blank" rel="noopener" @else aria-hidden="true" @endif>
                     <div class="track-head">
                         <span class="track-live"><i></i>Theo dõi xe</span>
                         <span class="track-tag">Minh họa</span>
@@ -59,7 +60,10 @@
                             <li class="{{ $i < 3 ? 'is-done' : ($i === 3 ? 'is-now' : '') }}">{{ $label }}</li>
                         @endforeach
                     </ol>
-                </div>
+                    @if (isset($demoLinks['status']))
+                        <span class="mock-link-label">Bấm để mở trang theo dõi ↗</span>
+                    @endif
+                </{{ isset($demoLinks['status']) ? 'a' : 'div' }}>
 
                 @if ($site['hours'] || isset($site['stats']['Điểm đánh giá']))
                     <figcaption>
@@ -133,7 +137,7 @@
                         <p>Gara gửi liên kết báo giá: tiền công và phụ tùng tách riêng. Bạn đồng ý hoặc từ chối ngay trên điện thoại.</p>
                     </div>
                     {{-- Minh họa màn hình báo giá trên điện thoại (không phải số liệu thật) --}}
-                    <div class="phone-mock" aria-hidden="true">
+                    <{{ isset($demoLinks['quote']) ? 'a' : 'div' }} class="phone-mock" @if (isset($demoLinks['quote'])) href="{{ $demoLinks['quote'] }}" target="_blank" rel="noopener" @else aria-hidden="true" @endif>
                         <div class="phone-screen">
                             <div class="ph-top"><span class="ph-brand">{{ $garage['name'] }}</span><span class="ph-tag">Minh họa</span></div>
                             <p class="ph-title">Báo giá sửa chữa</p>
@@ -146,8 +150,11 @@
                             <div class="ph-total"><span>Tổng cộng</span><i></i></div>
                             <span class="ph-btn">Đồng ý sửa chữa</span>
                             <span class="ph-link">Từ chối / yêu cầu chỉnh sửa</span>
+                            @if (isset($demoLinks['quote']))
+                                <span class="mock-link-label">Bấm để mở báo giá thật ↗</span>
+                            @endif
                         </div>
-                    </div>
+                    </{{ isset($demoLinks['quote']) ? 'a' : 'div' }}>
                 </article>
 
                 <article class="tile tile-photo reveal">
@@ -157,7 +164,7 @@
                 <article class="tile reveal">
                     <span class="tile-num">02</span>
                     <h3>Chủ động giờ đến</h3>
-                    <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch. Đến là có người tiếp nhận.</p>
+                    <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch và chuẩn bị trước khi bạn đến.</p>
                 </article>
 
                 <article class="tile tile-dark reveal">
@@ -170,12 +177,14 @@
                     <article class="tile tile-red reveal">
                         <span class="tile-num">04</span>
                         <h3>Bảo hành {{ $site['stats']['Bảo hành'] }}</h3>
-                        <p>Phiếu bảo hành theo từng hạng mục, tra lại được bất cứ lúc nào.</p>
+                        <p>Phiếu bảo hành ghi rõ từng hạng mục và điều kiện; mất phiếu, gara vẫn tra lại theo biển số.</p>
                     </article>
                 @endisset
             </div>
         </div>
     </section>
+
+    @include('public.partials.demo-flow')
 
     {{-- ============ Quy trình đặt lịch ============ --}}
     <section class="section steps" aria-labelledby="quy-trinh-title">
@@ -190,7 +199,7 @@
             <ol class="step-list">
                 <li class="step reveal">
                     <h3>Gửi yêu cầu</h3>
-                    <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến. Mất khoảng một phút.</p>
+                    <p>Điền họ tên, số điện thoại, biển số và giờ bạn muốn mang xe đến.</p>
                 </li>
                 <li class="step reveal">
                     <h3>Gara gọi xác nhận</h3>
@@ -212,7 +221,7 @@
             <div class="section-head">
                 <div>
                     <p class="eyebrow">Khách hàng nói</p>
-                    <h2>{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
+                    <h2>{{ $site['reviews_title'] }}</h2>
                 </div>
                 @isset($site['stats']['Điểm đánh giá'])<p class="score"><b>{{ $site['stats']['Điểm đánh giá'] }}</b> điểm trung bình</p>@endisset
             </div>

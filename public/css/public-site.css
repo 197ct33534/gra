@@ -52,6 +52,15 @@ p { margin: 0; }
 
 /* ---------- Dải thông báo bản demo ---------- */
 .sample-notice { padding: .45rem 1rem; text-align: center; background: var(--night); color: var(--on-dark); font-size: .8rem; letter-spacing: .01em; }
+.sample-notice-in { display: flex; align-items: center; gap: .5rem; max-width: 76rem; margin-inline: auto; line-height: 1.5; }
+.sample-notice-text { flex: 1; }
+.sample-notice-in:has(.ts) .sample-notice-text { text-align: start; }
+.sample-notice-short { display: none; white-space: nowrap; }
+@media (max-width: 640px) {
+    .sample-notice-full { display: none; }
+    .sample-notice-short { display: inline; }
+    .sample-notice-text { font-size: .74rem; white-space: nowrap; }
+}
 
 /* ---------- Header ---------- */
 .site-header { position: sticky; top: 0; z-index: 30; background: var(--ivory); border-bottom: 1px solid transparent; transition: background .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease); }
@@ -201,8 +210,12 @@ em { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spa
 .ph-items i, .ph-total i { flex: none; height: .45rem; width: 2.6rem; border-radius: 4px; background: #e2d8cb; }
 .ph-total { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: .75rem; color: var(--charcoal); margin-top: auto; }
 .ph-total i { width: 3.8rem; height: .6rem; background: var(--charcoal); }
-.ph-btn { display: block; text-align: center; background: var(--red); color: #fff; font-weight: 700; font-size: .74rem; border-radius: 8px; padding: .6rem; }
-.ph-link { text-align: center; font-size: .6rem; color: var(--muted); text-decoration: underline; }
+.ph-btn, .ph-link { text-align: center; font-size: .72rem; color: var(--muted); }
+a:has(> .mock-link-label), a.phone-mock { color: inherit; text-decoration: none; }
+a.phone-mock { display: block; aspect-ratio: auto; margin-bottom: 0; }
+a.phone-mock .phone-screen { height: auto; }
+.mock-link-label { display: block; color: var(--red-dark); font-size: .75rem; font-weight: 700; line-height: 1.5; text-decoration: underline; text-underline-offset: .16em; }
+.track-card > .mock-link-label { margin-top: .55rem; }
 
 /* ---------- Quy trình ---------- */
 .steps { background: var(--night); color: var(--on-dark); position: relative; overflow: hidden; }
@@ -418,6 +431,7 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
     .bento > .tile, .bento > .tile:nth-child(n+3) { grid-column: 1 / -1 !important; min-height: 11rem; }
     .tile-quote { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; }
     .phone-mock { max-width: 13rem; margin: .5rem auto -3.5rem; }
+    a.phone-mock { margin-bottom: .75rem; }
     .tile-photo { aspect-ratio: 1.5; min-height: 0 !important; }
     .step-list { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
     .step { padding: 2.75rem 0 0; }

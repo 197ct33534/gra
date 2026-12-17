@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\WorkOrderStatus;
+use App\Models\WorkOrder;
+use App\Services\QuoteApprovalService;
 use App\Support\PublicTheme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -131,5 +134,73 @@ class PublicThemesTest extends TestCase
         }
         $this->get('/')->assertSee('id="theme-switcher"', false);
         $this->get('/?embed=1')->assertDontSee('id="theme-switcher"', false);
+    }
+
+    public function test_presentation_mode_hides_demo_chrome_but_keeps_an_honest_footnote(): void
+    {
+        $this->fullShowroom();
+        config(['showroom.sample' => true]);
+
+        $this->get('/')->assertSee('class="sample-notice"', false)->assertSee('id="theme-switcher"', false);
+
+        $this->get('/?trinh-chieu=1')->assertOk()
+            ->assertDontSee('class="sample-notice"', false)->assertDontSee('id="theme-switcher"', false)
+            ->assertSee('dữ liệu minh họa')->assertSee('Nhận xét minh họa');
+        // Giữ trong phiên khi sang trang đặt lịch, tắt lại bằng ?trinh-chieu=0.
+        $this->get(route('public.booking.create'))->assertDontSee('class="sample-notice"', false);
+        $this->get('/?trinh-chieu=0')->assertSee('class="sample-notice"', false);
+    }
+
+    public function test_demo_flow_links_only_appear_on_the_demo(): void
+    {
+        config(['garage.preview' => true]);
+        $this->get('/')->assertOk()->assertSee('id="demo-flow-title"', false)->assertSee(url('/admin'), false);
+
+        config(['garage.preview' => false]);
+        $this->get('/')->assertOk()->assertDontSee('id="demo-flow-title"', false);
+    }
+
+    public function test_quote_page_keeps_only_the_footnote_in_presentation_mode(): void
+    {
+        config(['garage.preview' => true, 'showroom.sample' => true]);
+        $quote = $this->demoQuoteUrl();
+
+        $this->get($quote)->assertOk()->assertSee('class="sample-notice"', false);
+        $this->get('/?trinh-chieu=1')->assertOk();
+        $this->get($quote)->assertOk()
+            ->assertDontSee('class="sample-notice"', false)
+            ->assertSee('Dữ liệu minh họa của bản giới thiệu.');
+    }
+
+    public function test_quote_illustrations_open_the_pending_demo_quote(): void
+    {
+        config(['garage.preview' => true]);
+        $quote = $this->demoQuoteUrl();
+
+        foreach (['classic' => 'phone-mock', 'bento' => 'bn-quote-mock', 'family' => 'fm-mock'] as $theme => $class) {
+            $page = $this->get('/?theme='.$theme)->assertOk();
+
+            $this->assertMatchesRegularExpression(
+                '~<a class="'.$class.'"\s+href="'.preg_quote($quote, '~').'" target="_blank"[^>]*>(?:(?!</a>).)*Bấm để mở báo giá thật ↗~s',
+                $page->getContent(),
+            );
+        }
+    }
+
+    public function test_booking_page_keeps_the_scheduled_start_field_in_presentation_mode(): void
+    {
+        config(['garage.preview' => true]);
+
+        $this->get(route('public.booking.create', ['trinh-chieu' => 1]))->assertOk()
+            ->assertSee('name="scheduled_start"', false);
+    }
+
+    private function demoQuoteUrl(): string
+    {
+        $this->seed();
+
+        $order = WorkOrder::query()->where('status', WorkOrderStatus::Quoted)->latest('id')->firstOrFail();
+
+        return route('public.quote.show', app(QuoteApprovalService::class)->ensureToken($order));
     }
 }

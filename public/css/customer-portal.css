@@ -185,6 +185,7 @@ fieldset.scores legend { padding: 0; margin-bottom: .9rem; font-weight: 700; fon
 
 .cp-foot { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
 .cp-foot .cp-col { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; }
+.cp-foot .sample-footnote { margin-block: .75rem 0; }
 
 /* ---------- Máy tính: phiếu nằm giữa, thanh duyệt không dính ---------- */
 @media (min-width: 720px) {

@@ -118,6 +118,8 @@
         </div>
     </section>
 
+    @include('public.partials.demo-flow')
+
     <section class="swiss-section swiss-process" aria-labelledby="swiss-process-title">
         <div class="swiss-section-head swiss-grid">
             <h2 id="swiss-process-title">Quy trình đặt lịch</h2>
@@ -145,7 +147,7 @@
     @if ($site['reviews'])
         <section class="swiss-section" id="danh-gia" aria-labelledby="swiss-reviews-title">
             <div class="swiss-section-head swiss-grid">
-                <h2 id="swiss-reviews-title">{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
+                <h2 id="swiss-reviews-title">{{ $site['reviews_title'] }}</h2>
             </div>
             <div class="swiss-reviews">
                 @foreach ($site['reviews'] as $review)

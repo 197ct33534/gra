@@ -4,6 +4,7 @@
     skill đề xuất (Outfit) không có bộ chữ tiếng Việt.
 --}}
 @php
+    $demoLinks = \App\Support\PublicTheme::demoLinks();
     $serviceDetails = [
         'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
         'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
@@ -34,7 +35,7 @@
     <section class="bn-wrap bn-hero" aria-labelledby="bn-title">
         <div class="bn-tile bn-hero-main">
             <p class="bn-chip">{{ $garageTitle }}</p>
-            <h1 id="bn-title">Đặt lịch sửa xe <span>trong một phút.</span></h1>
+            <h1 id="bn-title">Sửa xe minh bạch, <span>đặt lịch online.</span></h1>
             <p class="bn-lead">Chọn dịch vụ và giờ mang xe đến. Gara gọi lại chốt lịch, gửi báo giá từng khoản qua điện thoại và báo tiến độ đến lúc giao xe.</p>
             <div class="bn-actions">
                 <a class="btn btn-primary btn-lg" href="{{ $book }}">Đặt lịch ngay <span class="arrow" aria-hidden="true">→</span></a>
@@ -46,11 +47,14 @@
             <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
         </figure>
 
-        <div class="bn-tile bn-hero-track" aria-hidden="true">
+        <{{ isset($demoLinks['status']) ? 'a' : 'div' }} class="bn-tile bn-hero-track" @if (isset($demoLinks['status'])) href="{{ $demoLinks['status'] }}" target="_blank" rel="noopener" @else aria-hidden="true" @endif>
             <div class="bn-track-head"><span class="bn-live"></span>Tiến độ xe <small>Minh họa</small></div>
             <div class="bn-bar"><i style="--p: 62%"></i></div>
             <p class="bn-track-step"><b>Đang sửa chữa</b><span>Bước 4 / 5</span></p>
-        </div>
+            @if (isset($demoLinks['status']))
+                <span class="mock-link-label">Bấm để mở trang theo dõi ↗</span>
+            @endif
+        </{{ isset($demoLinks['status']) ? 'a' : 'div' }}>
 
         @if ($site['hours'])
             <div class="bn-tile bn-hero-fact">
@@ -126,13 +130,16 @@
                     <p>Gara gửi liên kết báo giá: tiền công và phụ tùng tách riêng. Bạn đồng ý hoặc từ chối ngay trên điện thoại.</p>
                 </div>
                 {{-- Minh họa màn hình báo giá (không phải số liệu thật) --}}
-                <div class="bn-quote-mock" aria-hidden="true">
+                <{{ isset($demoLinks['quote']) ? 'a' : 'div' }} class="bn-quote-mock" @if (isset($demoLinks['quote'])) href="{{ $demoLinks['quote'] }}" target="_blank" rel="noopener" @else aria-hidden="true" @endif>
                     <p class="bn-mock-top"><b>Báo giá</b><small>Minh họa</small></p>
                     @foreach ($site['services']['maintenance']['items'] ?? [] as $task)
                         <p class="bn-mock-row"><span>{{ $task }}</span><i></i></p>
                     @endforeach
                     <p class="bn-mock-btn">Đồng ý sửa chữa</p>
-                </div>
+                    @if (isset($demoLinks['quote']))
+                        <span class="mock-link-label">Bấm để mở báo giá thật ↗</span>
+                    @endif
+                </{{ isset($demoLinks['quote']) ? 'a' : 'div' }}>
             </article>
             <figure class="bn-tile bn-why-photo reveal">
                 <img loading="lazy" src="{{ asset($site['team']) }}" alt="Cận cảnh thao tác bảo dưỡng động cơ" width="900" height="600">
@@ -140,7 +147,7 @@
             <article class="bn-tile reveal">
                 <span class="bn-num">01</span>
                 <h3>Chủ động giờ đến</h3>
-                <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch. Đến là có người tiếp nhận.</p>
+                <p>Gửi khung giờ thuận tiện, gara gọi lại chốt lịch và chuẩn bị trước khi bạn đến.</p>
             </article>
             <article class="bn-tile bn-dark reveal">
                 <span class="bn-num">02</span>
@@ -151,11 +158,13 @@
                 <article class="bn-tile bn-accent reveal">
                     <span class="bn-num">03</span>
                     <h3>Bảo hành {{ $site['stats']['Bảo hành'] }}</h3>
-                    <p>Phiếu bảo hành theo từng hạng mục, tra lại được bất cứ lúc nào.</p>
+                    <p>Phiếu bảo hành ghi rõ từng hạng mục và điều kiện; mất phiếu, gara vẫn tra lại theo biển số.</p>
                 </article>
             @endisset
         </div>
     </section>
+
+    @include('public.partials.demo-flow')
 
     {{-- ============ Quy trình ============ --}}
     <section class="bn-wrap bn-section" aria-labelledby="bn-steps-title">
@@ -177,7 +186,7 @@
         <section class="bn-wrap bn-section" id="danh-gia">
             <header class="bn-head">
                 <p class="bn-chip">Khách hàng nói</p>
-                <h2>{{ $site['sample'] ? 'Đánh giá mẫu' : 'Đánh giá của khách hàng' }}</h2>
+                <h2>{{ $site['reviews_title'] }}</h2>
             </header>
             <div class="bn-reviews">
                 @isset($site['stats']['Điểm đánh giá'])

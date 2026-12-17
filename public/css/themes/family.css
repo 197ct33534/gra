@@ -86,7 +86,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spa
 .fm-head-center { margin-inline: auto; text-align: center; justify-items: center; }
 .fm-head-split { max-width: none; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .fm-eyebrow, .fm-hello { display: inline-flex; align-items: center; gap: .55rem; justify-self: start; margin: 0; padding: .4rem .95rem .42rem .7rem; border-radius: 999px; background: var(--tint); color: var(--red-dark); font-size: .82rem; font-weight: 600; letter-spacing: .02em; }
-.fm-eyebrow::before, .fm-hello > span { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--red); flex: none; }
+.fm-eyebrow::before, .fm-hello::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--red); flex: none; }
 .fm-head-center .fm-eyebrow { justify-self: center; }
 
 /* ---------- Mở đầu ---------- */
@@ -185,8 +185,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spa
 .fm-mock li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .45rem 0; border-bottom: 1px dashed var(--line); font-size: .74rem; color: var(--charcoal-2); }
 .fm-mock li b { flex: none; width: 2.6rem; height: .45rem; border-radius: 999px; background: var(--line); }
 .fm-mock-actions { display: grid; gap: .35rem; margin-top: .2rem; }
-.fm-mock-actions span { display: block; text-align: center; font-size: .74rem; font-weight: 600; border-radius: 999px; padding: .5rem; color: var(--muted); border: 1px solid var(--line); }
-.fm-mock-actions .is-yes { background: var(--red); border-color: var(--red); color: #fff; }
+.fm-mock-actions span { font-size: .74rem; color: var(--muted); }
 
 /* ---------- Quy trình: đá bước + nét đứt ---------- */
 .fm-path { position: relative; }

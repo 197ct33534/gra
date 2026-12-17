@@ -47,9 +47,9 @@ if (env('GARAGE_PREVIEW', false)) {
             'Hãng xe phục vụ' => 'Toyota, Mazda, Kia, Hyundai',
         ],
         'services' => [
-            'maintenance' => ['price' => '450.000đ', 'duration' => '60 – 90 phút'],
-            'repair' => ['price' => '350.000đ', 'duration' => '2 – 4 giờ'],
-            'bodywork' => ['price' => '900.000đ', 'duration' => '1 – 3 ngày'],
+            'maintenance' => ['price' => '450.000 đ', 'duration' => '60 – 90 phút'],
+            'repair' => ['price' => '350.000 đ', 'duration' => '2 – 4 giờ'],
+            'bodywork' => ['price' => '900.000 đ', 'duration' => '1 – 3 ngày'],
         ],
         'reviews' => [
             ['name' => 'Anh Minh', 'car' => 'Toyota Vios', 'service' => 'Bảo dưỡng định kỳ',

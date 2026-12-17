@@ -32,6 +32,8 @@ class Showroom
             filled($review['name'] ?? null) && filled($review['car'] ?? null)
             && filled($review['service'] ?? null) && filled($review['quote'] ?? null)
         );
+        // Tiêu đề mục đánh giá: dữ liệu mẫu ghi rõ là minh họa, nhưng nhẹ nhàng hơn chữ "mẫu" ở mọi chỗ.
+        $site['reviews_title'] = $site['sample'] ? 'Nhận xét minh họa' : 'Đánh giá của khách hàng';
         $site['has_prices'] = count(array_filter(array_column($site['services'], 'price'), 'filled')) >= 3;
         if (! $site['reviews']) {
             unset($site['menu']['danh-gia']);
