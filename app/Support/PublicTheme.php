@@ -51,6 +51,14 @@ class PublicTheme
                 'swatches' => ['#ffffff', '#0b0b0c', '#1b49c8'],
                 'fonts' => 'https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap',
             ],
+            // Mẫu thứ 5: hướng Bento Grid lấy từ skill ui-ux-pro-max, font đổi sang cặp có tiếng Việt.
+            'bento' => [
+                'name' => 'Hiện đại',
+                'tagline' => 'Lưới ô Bento kiểu ứng dụng, nền xám sáng, điểm nhấn cam.',
+                'audience' => 'Gara đời mới, khách văn phòng đặt lịch trên điện thoại',
+                'swatches' => ['#f5f5f7', '#1d1d1f', '#c2410c'],
+                'fonts' => 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+            ],
         ];
     }
 
