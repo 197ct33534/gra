@@ -2,7 +2,7 @@
 
 return [
     'preview' => env('GARAGE_PREVIEW', false),
-    // Mẫu giao diện trang công khai: classic | night | family | swiss | bento (xem App\Support\PublicTheme).
+    // Mẫu giao diện trang công khai: classic | night | family | swiss | bento | journey (xem App\Support\PublicTheme).
     'public_theme' => env('GARAGE_PUBLIC_THEME', 'classic'),
     'product_name' => env('GARAGE_PRODUCT_NAME') ?: env('GARAGE_NAME', 'Trung Nghĩa'),
     'bank_simulation' => env('GARAGE_BANK_SIMULATION', false),

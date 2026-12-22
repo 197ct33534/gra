@@ -177,7 +177,7 @@ class PublicThemesTest extends TestCase
         config(['garage.preview' => true]);
         $quote = $this->demoQuoteUrl();
 
-        foreach (['classic' => 'phone-mock', 'bento' => 'bn-quote-mock', 'family' => 'fm-mock'] as $theme => $class) {
+        foreach (['classic' => 'phone-mock', 'bento' => 'bn-quote-mock', 'family' => 'fm-mock', 'journey' => 'hv-phone'] as $theme => $class) {
             $page = $this->get('/?theme='.$theme)->assertOk();
 
             $this->assertMatchesRegularExpression(

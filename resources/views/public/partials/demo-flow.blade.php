@@ -1,6 +1,6 @@
 {{--
     Bản demo: cho khách bấm thử luồng thật thay vì chỉ xem minh họa (PublicTheme::demoLinks).
-    Dùng biến màu của mẫu đang chọn nên tự hợp với cả 5 mẫu. Website thật của gara không hiện khối này.
+    Dùng biến màu của mẫu đang chọn nên tự hợp với mọi mẫu. Website thật của gara không hiện khối này.
 --}}
 @if ($demo = $demoLinks ?? \App\Support\PublicTheme::demoLinks())
     <section class="demo-flow" aria-labelledby="demo-flow-title">

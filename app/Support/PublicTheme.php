@@ -44,6 +44,16 @@ class PublicTheme
                 'swatches' => ['#0e0f10', '#e9e6df', '#f2a516'],
                 'fonts' => 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap',
             ],
+            // Kể chuyện theo cuộn trang: mỗi hồi một cảnh vẽ SVG nhiều lớp, xe chạy theo tay cuộn. Font dùng sẵn trong head.
+            'journey' => [
+                'name' => 'Hành trình',
+                'tagline' => 'Tranh vẽ kể chuyện theo cuộn trang: xe đi từ bình minh, vào xưởng, về nhà lúc hoàng hôn.',
+                'audience' => 'Gara muốn có câu chuyện riêng, khác hẳn website gara thường thấy',
+                'strength' => 'Dễ nhớ nhất: khách cuộn đến đâu hiểu quy trình đến đó',
+                'badge' => null,
+                'swatches' => ['#f3ead8', '#2a211d', '#a52a1c'],
+                'fonts' => null,
+            ],
             'swiss' => [
                 'name' => 'Chuẩn hãng',
                 'tagline' => 'Trắng đen tương phản, lưới nghiêm, xanh cobalt như đại lý chính hãng.',
