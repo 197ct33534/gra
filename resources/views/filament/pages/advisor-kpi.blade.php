@@ -7,7 +7,7 @@
 
     <style>
         .ak-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-        .ak-table th, .ak-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; }
+        .ak-table th, .ak-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); text-align: left; }
         .ak-table .num { text-align: right; white-space: nowrap; }
         .ak-toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
         .ak-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

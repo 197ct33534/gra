@@ -117,7 +117,7 @@ class CustomerMessageResource extends Resource
             $record->channel,
             $record->created_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
             filled($record->error)
-                ? new HtmlString('<span style="color:#dc2626">'.e(Str::limit((string) $record->error, 40)).'</span>')
+                ? new HtmlString('<span style="color:var(--gv-danger)">'.e(Str::limit((string) $record->error, 40)).'</span>')
                 : null,
         ]);
     }

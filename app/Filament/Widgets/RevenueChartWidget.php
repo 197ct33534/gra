@@ -49,8 +49,6 @@ class RevenueChartWidget extends ChartWidget
                 [
                     'label' => 'Thực thu (đ)',
                     'data' => $totals,
-                    'backgroundColor' => '#b3121f',
-                    'borderColor' => '#8c0d18',
                     'borderWidth' => 1,
                     'borderRadius' => 6,
                 ],

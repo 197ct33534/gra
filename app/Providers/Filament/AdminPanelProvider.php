@@ -8,6 +8,7 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use App\Filament\GarageDashboard;
+use App\Support\AdminTheme;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -29,6 +30,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): View => view('filament.theme-picker'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => config('garage.onboarding_tour_enabled') ? view('filament.onboarding-tour.help-button') : '')
             ->renderHook(PanelsRenderHook::BODY_END, fn () => config('garage.onboarding_tour_enabled') ? view('filament.onboarding-tour.tour') : '')
             ->sidebarWidth('15rem')
@@ -37,13 +39,9 @@ class AdminPanelProvider extends PanelProvider
             ->brandName(fn (): string => (string) config('garage.product_name'))
             ->brandLogo(fn (): View => view('filament.brand-name'))
             ->colors([
-                // Đỏ Trung Nghĩa + nền xám ấm (Stone) cho hợp tông ngà của trang công khai.
-                // Bảng màu đặt tay: sắc 600 đúng đỏ thương hiệu #b3121f để nút chính có chữ trắng.
-                'primary' => array_map(Color::convertToOklch(...), [
-                    50 => '#fdf3f3', 100 => '#fbe5e6', 200 => '#f6c9cc', 300 => '#ee9ea3', 400 => '#e2636c',
-                    500 => '#cf2f3b', 600 => '#b3121f', 700 => '#8c0d18', 800 => '#740f18', 900 => '#5f1118', 950 => '#350509',
-                ]),
-                'gray' => Color::Stone,
+                // Bộ màu mặc định; các bộ khác đổi biến CSS ở filament.brand-styles (App\Support\AdminTheme).
+                'primary' => array_map(Color::convertToOklch(...), AdminTheme::palette(AdminTheme::DEFAULT, 'primary')),
+                'gray' => array_map(Color::convertToOklch(...), AdminTheme::palette(AdminTheme::DEFAULT, 'gray')),
                 'purple' => Color::Violet,
             ])
             ->font('Be Vietnam Pro')

@@ -1,16 +1,64 @@
-{{-- Nhận diện Trung Nghĩa cho panel quản trị: trang đăng nhập 2 cột + vài điểm nhấn chung. --}}
+{{--
+    Màu khu quản trị. Các bộ màu (theme) khai báo ở App\Support\AdminTheme, đổi bằng nút bảng màu
+    (filament.theme-picker). Trang và widget tự viết dùng biến --gv-* dưới đây: biến tự đổi theo theme và
+    theo chế độ tối, không cần viết thêm quy tắc .dark.
+--}}
+@php($isLogin = request()->routeIs('filament.admin.auth.login'))
+<script>
+    // Đặt theme trước khi trang vẽ ra để không nháy màu.
+    (function () {
+        var themes = @js(array_keys(\App\Support\AdminTheme::all()));
+        var theme = @js(\App\Support\AdminTheme::DEFAULT);
+        try { theme = localStorage.getItem('garage-admin-theme') || theme; } catch (e) {}
+        if (themes.indexOf(theme) < 0) theme = @js(\App\Support\AdminTheme::DEFAULT);
+        window.garageAdminTheme = theme;
+        document.documentElement.dataset.adminTheme = @js($isLogin) ? @js(\App\Support\AdminTheme::LOGIN) : theme;
+    })();
+</script>
 <style>
+    {!! \App\Support\AdminTheme::css() !!}
+    :root {
+        --gv-sunken: var(--gray-100); --gv-ink: var(--gray-900); --gv-ink-2: var(--gray-700); --gv-muted: var(--gray-600);
+        --gv-line: var(--gray-200); --gv-line-strong: var(--gray-300);
+        --gv-accent: var(--primary-700); --gv-on-accent: #fff;
+        --gv-pick: var(--primary-600); --gv-on-pick: #fff; --gv-pick-soft: var(--primary-50);
+        --gv-danger: #b91c1c; --gv-warn: #a34a08; --gv-ok: #15803d;
+    }
+    html.dark {
+        --gv-canvas: var(--gray-950); --gv-panel: var(--gray-900);
+        --gv-sunken: color-mix(in srgb, var(--gray-900) 55%, var(--gray-950)); --gv-ink: var(--gray-100); --gv-ink-2: var(--gray-200); --gv-muted: var(--gray-400);
+        --gv-line: var(--gray-800); --gv-line-strong: var(--gray-600);
+        --gv-accent: var(--primary-400); --gv-on-accent: var(--gray-950); --gv-pick-soft: color-mix(in srgb, var(--primary-600) 28%, var(--gray-900));
+        --gv-danger: #f87171; --gv-warn: #fbbf24; --gv-ok: #4ade80;
+    }
+
     /* ---------- Chung ---------- */
-    .fi-body { -webkit-font-smoothing: antialiased; }
-    .fi-header-heading { letter-spacing: -.035em; }
+    .fi-body { -webkit-font-smoothing: antialiased; background: var(--gv-canvas); color: var(--gv-ink); }
+    .fi-header-heading { letter-spacing: -.03em; }
     .fi-header-subheading { font-variant-numeric: tabular-nums; }
-    .fi-sidebar-item.fi-active > a { box-shadow: inset 3px 0 0 #b3121f; }
-    .fi-wi-stats-overview-stat { transition: transform .18s ease-out, box-shadow .18s ease-out; }
-    .fi-wi-stats-overview-stat:hover { transform: translateY(-2px); box-shadow: 0 18px 30px -24px rgb(35 25 15 / .45); }
-    .fi-wi-stats-overview-stat-label { letter-spacing: .02em; }
-    .dark .fi-body { background: #141210; }
-    .dark .fi-sidebar, .dark .fi-topbar > nav { background: #1a1816; }
-    @media (prefers-reduced-motion: reduce) { .fi-wi-stats-overview-stat { transition: none; } .fi-wi-stats-overview-stat:hover { transform: none; } }
+    .fi-btn.fi-color-primary:not(.fi-outlined):hover { background-color: var(--primary-700); color: #fff; }
+    :root:not(.dark) :is(.fi-section:not(.fi-section-not-contained):not(.fi-aside), .fi-ta-ctn, .fi-wi-stats-overview-stat, .fi-modal-window, .fi-dropdown-panel, .fi-input-wrp:not(.fi-disabled), .fi-topbar, .fi-sidebar-header) { background-color: var(--gv-panel); }
+    :root:not(.dark) .fi-input-wrp:not(.fi-disabled):not(.fi-invalid):not(:focus-within) { box-shadow: 0 0 0 1px var(--gv-line-strong); }
+    /* Chữ gợi ý, dấu gạch "không có", đơn vị: đủ tương phản */
+    .fi-body :is(.fi-ta-placeholder, .fi-select-input-placeholder, .fi-input-wrp-label) { color: var(--gv-muted); }
+    .fi-body :is(input, textarea)::placeholder { color: var(--gv-muted); opacity: 1; }
+    :root:not(.dark) .fi-breadcrumbs-item-label { color: var(--gv-muted); }
+    .dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label, .dark .fi-pagination-item.fi-active .fi-pagination-item-label { color: var(--primary-300); }
+    :root:not(.dark) .fi-fo-field-label-required-mark { color: var(--gv-danger); }
+
+    /* Biểu đồ cột: tô đặc theo màu nhấn của theme */
+    .fi-wi-chart .fi-color .fi-wi-chart-bg-color, .fi-wi-chart .fi-color .fi-wi-chart-border-color { color: var(--primary-600) !important; }
+
+    /* ---------- Cột menu ---------- */
+    .fi-sidebar { background: var(--gv-panel); border-right: 1px solid var(--gv-line); }
+    .fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: var(--gv-pick-soft); box-shadow: inset 3px 0 0 var(--gv-pick); }
+@foreach (\App\Support\AdminTheme::all() as $key => $theme)
+@if ($theme['sidebar'] === 'dark')
+    /* Menu tối: đảo bảng xám ngay trong cột menu, nội dung bên phải không đổi */
+    html[data-admin-theme="{{ $key }}"]:not(.dark) .fi-sidebar { background: #16233b; border-color: #16233b; --gv-pick-soft: #274066; --gv-pick: #60a5fa; --primary-600: #93c5fd; --primary-700: #dbeafe; --gray-50: #22324f; --gray-100: #22324f; --gray-200: #2f415f; --gray-400: #9fb0ca; --gray-500: #a9b8cf; --gray-600: #c2cee0; --gray-700: #dde5f0; --gray-950: #ffffff; }
+    html[data-admin-theme="{{ $key }}"]:not(.dark) .fi-sidebar .fi-sidebar-header { background: #16233b; }
+@endif
+@endforeach
 
     /* ---------- Trang đăng nhập ---------- */
     .vt-auth-aside { --red: #b3121f; --night: #1a1816; --line: #3d3733; --muted: #b9aea3; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 2.25rem; padding: clamp(1.5rem, 4vw, 3.5rem); background: var(--night); color: #efe8df; }

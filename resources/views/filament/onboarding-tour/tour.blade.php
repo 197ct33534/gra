@@ -11,32 +11,26 @@
 @if ($tour !== null && $steps !== [])
     <style>
         .gt-blocker { position: fixed; inset: 0; z-index: 9998; background: transparent; }
-        .gt-blocker.gt-dim { background: rgba(15, 23, 42, .62); }
+        .gt-blocker.gt-dim { background: rgb(15 23 42 / .62); }
         .gt-hole { position: fixed; z-index: 9999; border-radius: 12px; pointer-events: none;
-            box-shadow: 0 0 0 3px rgb(245 158 11), 0 0 0 9999px rgba(15, 23, 42, .62);
+            box-shadow: 0 0 0 3px var(--gv-pick), 0 0 0 9999px rgb(15 23 42 / .62);
             transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease; }
         .gt-pop { position: fixed; z-index: 10000; width: min(360px, calc(100vw - 32px)); padding: 16px;
-            border-radius: 14px; background: #fff; color: #1f2937; box-shadow: 0 18px 40px rgba(0, 0, 0, .28);
+            border-radius: 14px; background: var(--gv-panel); color: var(--gv-ink); box-shadow: 0 18px 40px rgb(15 23 42 / .38);
             font-size: 14px; line-height: 1.55; }
-        .dark .gt-pop { background: #18181b; color: #f4f4f5; box-shadow: 0 18px 40px rgba(0, 0, 0, .6); }
         .gt-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
         .gt-bot { flex: none; width: 44px; height: 44px; }
         .gt-title { font-weight: 700; font-size: 15px; }
-        .gt-step { font-size: 12px; color: #6b7280; }
-        .dark .gt-step { color: #a1a1aa; }
-        .gt-note { margin-top: 6px; font-size: 13px; color: #92400e; }
-        .dark .gt-note { color: #fcd34d; }
-        .gt-link { display: inline-block; margin-top: 10px; font-weight: 600; color: rgb(180 83 9); text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; font-size: 14px; }
-        .dark .gt-link { color: rgb(251 191 36); }
+        .gt-step { font-size: 12px; color: var(--gv-muted); }
+        .gt-note { margin-top: 6px; font-size: 13px; color: color-mix(in srgb, var(--gv-warn) 85%, var(--gv-ink)); }
+        .gt-link { display: inline-block; margin-top: 10px; font-weight: 600; color: var(--gv-accent); text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; font-size: 14px; }
         .gt-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
         .gt-actions .gt-gap { flex: 1; }
         .gt-btn { border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 13px; cursor: pointer; border: 1px solid transparent; }
-        .gt-next { background: rgb(245 158 11); color: #1f1300; }
-        .gt-next:hover { background: rgb(217 119 6); }
-        .gt-prev { background: transparent; border-color: #d1d5db; color: inherit; }
-        .dark .gt-prev { border-color: #3f3f46; }
-        .gt-skip { background: none; border: 0; padding: 7px 4px; color: #6b7280; font-size: 13px; cursor: pointer; text-decoration: underline; }
-        .dark .gt-skip { color: #a1a1aa; }
+        .gt-next { background: var(--gv-pick); color: var(--gv-on-pick); }
+        .gt-next:hover { background: var(--primary-700); }
+        .gt-prev { background: transparent; border-color: var(--gv-line-strong); color: inherit; }
+        .gt-skip { background: none; border: 0; padding: 7px 4px; color: var(--gv-muted); font-size: 13px; cursor: pointer; text-decoration: underline; }
         @media (max-width: 639px) {
             .gt-pop { left: 16px !important; right: 16px; bottom: 16px; top: auto !important; width: auto; }
         }

@@ -731,7 +731,7 @@ class WorkOrderResource extends Resource
         if ($record->promised_at !== null) {
             $late = $record->promised_at->isPast() && $record->status !== WorkOrderStatus::Delivered;
             $time = e($record->promised_at->timezone((string) config('garage.timezone'))->format('H:i d/m/Y'));
-            $promise = new HtmlString($late ? '<span style="color:#dc2626;font-weight:600">Trễ hẹn '.$time.'</span>' : 'Hẹn '.$time);
+            $promise = new HtmlString($late ? '<span style="color:var(--gv-danger);font-weight:600">Trễ hẹn '.$time.'</span>' : 'Hẹn '.$time);
         }
 
         return PhoneTable::summary([
@@ -1329,7 +1329,7 @@ class WorkOrderResource extends Resource
             : '';
 
         if (self::isDeclined($state['is_approved'] ?? true)) {
-            return new HtmlString($label.'<s style="opacity:.6">'.e($name).'</s> <span style="color:#dc2626;font-weight:700;font-size:12px">KHÁCH TỪ CHỐI · 0 đ</span>');
+            return new HtmlString($label.'<s style="opacity:.6">'.e($name).'</s> <span style="color:var(--gv-danger);font-weight:700;font-size:12px">KHÁCH TỪ CHỐI · 0 đ</span>');
         }
 
         if (! User::currentCanSeeMoney()) {

@@ -21,8 +21,7 @@
 
     <style>
         .vat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-        .vat-card { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: 12px 14px; background: rgba(255,255,255,.5); }
-        .dark .vat-card { background: rgba(255,255,255,.02); }
+        .vat-card { border: 1px solid var(--gv-line); border-radius: 10px; padding: 12px 14px; background: var(--gv-panel); }
         .vat-card .lbl { font-size: 12px; opacity: .75; }
         .vat-card .val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
         .vat-card .sub { font-size: 12px; opacity: .7; margin-top: 4px; }
@@ -41,7 +40,7 @@
         </div>
         <div class="vat-card">
             <div class="lbl">Chênh lệch tạm tính</div>
-            <div class="val" style="color: {{ $report['net'] >= 0 ? '#b91c1c' : '#15803d' }}">
+            <div class="val" style="color: {{ $report['net'] >= 0 ? 'var(--gv-danger)' : 'color-mix(in srgb, var(--gv-ok) 80%, var(--gv-ink))' }}">
                 {{ $this->money($report['net']) }}
             </div>
             <div class="sub">Kỳ {{ $report['period'] }} · nếu đủ điều kiện khấu trừ</div>

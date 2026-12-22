@@ -265,7 +265,7 @@ class SupplierBillResource extends Resource
         if ($record->due_date !== null) {
             $late = $record->status !== SupplierBillStatus::Paid && $record->due_date->isPast();
             $text = e('Hạn '.$record->due_date->format('d/m/Y'));
-            $due = new HtmlString($late ? '<span style="color:#dc2626;font-weight:600">'.$text.'</span>' : $text);
+            $due = new HtmlString($late ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
         }
 
         return PhoneTable::summary([

@@ -15,15 +15,15 @@
     <style>
         .fr-top-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
         .fr-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-        .fr-table th, .fr-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; vertical-align: top; }
+        .fr-table th, .fr-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); text-align: left; vertical-align: top; }
         .fr-table .num { text-align: right; white-space: nowrap; }
         .fr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
-        .fr-stat { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: 12px; }
+        .fr-stat { border: 1px solid var(--gv-line); border-radius: 10px; padding: 12px; }
         .fr-stat .lbl { font-size: 12px; opacity: .7; }
         .fr-stat .val { font-size: 18px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
         .fr-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
-        .fr-net-pos { color: #15803d; }
-        .fr-net-neg { color: #b91c1c; }
+        .fr-net-pos { color: color-mix(in srgb, var(--gv-ok) 80%, var(--gv-ink)); }
+        .fr-net-neg { color: var(--gv-danger); }
     </style>
 
     <x-filament::section icon="heroicon-o-clock">

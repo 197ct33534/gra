@@ -6,8 +6,8 @@
     .report-actions { display:flex; flex-wrap:wrap; gap:.65rem }
     .report-scroll { overflow-x:auto }
     .report-table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums }
-    .report-table th,.report-table td { text-align:left; padding:12px; vertical-align:top; border-bottom:1px solid #8883 }
-    .report-table th { background:#8881; font-weight:600 }
+    .report-table th,.report-table td { text-align:left; padding:12px; vertical-align:top; border-bottom:1px solid var(--gv-line) }
+    .report-table th { background:var(--gv-sunken); font-weight:600 }
     .report-table .num { text-align:right; white-space:nowrap }
     .report-table small { display:block; margin-top:4px; opacity:.75; line-height:1.45 }
     @media print {

@@ -5,12 +5,12 @@
     @endphp
 
     <style>
-        .mj-card { border: 1px solid rgba(127,127,127,.25); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+        .mj-card { border: 1px solid var(--gv-line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
         .mj-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
         .mj-code { font-weight: 700; font-size: 1.05rem; }
-        .mj-muted { opacity: .7; font-size: 13px; }
-        .mj-late { color: #dc2626; font-weight: 700; }
-        .mj-bay { display: inline-block; border: 1px solid rgba(127,127,127,.4); border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+        .mj-muted { color: var(--gv-muted); font-size: 13px; }
+        .mj-late { color: var(--gv-danger); font-weight: 700; }
+        .mj-bay { display: inline-block; border: 1px solid var(--gv-line); border-radius: 6px; padding: 2px 8px; font-size: 12px; }
     </style>
 
     @include('filament.partials.workshop-realtime')

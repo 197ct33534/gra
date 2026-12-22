@@ -231,7 +231,7 @@ class InvoiceResource extends Resource
             'Đã thu '.VietnameseMoney::format($record->paid_amount),
             $record->payment_status?->getLabel(),
             $age !== null
-                ? new HtmlString(e($date).' <span style="color:#dc2626;font-weight:600">'.e($age).'</span>')
+                ? new HtmlString(e($date).' <span style="color:var(--gv-danger);font-weight:600">'.e($age).'</span>')
                 : $date,
         ]);
     }

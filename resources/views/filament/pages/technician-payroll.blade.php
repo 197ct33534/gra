@@ -3,19 +3,19 @@
 
     <style>
         .pr-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-        .pr-table th { text-align: left; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.3); white-space: nowrap; }
-        .pr-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); vertical-align: top; }
+        .pr-table th { text-align: left; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--gv-line); white-space: nowrap; }
+        .pr-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); vertical-align: top; }
         .pr-table .num { text-align: right; white-space: nowrap; }
-        .pr-table tfoot td { font-weight: 700; border-top: 2px solid rgba(127,127,127,.4); }
+        .pr-table tfoot td { font-weight: 700; border-top: 2px solid var(--gv-line); }
         .pr-wrap { overflow-x: auto; }
         .pr-muted { opacity: .65; font-size: 12px; }
-        .pr-payout { font-weight: 700; color: #16a34a; }
+        .pr-payout { font-weight: 700; color: color-mix(in srgb, var(--gv-ok) 80%, var(--gv-ink)); }
         .pr-detail summary { cursor: pointer; font-size: 13px; opacity: .8; margin-top: 4px; }
         .pr-detail table { margin-top: 6px; font-size: 13px; }
         .pr-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
         .pr-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
         .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-        .pr-stat { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: 12px; }
+        .pr-stat { border: 1px solid var(--gv-line); border-radius: 10px; padding: 12px; }
         .pr-stat .lbl { font-size: 12px; opacity: .7; }
         .pr-stat .val { font-size: 18px; font-weight: 700; margin-top: 4px; }
     </style>
@@ -93,7 +93,7 @@
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['labor']) }}</td>
                             <td class="num hide-phone">{{ number_format($row['minutes'] / 60, 1, ',', '.') }} giờ</td>
                             <td class="num hide-phone">{{ number_format(($row['actual_minutes'] ?? 0) / 60, 1, ',', '.') }} giờ</td>
-                            <td class="num hide-phone" style="{{ $row['redo'] > 0 ? 'color:#dc2626;font-weight:700' : '' }}">{{ $row['redo'] }}</td>
+                            <td class="num hide-phone" style="{{ $row['redo'] > 0 ? 'color:var(--gv-danger);font-weight:700' : '' }}">{{ $row['redo'] }}</td>
                             <td class="num">{{ \App\Filament\Pages\TechnicianPayroll::money($row['payout']) }}</td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['base_salary']) }}</td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['allowances']) }}</td>

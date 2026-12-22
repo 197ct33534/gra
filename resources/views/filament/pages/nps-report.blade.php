@@ -8,16 +8,16 @@
 
     <style>
         .nps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
-        .nps-stat { border: 1px solid rgba(127,127,127,.2); border-radius: 10px; padding: 12px; }
+        .nps-stat { border: 1px solid var(--gv-line); border-radius: 10px; padding: 12px; }
         .nps-stat .lbl { font-size: 12px; opacity: .7; }
         .nps-stat .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
         .nps-bar { display: flex; gap: 6px; align-items: flex-end; height: 120px; margin-top: 16px; }
         .nps-col { flex: 1; text-align: center; }
-        .nps-col .fill { background: #f59e0b; border-radius: 6px 6px 0 0; min-height: 4px; }
+        .nps-col .fill { background: var(--gv-pick); border-radius: 6px 6px 0 0; min-height: 4px; }
         .nps-toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
         .nps-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
         .nps-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-        .nps-table th, .nps-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; }
+        .nps-table th, .nps-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); text-align: left; }
         .nps-table .num { text-align: right; white-space: nowrap; }
         .nps-muted { opacity: .65; font-size: 12px; }
     </style>

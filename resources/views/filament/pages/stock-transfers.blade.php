@@ -3,7 +3,7 @@
 
     <style>
         .st-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .st-table th, .st-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; }
+        .st-table th, .st-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); text-align: left; }
         .st-form { display: grid; gap: 12px; margin-bottom: 16px; }
         .st-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
         .st-muted { opacity: .65; font-size: 12px; }

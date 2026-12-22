@@ -276,7 +276,7 @@ class QuickReception extends Page
     public static function vehicleSummary(?string $plate): Htmlable
     {
         if (blank($plate)) {
-            return new HtmlString('<span style="opacity:.7">Gõ biển số để tra xe cũ. Xe mới chỉ cần thêm SĐT khách.</span>');
+            return new HtmlString('<span style="color:var(--gv-muted)">Gõ biển số để tra xe cũ. Xe mới chỉ cần thêm SĐT khách.</span>');
         }
 
         $vehicle = QuickReceptionService::findVehicle($plate);
@@ -296,13 +296,13 @@ class QuickReception extends Page
         }
 
         if ($vehicle->isMaintenanceDue()) {
-            $lines[] = '<div style="color:#dc2626;font-weight:600">⚠ Xe đến hạn bảo dưỡng — gợi ý gói bảo dưỡng.</div>';
+            $lines[] = '<div style="color:var(--gv-danger);font-weight:600">⚠ Xe đến hạn bảo dưỡng — gợi ý gói bảo dưỡng.</div>';
         }
 
         $open = QuickReceptionService::openOrderFor($vehicle);
 
         if ($open instanceof WorkOrder) {
-            $lines[] = '<div style="color:#dc2626;font-weight:700">Xe đang có lệnh '.e($open->code).' ('.e($open->status->getLabel()).') chưa bàn giao.</div>';
+            $lines[] = '<div style="color:var(--gv-danger);font-weight:700">Xe đang có lệnh '.e($open->code).' ('.e($open->status->getLabel()).') chưa bàn giao.</div>';
         }
 
         try {

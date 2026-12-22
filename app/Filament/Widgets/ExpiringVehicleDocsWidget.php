@@ -66,7 +66,7 @@ class ExpiringVehicleDocsWidget extends TableWidget
 
             $expired = $date->toDateString() < now((string) config('garage.timezone'))->toDateString();
 
-            return new HtmlString($expired ? '<span style="color:#dc2626;font-weight:600">'.$text.'</span>' : $text);
+            return new HtmlString($expired ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
         };
 
         return PhoneTable::summary([

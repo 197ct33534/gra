@@ -4,15 +4,15 @@
     @endphp
 
     <style>
-        .tc-card { border: 1px solid rgba(127,127,127,.25); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
-        .tc-open { background: rgba(22,163,74,.08); border-color: rgba(22,163,74,.35); }
+        .tc-card { border: 1px solid var(--gv-line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+        .tc-open { background: color-mix(in srgb, var(--gv-ok) 8%, transparent); border-color: color-mix(in srgb, var(--gv-ok) 35%, transparent); }
         .tc-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
         .tc-muted { opacity: .7; font-size: 13px; }
         .tc-code { font-weight: 700; }
-        .tc-items { margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(127,127,127,.25); display: flex; flex-direction: column; gap: 6px; }
+        .tc-items { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--gv-line); display: flex; flex-direction: column; gap: 6px; }
         .tc-item-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
         .tc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .tc-table th, .tc-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; }
+        .tc-table th, .tc-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); text-align: left; }
         .tc-table .num { text-align: right; white-space: nowrap; }
     </style>
 

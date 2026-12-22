@@ -8,10 +8,10 @@
 
     <style>
         .cc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .cc-table th { text-align: left; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.3); white-space: nowrap; }
-        .cc-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); vertical-align: top; }
+        .cc-table th { text-align: left; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--gv-line); white-space: nowrap; }
+        .cc-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); vertical-align: top; }
         .cc-wrap { overflow-x: auto; }
-        .cc-muted { opacity: .65; font-size: 12px; }
+        .cc-muted { color: var(--gv-muted); font-size: 12px; }
         .cc-plate { font-weight: 800; letter-spacing: .5px; }
         .cc-body { max-width: 520px; white-space: normal; }
         .cc-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -43,7 +43,7 @@
                                 <div class="cc-muted">{{ trim($row['vehicle']->brand.' '.$row['vehicle']->model) }} · {{ number_format($row['vehicle']->current_odo, 0, ',', '.') }} km</div>
                                 {{-- Điện thoại: các cột Khách / Tình trạng / Dự kiến bị ẩn nên ghi gọn ở đây. --}}
                                 <div class="phone-only">
-                                    <span style="color:{{ $row['status'] === 'overdue' ? '#dc2626' : '#d97706' }};font-weight:600">{{ $row['status'] === 'overdue' ? 'Quá hạn' : 'Sắp đến hạn' }}</span>@if ($row['due']) · {{ $row['due'] }}@endif
+                                    <span style="color:{{ $row['status'] === 'overdue' ? 'var(--gv-danger)' : 'color-mix(in srgb, var(--gv-warn) 85%, var(--gv-ink))' }};font-weight:600">{{ $row['status'] === 'overdue' ? 'Quá hạn' : 'Sắp đến hạn' }}</span>@if ($row['due']) · {{ $row['due'] }}@endif
                                     <br>{{ $row['vehicle']->customer?->name }} · {{ $row['vehicle']->customer?->phone }}@if ($row['vehicle']->customer?->reminder_opt_out) · không nhận tin @endif
                                 </div>
                             </td>
@@ -151,7 +151,7 @@
                             <td>
                                 <x-filament::badge :color="$message->status->getColor()">{{ $message->status->getLabel() }}</x-filament::badge>
                                 @if ($displayError)
-                                    <div class="cc-muted" style="color:#dc2626">{{ $displayError }}</div>
+                                    <div class="cc-muted" style="color:var(--gv-danger)">{{ $displayError }}</div>
                                 @endif
                                 @if (in_array($message->status, [\App\Enums\CustomerMessageStatus::Failed, \App\Enums\CustomerMessageStatus::Pending], true))
                                     <div style="margin-top:4px">

@@ -3,11 +3,11 @@
 
     <style>
         .ro-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .ro-table th, .ro-table td { padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.15); text-align: left; }
+        .ro-table th, .ro-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); text-align: left; }
         .ro-table .num { text-align: right; white-space: nowrap; }
         .ro-toolbar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 12px; }
         .ro-muted { opacity: .65; font-size: 12px; }
-        .ro-danger { color: #dc2626; font-weight: 700; }
+        .ro-danger { color: var(--gv-danger); font-weight: 700; }
         @media (max-width: 767px) {
             .ro-table th, .ro-table td { padding: 8px 6px; }
             .ro-table th.num { white-space: normal; }
