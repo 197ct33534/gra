@@ -1,11 +1,6 @@
 @php
     // Mẫu "Xưởng đêm": nền tối công nghiệp, số liệu dạng bảng đo, một điểm nhấn hổ phách.
-    $serviceDetails = [
-        'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
-        'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
-        'bodywork' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
-    ];
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
     $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
     $tel = $site['phone'] ? 'tel:'.preg_replace('/[^+0-9]/', '', $site['phone']) : null;
@@ -18,20 +13,20 @@
 <head>
     @include('public.partials.head')
     <title>{{ $garageTitle }} | Bảo dưỡng và sửa chữa ô tô</title>
-    <meta name="description" content="{{ $garageTitle }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
+    <meta name="description" content="{{ $garageTitle }}: {{ $site['service_text'] }}. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
 </head>
-<body class="home nx">
+<body class="home nx{{ $site['own_photo'] ? ' has-photo' : '' }}">
 @include('public.partials.header')
 <main class="nx-main">
     {{-- ============ Mở đầu: ảnh xưởng tối toàn khung, tiêu đề cỡ lớn ============ --}}
     <section class="nx-hero">
-        <img class="nx-hero-img" src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
+        <img class="nx-hero-img" src="{{ asset($site['hero']) }}" alt="{{ $site['hero_alt'] }}" fetchpriority="high" width="1300" height="866">
         <div class="wrap nx-hero-inner">
             <p class="nx-tag"><span class="nx-led" aria-hidden="true"></span>{{ $garageTitle }}<span class="nx-tag-sep" aria-hidden="true">/</span><span>Xưởng dịch vụ</span></p>
             <h1>Bắt đúng bệnh.<br><span>Sửa đúng chỗ.</span></h1>
             <div class="nx-hero-foot">
-                <p class="nx-lead">Bảo dưỡng, sửa chữa gầm – máy – điện và đồng sơn. Bạn chọn giờ, gara gọi lại chốt lịch, gửi báo giá từng khoản và báo tiến độ đến lúc giao xe.</p>
+                <p class="nx-lead">{{ Str::ucfirst($site['service_text']) }}. Bạn chọn giờ, gara gọi lại chốt lịch, gửi báo giá từng khoản và báo tiến độ đến lúc giao xe.</p>
                 <div class="nx-actions">
                     <a class="btn btn-primary btn-lg" href="{{ $book }}">Đặt lịch ngay <span class="arrow" aria-hidden="true">→</span></a>
                     <a class="btn btn-ghost btn-lg" href="#dich-vu">{{ $site['has_prices'] ? 'Xem bảng giá' : 'Xem dịch vụ' }}</a>
@@ -89,7 +84,7 @@
                             <span class="nx-code" aria-hidden="true">SV-{{ $pad($loop->iteration) }}</span>
                             <div class="nx-svc">
                                 <h3>{{ $name }}</h3>
-                                <p>{{ $serviceDetails[$key] ?? '' }}</p>
+                                <p>{{ $item['detail'] }}</p>
                             </div>
                             <ul class="nx-items" aria-label="Hạng mục">
                                 @foreach ($item['items'] as $task)<li>{{ $task }}</li>@endforeach
@@ -230,6 +225,8 @@
     </div>
 
     {{-- ============ Quy trình: đường thời gian ngang ============ --}}
+    @include('public.partials.workshop-photos')
+
     @include('public.partials.demo-flow')
 
     <section class="nx-section nx-process" aria-labelledby="nx-process-title">

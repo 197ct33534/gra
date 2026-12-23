@@ -9,14 +9,9 @@
         'quote' => route('journey.demo', 'quote'),
         'status' => route('journey.demo', 'status'),
     ] : null;
-    $serviceDetails = [
-        'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
-        'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
-        'bodywork' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
-    ];
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
     $site = \App\Support\Showroom::data();
-    if ($site['sample']) {
+    if ($site['sample'] && empty($site['demo_garage'])) {
         $site['address'] = $site['hours'] = '';
         $site['has_contact'] = $site['phone'] || $site['zalo'] || $site['maps'];
         $site['stats'] = array_intersect_key($site['stats'], ['Hãng xe phục vụ' => true]);
@@ -68,11 +63,11 @@
 <head>
     @include('public.partials.head')
     <title>{{ $garageTitle }} | Bảo dưỡng và sửa chữa ô tô</title>
-    <meta name="description" content="{{ $garageTitle }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
+    <meta name="description" content="{{ $garageTitle }}: {{ $site['service_text'] }}. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
     <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('hv-motion');</script>
 </head>
-<body class="home hv">
+<body class="home hv{{ $site['own_photo'] ? ' has-photo' : '' }}">
 {{-- Màu chuyển dùng chung cho các cảnh --}}
 <svg class="hv-defs" width="0" height="0" aria-hidden="true">
     <defs>
@@ -109,7 +104,7 @@
             <header class="hv-head">
                 <p class="hv-kicker">{{ $site['has_prices'] ? 'Dịch vụ & giá tham khảo' : 'Dịch vụ' }}</p>
                 <h2>Mỗi chiếc xe,<br>một câu chuyện</h2>
-                <p>@if ($site['sample'])Giá mẫu chưa gồm VAT. Gói Toyota Vios gồm dầu, lọc và công thay. Giá thay đổi theo dòng xe và phụ tùng. @endif Chi phí cụ thể được báo trước và chỉ làm khi bạn đồng ý. Chưa rõ xe bị gì, cứ chọn mục gần nhất, gara gọi lại hỏi thêm.</p>
+                <p>@if ($site['has_prices'] && $site['sample'])Giá mẫu chưa gồm VAT. Gói Toyota Vios gồm dầu, lọc và công thay. Giá thay đổi theo dòng xe và phụ tùng. @endif Chi phí cụ thể được báo trước và chỉ làm khi bạn đồng ý. Chưa rõ xe bị gì, cứ chọn mục gần nhất, gara gọi lại hỏi thêm.</p>
             </header>
             <ol class="hv-list">
                 @foreach ($garage['public_services'] as $key => $name)
@@ -117,7 +112,7 @@
                     <li class="hv-item">
                         <div class="hv-item-main">
                             <h3>{{ $name }}</h3>
-                            <p>{{ $serviceDetails[$key] ?? '' }}</p>
+                            <p>{{ $item['detail'] }}</p>
                             <p class="hv-tasks">{{ implode(' · ', $item['items']) }}</p>
                         </div>
                         <div class="hv-item-side">
@@ -157,6 +152,7 @@
                 @endforeach
             </dl>
         @endif
+        @include('public.partials.workshop-photos')
         @include('public.partials.demo-flow')
     </section>
 

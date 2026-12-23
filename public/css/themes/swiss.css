@@ -421,3 +421,10 @@ main :focus-visible,
 
 /* Rà soát: cân dòng tiêu đề để không bỏ lại một chữ trơ trọi ở dòng cuối. */
 h1, h2, h3 { text-wrap: balance; }
+
+/* ---------- Gara có ảnh mặt tiền: ảnh lên trước chữ trên điện thoại ---------- */
+.has-photo .swiss-hero-photo img { object-position: center; }
+@media (max-width: 640px) {
+    .has-photo .swiss-hero-photo { order: -1; }
+    .has-photo .swiss-hero-photo img { aspect-ratio: 16 / 9; }
+}

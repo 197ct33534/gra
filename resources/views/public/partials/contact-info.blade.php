@@ -6,7 +6,7 @@
     @if ($site['hours'])
         <p class="detail"><small>Giờ mở cửa</small><span>{{ $site['hours'] }}</span></p>
     @endif
-    @if ($site['phone'] || $site['zalo'] || $site['maps'])
+    @if ($site['phone'] || $site['zalo'] || $site['facebook'] || $site['maps'])
         <p class="detail detail-links">
             <small>Kết nối</small>
             <span class="detail-row">

@@ -2,7 +2,7 @@
     use App\Support\PublicTheme;
     $themes = PublicTheme::all();
     $current = PublicTheme::current();
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
 @endphp
 <!doctype html>
 <html lang="vi">

@@ -5,34 +5,24 @@
 --}}
 @php
     $demoLinks = \App\Support\PublicTheme::demoLinks();
-    $serviceDetails = [
-        'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
-        'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
-        'bodywork' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
-    ];
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
     $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
     $tel = $site['phone'] ? 'tel:'.preg_replace('/[^+0-9]/', '', $site['phone']) : null;
-    $icons = [
-        'maintenance' => '<path d="M12 3c-2.2 3.6-5.5 7-5.5 10.4a5.5 5.5 0 0 0 11 0C17.5 10 14.2 6.6 12 3Z"/><path d="M9.5 14.2a2.6 2.6 0 0 0 2.5 2.6"/>',
-        'repair' => '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.8 1.8 0 0 0 2.6 2.6l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.6-.6-.6-2.6 2.5-2.5Z"/>',
-        'bodywork' => '<path d="M5 15h14M6.5 15l1.6-4.2A2 2 0 0 1 10 9.5h4a2 2 0 0 1 1.9 1.3L17.5 15"/><rect x="3.5" y="15" width="17" height="3.5" rx="1.2"/><path d="M7 18.5v1.5M17 18.5v1.5"/>',
-    ];
 @endphp
 <!doctype html>
 <html lang="vi">
 <head>
     @include('public.partials.head')
     <title>{{ $garageTitle }} | Bảo dưỡng và sửa chữa ô tô</title>
-    <meta name="description" content="{{ $garageTitle }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
+    <meta name="description" content="{{ $garageTitle }}: {{ $site['service_text'] }}. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
 </head>
-<body class="home bn">
+<body class="home bn{{ $site['own_photo'] ? ' has-photo' : '' }}">
 @include('public.partials.header')
 <main>
     {{-- ============ Mở đầu: chính phần mở đầu cũng là lưới ô ============ --}}
-    <section class="bn-wrap bn-hero" aria-labelledby="bn-title">
+    <section class="bn-wrap bn-hero bn-facts-{{ ($site['hours'] ? 1 : 0) + (isset($site['stats']['Điểm đánh giá']) ? 1 : 0) }}" aria-labelledby="bn-title">
         <div class="bn-tile bn-hero-main">
             <p class="bn-chip">{{ $garageTitle }}</p>
             <h1 id="bn-title">Sửa xe minh bạch, <span>đặt lịch online.</span></h1>
@@ -44,7 +34,7 @@
         </div>
 
         <figure class="bn-tile bn-hero-photo">
-            <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
+            <img src="{{ asset($site['hero']) }}" alt="{{ $site['hero_alt'] }}" fetchpriority="high" width="1300" height="866">
         </figure>
 
         <{{ isset($demoLinks['status']) ? 'a' : 'div' }} class="bn-tile bn-hero-track" @if (isset($demoLinks['status'])) href="{{ $demoLinks['status'] }}" target="_blank" rel="noopener" @else aria-hidden="true" @endif>
@@ -96,16 +86,16 @@
             <h2>Xe của bạn cần gì?</h2>
             <p>Chi phí cụ thể được báo trước và chỉ làm khi bạn đồng ý.</p>
         </header>
-        <div class="bn-services">
+        <div @class(['bn-services', 'is-many' => count($site['services']) !== 3])>
             @foreach ($garage['public_services'] as $key => $name)
                 @php($item = $site['services'][$key])
                 <article class="bn-tile bn-service reveal">
                     <div class="bn-service-top">
-                        <span class="bn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{!! $icons[$key] ?? $icons['repair'] !!}</svg></span>
+                        <span class="bn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{!! $item['icon'] ?? config('service_catalog.repair.icon') !!}</svg></span>
                         @if (filled($item['duration']))<span class="bn-time">Dự kiến · {{ $item['duration'] }}</span>@endif
                     </div>
                     <h3>{{ $name }}</h3>
-                    <p>{{ $serviceDetails[$key] ?? '' }}</p>
+                    <p>{{ $item['detail'] }}</p>
                     <ul class="bn-tags">@foreach ($item['items'] as $task)<li>{{ $task }}</li>@endforeach</ul>
                     <div class="bn-service-foot">
                         @if (filled($item['price']))<p class="bn-price">Từ {{ $item['price'] }}</p>@endif
@@ -163,6 +153,8 @@
             @endisset
         </div>
     </section>
+
+    @include('public.partials.workshop-photos')
 
     @include('public.partials.demo-flow')
 

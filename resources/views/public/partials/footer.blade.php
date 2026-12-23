@@ -1,8 +1,8 @@
 <footer class="site-footer">
     <div class="wrap footer-grid">
         <div class="footer-brand">
-            <span class="wordmark-box">{{ $garage['name'] }}</span>
-            <p>{{ $garageTitle }} · Bảo dưỡng, sửa chữa và đồng sơn ô tô.</p>
+            @include('public.partials.wordmark')
+            <p>{{ $garageTitle }} · {{ Str::ucfirst($site['service_text']) }}.</p>
             <p class="footer-copy">© {{ now()->year }} {{ $garageTitle }}</p>
         </div>
         <nav aria-label="Cuối trang">
@@ -15,7 +15,7 @@
         @include('public.partials.contact-info')
     </div>
     @if ($site['sample'])
-        <p class="wrap sample-footnote">Thông tin gara, giá và nhận xét trên trang là dữ liệu minh họa của bản giới thiệu.</p>
+        <p class="wrap sample-footnote">{{ empty($site['demo_garage']) ? 'Thông tin gara, giá và nhận xét trên trang là dữ liệu minh họa của bản giới thiệu.' : 'Bản xem thử làm cho '.$garage['name'].'. Tên, địa chỉ, số điện thoại lấy từ Google Maps; dịch vụ và hình ảnh là minh họa. Đây chưa phải website chính thức của gara.' }}</p>
     @endif
 </footer>
 <div class="dock">

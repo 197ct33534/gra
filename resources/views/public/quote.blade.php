@@ -36,7 +36,7 @@
 @endif
 <header class="cp-top">
     <div class="cp-col">
-        <span class="wordmark-box">{{ $garage['name'] }}</span>
+        @include('public.partials.wordmark')
         <span class="cp-doc">Báo giá<br>điện tử</span>
     </div>
 </header>

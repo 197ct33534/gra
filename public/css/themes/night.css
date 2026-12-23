@@ -50,6 +50,7 @@ em { font-family: var(--font); font-style: normal; font-weight: 700; color: var(
 
 /* ---------- Dải bản demo ---------- */
 .sample-notice { background: var(--night); color: var(--muted); border-bottom: 1px solid var(--line); font: 500 .74rem/1.4 var(--mono); letter-spacing: .04em; }
+@media (max-width: 640px) { .sample-notice { letter-spacing: 0; } .sample-notice-text { font: 500 .74rem/1.4 var(--font, "Be Vietnam Pro"), system-ui, sans-serif; } }
 .sample-notice-text::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-right: .55rem; border-radius: 50%; background: var(--red); vertical-align: .05em; }
 
 /* ---------- Header ---------- */
@@ -389,3 +390,16 @@ em { font-family: var(--font); font-style: normal; font-weight: 700; color: var(
 
 /* Rà soát: link gọi trong bảng đọc số đủ vùng bấm 44px trên điện thoại. */
 .nx-hero dd a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ---------- Gara có ảnh mặt tiền: giữ màu thật, chỉ tối phía sau chữ ---------- */
+.has-photo .nx-hero-img { object-position: center; filter: none; }
+.has-photo .nx-hero::before { background:
+    linear-gradient(90deg, rgb(14 15 16 / .9) 0%, rgb(14 15 16 / .72) 42%, rgb(14 15 16 / .12) 78%),
+    linear-gradient(0deg, var(--ivory) 0%, rgb(14 15 16 / .82) 30%, rgb(14 15 16 / 0) 55%); }
+.has-photo .nx-hero::after { display: none; }
+@media (max-width: 640px) {
+    .has-photo .nx-hero { display: block; }
+    .has-photo .nx-hero-img { position: static; height: auto; aspect-ratio: 16 / 9; }
+    .has-photo .nx-hero::before { display: none; }
+    .has-photo .nx-hero-inner { padding-top: 1.5rem; }
+}

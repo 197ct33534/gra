@@ -12,7 +12,7 @@
     $fromHome = request()->query('dich-vu');
     $selectedService = (string) old('service', is_string($fromHome) && array_key_exists($fromHome, $services) ? $fromHome : '');
 
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
     $site = \App\Support\Showroom::data();
     $book = $success ? route('public.booking.create') : '#booking-form';
 

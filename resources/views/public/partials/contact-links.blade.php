@@ -4,3 +4,6 @@
 @if ($site['zalo'])
     <a href="{{ $site['zalo'] }}">Zalo</a>
 @endif
+@if ($site['facebook'] && ! ($mobile ?? false))
+    <a href="{{ $site['facebook'] }}" target="_blank" rel="noopener">Facebook</a>
+@endif

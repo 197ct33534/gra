@@ -1,16 +1,23 @@
 @if (($site['sample'] || config('garage.preview')) && ! \App\Support\PublicTheme::presenting())
     <div class="sample-notice">
         <div class="sample-notice-in">
-            <span class="sample-notice-text">Bản demo · <span class="sample-notice-full">Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</span><span class="sample-notice-short">dữ liệu minh họa</span></span>
+            @if (! empty($site['demo_garage']))
+                <span class="sample-notice-text">Bản xem thử <span class="sample-notice-full">cho {{ $garage['name'] }} · Dịch vụ và hình ảnh còn là minh họa.</span></span>
+            @else
+                <span class="sample-notice-text">Bản demo · <span class="sample-notice-full">Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</span><span class="sample-notice-short">dữ liệu minh họa</span></span>
+            @endif
             @include('public.partials.theme-switcher')
         </div>
     </div>
 @endif
+@include('public.partials.info-bar')
 <header class="site-header">
     <div class="wrap">
         <a class="wordmark" href="{{ url('/') }}" aria-label="{{ $garage['name'] }} – trang chủ">
-            <span class="wordmark-box">{{ $garage['name'] }}</span>
-            <span class="wordmark-sub">Gara ô tô</span>
+            @include('public.partials.wordmark')
+            @unless (\App\Support\Showroom::namesItself($garage['name']))
+                <span class="wordmark-sub">Gara ô tô</span>
+            @endunless
         </a>
         <nav class="site-nav" id="navigation" aria-label="Menu chính">
             @foreach ($site['menu'] as $id => $label)

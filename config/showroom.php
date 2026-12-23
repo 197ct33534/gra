@@ -5,10 +5,15 @@
 $site = [
     'sample' => false,
     'phone' => env('GARAGE_PUBLIC_PHONE'),
-    'address' => null,
+    'address' => env('GARAGE_PUBLIC_ADDRESS'),
     'hours' => env('GARAGE_PUBLIC_HOURS'),
-    'maps' => env('GARAGE_PUBLIC_MAPS_URL') ?: 'https://maps.app.goo.gl/PzVNXKEQK59hpXbX7',
-    'zalo' => null,
+    'maps' => env('GARAGE_PUBLIC_MAPS_URL'),
+    'zalo' => env('GARAGE_PUBLIC_ZALO'),
+    'facebook' => env('GARAGE_PUBLIC_FACEBOOK'),
+    // Ảnh thật của gara: thả file jpg/png/webp vào thư mục này trong public/ là trang tự hiện.
+    // Ảnh mặt tiền đặt tên "mat-tien.jpg"; các ảnh khác lấy tên file làm chú thích ("01 Thay dầu Vios.jpg").
+    'photo_dir' => 'gara',
+    // Hai ảnh minh họa dùng khi gara chưa có ảnh thật.
     'hero' => 'workshop.webp',
     'team' => 'mechanic.webp',
     'stats' => [
@@ -16,31 +21,35 @@ $site = [
         'Xe mỗi tháng' => null,
         'Điểm đánh giá' => null,
         'Bảo hành' => null,
-        'Hãng xe phục vụ' => null,
+        'Hãng xe phục vụ' => env('GARAGE_PUBLIC_BRANDS'),
     ],
+    // Giá và thời gian theo nhóm dịch vụ. Tên, mô tả, hạng mục lấy từ config/service_catalog.php,
+    // muốn sửa riêng cho gara thì thêm 'detail' hoặc 'items' vào đây.
     'services' => [
-        'maintenance' => ['price' => null, 'duration' => null, 'items' => ['Thay dầu và lọc', 'Kiểm tra phanh', 'Kiểm tra các mức dung dịch']],
-        'repair' => ['price' => null, 'duration' => null, 'items' => ['Chẩn đoán động cơ', 'Kiểm tra hệ thống treo', 'Kiểm tra điện và điều hòa']],
-        'bodywork' => ['price' => null, 'duration' => null, 'items' => ['Xử lý vết móp', 'Phục hồi thân vỏ', 'Sơn lại theo vị trí']],
+        'maintenance' => ['price' => null, 'duration' => null],
+        'repair' => ['price' => null, 'duration' => null],
+        'bodywork' => ['price' => null, 'duration' => null],
     ],
     'reviews' => [
         ['name' => null, 'car' => null, 'service' => null, 'quote' => null],
         ['name' => null, 'car' => null, 'service' => null, 'quote' => null],
     ],
-    'menu' => ['dich-vu' => 'Dịch vụ', 'vi-sao' => 'Vì sao chọn chúng tôi', 'danh-gia' => 'Đánh giá', 'lien-he' => 'Liên hệ'],
+    'menu' => ['dich-vu' => 'Dịch vụ', 'hinh-anh' => 'Hình ảnh', 'vi-sao' => 'Vì sao chọn chúng tôi', 'danh-gia' => 'Đánh giá', 'lien-he' => 'Liên hệ'],
 ];
 
 // Chỉ dùng trên bản trình diễn. Không đưa thông tin mẫu vào cấu hình vận hành.
 if (env('GARAGE_PREVIEW', false)) {
     $site = array_replace_recursive($site, [
         'sample' => true,
+        'maps' => env('GARAGE_PUBLIC_MAPS_URL') ?: 'https://maps.app.goo.gl/PzVNXKEQK59hpXbX7',
+        'zalo' => env('GARAGE_PUBLIC_ZALO') ?: env('GARAGE_PUBLIC_PHONE'),
         'hours' => 'Thứ 2 – Thứ 7, 07:30 – 18:00',
         'stats' => [
             'Năm hoạt động' => '12 năm',
             'Xe mỗi tháng' => '180 xe',
             'Điểm đánh giá' => '4,8/5',
             'Bảo hành' => '6 tháng',
-            'Hãng xe phục vụ' => 'Toyota, Mazda, Kia, Hyundai',
+            'Hãng xe phục vụ' => env('GARAGE_PUBLIC_BRANDS') ?: 'Toyota, Mazda, Kia, Hyundai',
         ],
         'services' => [
             'maintenance' => ['price' => '450.000 đ', 'duration' => '60 – 90 phút'],

@@ -22,6 +22,13 @@ Route::get('/mau-giao-dien', function () {
     return view('public.themes-gallery', ['garage' => config('garage')]);
 })->name('public.themes');
 
+// Danh sách bản xem thử theo từng gara sắp chào: có thông tin nhiều gara nên chỉ quản trị viên xem được.
+Route::get('/demo-gara', function () {
+    abort_unless(config('garage.preview') && auth()->user()->isAdmin(), 404);
+
+    return view('public.demo-garages', ['garages' => \App\Support\DemoGarage::all()]);
+})->middleware('auth')->name('demo.garages');
+
 Route::get('/demo/journey/{screen}', [PublicStatusController::class, 'journey'])
     ->whereIn('screen', ['quote', 'status'])->name('journey.demo');
 

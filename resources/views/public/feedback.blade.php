@@ -25,7 +25,7 @@
 @endif
 <header class="cp-top">
     <div class="cp-col">
-        <span class="wordmark-box">{{ $garage['name'] }}</span>
+        @include('public.partials.wordmark')
         <span class="cp-doc">Đánh giá<br>dịch vụ</span>
     </div>
 </header>

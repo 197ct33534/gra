@@ -1,11 +1,6 @@
 @php
     $demoLinks = \App\Support\PublicTheme::demoLinks();
-    $serviceDetails = [
-        'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
-        'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
-        'bodywork' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
-    ];
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
     $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
     $tel = $site['phone'] ? 'tel:'.preg_replace('/[^+0-9]/', '', $site['phone']) : null;
@@ -23,10 +18,10 @@
 <head>
     @include('public.partials.head')
     <title>{{ $garageTitle }} | Bảo dưỡng và sửa chữa ô tô</title>
-    <meta name="description" content="{{ $garageTitle }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
+    <meta name="description" content="{{ $garageTitle }}: {{ $site['service_text'] }}. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
 </head>
-<body class="home fm">
+<body class="home fm{{ $site['own_photo'] ? ' has-photo' : '' }}">
 @include('public.partials.header')
 <main>
     {{-- ============ Mở đầu: chữ bên trái, ảnh trong khung vòm bên phải ============ --}}
@@ -52,7 +47,7 @@
 
             <figure class="fm-hero-media">
                 <div class="fm-arch">
-                    <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
+                    <img src="{{ asset($site['hero']) }}" alt="{{ $site['hero_alt'] }}" fetchpriority="high" width="1300" height="866">
                 </div>
                 @if ($site['hours'])
                     <p class="fm-hours"><small>Giờ mở cửa</small>{{ $site['hours'] }}</p>
@@ -93,11 +88,11 @@
                     <li class="fm-svc reveal">
                         <div class="fm-svc-art" aria-hidden="true">
                             <span class="fm-svc-num">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
-                            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">{!! $serviceIcons[$key] ?? $fallbackIcon !!}</svg>
+                            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">{!! $serviceIcons[$key] ?? ($item['icon'] ? '<g transform="translate(8 8) scale(2)" stroke-width="1.1">'.$item['icon'].'</g>' : $fallbackIcon) !!}</svg>
                         </div>
                         <div class="fm-svc-body">
                             <h3>{{ $name }}</h3>
-                            <p>{{ $serviceDetails[$key] ?? '' }}</p>
+                            <p>{{ $item['detail'] }}</p>
                             <ul class="fm-svc-tasks">@foreach ($item['items'] as $task)<li>{{ $task }}</li>@endforeach</ul>
                             <div class="fm-svc-foot">
                                 @if (filled($item['price']) || filled($item['duration']))
@@ -174,6 +169,8 @@
     </section>
 
     {{-- ============ Quy trình: ba hòn đá bước nối bằng nét đứt ============ --}}
+    @include('public.partials.workshop-photos')
+
     @include('public.partials.demo-flow')
 
     <section class="fm-section fm-steps" aria-labelledby="quy-trinh-title">

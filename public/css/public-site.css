@@ -46,9 +46,27 @@ p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* ---------- Nhận diện: chữ "Trung Nghĩa" trắng trên nền đỏ ---------- */
-.wordmark { display: inline-flex; align-items: center; gap: .7rem; min-height: 44px; text-decoration: none; color: var(--charcoal); }
+.wordmark { min-width: 0; display: inline-flex; align-items: center; gap: .7rem; min-height: 44px; text-decoration: none; color: var(--charcoal); }
 .wordmark-box { display: inline-block; background: var(--red); color: #fff; font-weight: 800; font-style: italic; letter-spacing: -.045em; padding: .42rem .8rem .46rem; border-radius: 4px; font-size: 1.25rem; line-height: 1.15; white-space: nowrap; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18); }
 .wordmark-sub { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); line-height: 1.2; padding-left: .7rem; border-left: 1px solid var(--line); }
+
+/* Tên gara dài: nhỏ lại, tối đa 2 dòng, không đẩy nút bên cạnh ra ngoài */
+.wordmark-box { min-width: 0; max-width: 22rem; }
+.wordmark-box > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; padding-inline: .08em; }
+.wordmark-box.is-long { font-size: 1.08rem; }
+.wordmark-box.is-longer { font-size: .95rem; }
+.wordmark-sub { flex: none; }
+
+/* ---------- Dải địa chỉ, giờ mở cửa, liên hệ ---------- */
+.info-bar { background: var(--ivory-2); border-bottom: 1px solid var(--line); color: var(--charcoal-2); font-size: .88rem; line-height: 1.45; }
+.info-bar .wrap { display: flex; align-items: center; gap: .25rem 1.75rem; min-height: 44px; }
+.info-bar p { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.info-bar svg { flex: none; width: 1.1rem; height: 1.1rem; fill: none; stroke: var(--red); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.info-place { font-weight: 600; color: var(--charcoal); }
+.info-hours { flex: none; max-width: 45%; }
+.info-bar .info-links { flex: none; margin-left: auto; gap: 1.25rem; }
+.info-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--charcoal); text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.info-links a:hover { color: var(--red); }
 
 /* ---------- Dải thông báo bản demo ---------- */
 .sample-notice { padding: .45rem 1rem; text-align: center; background: var(--night); color: var(--on-dark); font-size: .8rem; letter-spacing: .01em; }
@@ -72,8 +90,8 @@ p { margin: 0; }
 .site-nav .nav-link::after { content: ""; position: absolute; left: .85rem; right: .85rem; bottom: .6rem; height: 2px; background: var(--red); transform: scaleX(0); transform-origin: left; transition: transform .2s var(--ease); }
 .site-nav .nav-link:hover { color: var(--charcoal); }
 .site-nav .nav-link:hover::after { transform: scaleX(1); }
-.tools { display: flex; align-items: center; gap: 1rem; }
-.phone { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--charcoal); text-decoration: none; font-variant-numeric: tabular-nums; }
+.tools { flex: none; display: flex; align-items: center; gap: 1rem; }
+.phone { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.12rem; font-weight: 800; white-space: nowrap; color: var(--charcoal); text-decoration: none; font-variant-numeric: tabular-nums; }
 .phone:hover { color: var(--red); }
 #toggle { display: none; }
 
@@ -127,6 +145,11 @@ em { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spa
 .cover-media figcaption span { display: grid; gap: .1rem; }
 .cover-media figcaption small { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: rgb(255 255 255 / .72); font-weight: 600; }
 .cover-media figcaption b { font-size: .95rem; font-weight: 700; }
+
+/* Ảnh mặt tiền: bỏ lớp tối, lấy giữa ảnh để thấy biển hiệu */
+.has-photo .cover-photo::after { display: none; }
+.has-photo .cover-photo img { object-position: center; }
+.has-photo .cover-media figcaption { display: none; }
 
 /* Thẻ "theo dõi xe" nổi trên ảnh (minh họa giao diện) */
 .track-card { position: absolute; left: 0; bottom: 0; z-index: 3; width: min(19rem, 70%); background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.15rem 1rem; box-shadow: 0 30px 60px -28px rgb(35 25 15 / .45), 0 2px 6px rgb(35 25 15 / .06); }
@@ -216,6 +239,23 @@ a.phone-mock { display: block; aspect-ratio: auto; margin-bottom: 0; }
 a.phone-mock .phone-screen { height: auto; }
 .mock-link-label { display: block; color: var(--red-dark); font-size: .75rem; font-weight: 700; line-height: 1.5; text-decoration: underline; text-underline-offset: .16em; }
 .track-card > .mock-link-label { margin-top: .55rem; }
+
+/* ---------- Hình ảnh tại xưởng ---------- */
+.shots { padding: clamp(3.5rem, 7vw, 6rem) 0 0; }
+.shots-in { width: min(100% - 3rem, var(--wrap)); margin-inline: auto; }
+main.wrap .shots-in { width: 100%; }
+.shots-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 3rem; margin-bottom: 1.75rem; }
+.shots-head p { max-width: 44ch; color: var(--muted); }
+.shots-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.shots-grid li:only-child, .shots-grid li:first-child:nth-last-child(3n+1) { grid-column: 1 / -1; }
+.shots-grid li:first-child:nth-last-child(3n+2) { grid-column: span 2; }
+.shots figure { position: relative; height: 100%; margin: 0; border-radius: var(--radius); overflow: hidden; background: var(--ivory-2); }
+.shots img { width: 100%; height: 100%; aspect-ratio: 4 / 3; max-height: 27rem; object-fit: cover; }
+.shots figcaption { position: absolute; inset: auto 0 0; padding: 2.2rem 1rem .8rem; background: linear-gradient(transparent, rgb(15 13 12 / .82)); color: #fff; font-weight: 600; font-size: .95rem; }
+.shots .is-empty { display: grid; place-content: center; justify-items: center; gap: .6rem; min-height: 12rem; padding: 1.25rem; border: 1.5px dashed var(--muted); text-align: center; }
+.shots .is-empty svg { width: 2.1rem; fill: none; stroke: var(--red); stroke-width: 1.5; stroke-linejoin: round; }
+.shots .is-empty figcaption { position: static; padding: 0; background: none; color: var(--charcoal); }
+.shots .is-empty small { display: block; margin-top: .15rem; font-weight: 500; font-size: .84rem; color: var(--muted); }
 
 /* ---------- Quy trình ---------- */
 .steps { background: var(--night); color: var(--on-dark); position: relative; overflow: hidden; }
@@ -407,6 +447,23 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
     .wrap { width: min(100% - 2.25rem, var(--wrap)); }
     .wordmark-sub, .site-header .phone { display: none; }
     .wordmark-box { font-size: 1.12rem; }
+    .wordmark-box.is-long { font-size: .92rem; padding: .35rem .6rem .4rem; }
+    .wordmark-box.is-longer { font-size: .8rem; }
+    .info-bar { font-size: .84rem; }
+    .info-bar .wrap { flex-wrap: wrap; column-gap: 1rem; padding-block: .45rem; }
+    .info-place { flex: 1 1 0; }
+    .info-bar:has(.info-hours) .info-place { flex-basis: 100%; }
+    .info-hours { flex: 1 1 0; max-width: none; }
+    .info-links a { min-height: 36px; }
+    .info-zalo { display: none !important; } /* đã có ở thanh đáy */
+    .shots-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+    .shots-grid li:first-child { grid-column: auto !important; }
+    .shots-grid li:first-child:nth-last-child(odd) { grid-column: 1 / -1 !important; }
+    .shots .is-empty { min-height: 9rem; padding: .75rem; }
+    /* Gara có ảnh mặt tiền thật: cho khách thấy ảnh trước chữ */
+    .has-photo .cover-media { order: -1; padding: 0; }
+    .has-photo .cover-photo img { aspect-ratio: 16 / 9; }
+    .has-photo .cover-media .track-card, .has-photo .cover-media figcaption { display: none; }
     .tools { gap: .5rem; }
     .cover { padding-top: 1.75rem; }
     .cover h1 { font-size: clamp(2.7rem, 12.5vw, 3.6rem); }

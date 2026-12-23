@@ -250,3 +250,39 @@ em { font-family: var(--display); font-style: normal; font-weight: 700; color: v
     .bn-service, .bn-steps-cta a span { transition: none; }
     .bn-service:hover { transform: none; }
 }
+
+/* ---------- Hàng ô mở đầu luôn kín, dù gara chưa có giờ mở cửa hay điểm đánh giá ---------- */
+@media (min-width: 1081px) {
+    .bn-facts-1 .bn-hero-assure { grid-column: span 2; }
+    .bn-facts-0 .bn-hero-assure { grid-column: span 3; }
+    .bn-facts-0 .bn-hero-assure, .bn-facts-1 .bn-hero-assure { grid-template-columns: repeat(2, auto); justify-content: start; column-gap: 2rem; }
+}
+@media (min-width: 641px) and (max-width: 1080px) {
+    .bn-facts-1 .bn-hero-assure { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+    .bn-facts-0 .bn-hero-track, .bn-facts-2 .bn-hero-track { grid-column: 1 / -1; }
+}
+
+/* ---------- Số nhóm dịch vụ khác 3: hàng cuối tự giãn cho kín ---------- */
+@media (min-width: 1081px) {
+    .bn-services.is-many { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .bn-services.is-many > * { grid-column: span 2; }
+    .bn-services.is-many > :first-child:nth-last-child(3n+1), .bn-services.is-many > :first-child:nth-last-child(3n+1) ~ :nth-last-child(-n+4),
+    .bn-services.is-many > :first-child:nth-last-child(3n+2) ~ :nth-last-child(-n+2) { grid-column: span 3; }
+    .bn-services.is-many > :first-child:nth-last-child(n+5) { grid-column: span 2; }
+    .bn-services.is-many > :first-child:nth-last-child(2) { grid-column: span 3; }
+    .bn-services.is-many > :only-child { grid-column: 1 / -1; }
+}
+@media (min-width: 641px) and (max-width: 1080px) {
+    .bn-services.is-many > :first-child:nth-last-child(even) { grid-column: auto; }
+}
+
+.has-photo .bn-hero-photo img { object-position: center; }
+@media (max-width: 640px) {
+    .has-photo .bn-hero-photo { order: -1; }
+}
+
+/* Khu ảnh thẳng mép với các khu khác */
+.shots-in { width: min(100% - 2.5rem, 80rem); }
+@media (max-width: 640px) { .shots-in { width: min(100% - 1.5rem, 80rem); } }

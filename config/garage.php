@@ -1,16 +1,25 @@
 <?php
 
+// Nhóm dịch vụ hiện trên trang công khai: chọn từ config/service_catalog.php. Mã lạ thì bỏ qua.
+$catalog = array_map(fn (array $service): string => $service['name'], require __DIR__.'/service_catalog.php');
+$picked = array_filter(
+    array_map('trim', explode(',', (string) env('GARAGE_PUBLIC_SERVICES', ''))),
+    fn (string $key): bool => isset($catalog[$key]),
+);
+$publicServices = [];
+foreach ($picked ?: ['maintenance', 'repair', 'bodywork'] as $key) {
+    $publicServices[$key] = $catalog[$key];
+}
+
 return [
     'preview' => env('GARAGE_PREVIEW', false),
+    // File chứa các bản xem thử theo tên gara (App\Support\DemoGarage). Để trống = storage/app/demo-gara.json.
+    'demo_file' => null,
     // Mẫu giao diện trang công khai: classic | night | family | swiss | bento | journey (xem App\Support\PublicTheme).
     'public_theme' => env('GARAGE_PUBLIC_THEME', 'classic'),
     'product_name' => env('GARAGE_PRODUCT_NAME') ?: env('GARAGE_NAME', 'Trung Nghĩa'),
     'bank_simulation' => env('GARAGE_BANK_SIMULATION', false),
-    'public_services' => [
-        'maintenance' => 'Bảo dưỡng định kỳ',
-        'repair' => 'Sửa chữa gầm, máy, điện',
-        'bodywork' => 'Đồng sơn',
-    ],
+    'public_services' => $publicServices,
     'public_maps_url' => env('GARAGE_PUBLIC_MAPS_URL'),
     'public_hours' => env('GARAGE_PUBLIC_HOURS'),
     'onboarding_tour_enabled' => env('GARAGE_ONBOARDING_TOUR_ENABLED', false),

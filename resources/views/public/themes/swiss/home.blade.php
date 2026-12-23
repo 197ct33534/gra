@@ -1,10 +1,5 @@
 @php
-    $serviceDetails = [
-        'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
-        'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
-        'bodywork' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
-    ];
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
     $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
     $tel = $site['phone'] ? 'tel:'.preg_replace('/[^+0-9]/', '', $site['phone']) : null;
@@ -14,10 +9,10 @@
 <head>
     @include('public.partials.head')
     <title>{{ $garageTitle }} | Bảo dưỡng và sửa chữa ô tô</title>
-    <meta name="description" content="{{ $garageTitle }} nhận bảo dưỡng định kỳ, sửa chữa gầm, máy, điện và đồng sơn. Gửi yêu cầu đặt lịch trực tuyến để gara gọi lại xác nhận.">
+    <meta name="description" content="{{ $garageTitle }}: {{ $site['service_text'] }}. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
 </head>
-<body class="swiss-home">
+<body class="swiss-home{{ $site['own_photo'] ? ' has-photo' : '' }}">
 @include('public.partials.header')
 <main class="wrap swiss-main">
     <section class="swiss-hero swiss-grid" aria-labelledby="swiss-title">
@@ -30,9 +25,9 @@
         </div>
         @if (filled($site['hero'] ?? null))
             <figure class="swiss-hero-photo">
-                <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
+                <img src="{{ asset($site['hero']) }}" alt="{{ $site['hero_alt'] }}" fetchpriority="high" width="1300" height="866">
                 <figcaption>
-                    <span class="swiss-label">Minh họa · Kiểm tra khoang máy</span>
+                    <span class="swiss-label">{{ $site['own_photo'] ? $site['hero_alt'] : 'Minh họa · Kiểm tra khoang máy' }}</span>
                     @if ($site['hours'])
                         <span>{{ $site['hours'] }}</span>
                     @endif
@@ -64,9 +59,9 @@
                     <span class="swiss-index" aria-hidden="true">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                     <div class="swiss-service-summary">
                         <h3>{{ $name }}</h3>
-                        @isset($serviceDetails[$key])
-                            <p>{{ $serviceDetails[$key] }}</p>
-                        @endisset
+                        @if (filled($item['detail'] ?? null))
+                            <p>{{ $item['detail'] }}</p>
+                        @endif
                     </div>
                     @if (! empty($item['items']))
                         <ul class="swiss-tasks">
@@ -117,6 +112,8 @@
             </article>
         </div>
     </section>
+
+    @include('public.partials.workshop-photos')
 
     @include('public.partials.demo-flow')
 

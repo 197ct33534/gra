@@ -366,3 +366,13 @@ em { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spa
     .fm-squiggle path { animation: none; stroke-dashoffset: 0; }
     .js-reveal .reveal { transform: none; }
 }
+
+/* ---------- Gara có ảnh mặt tiền: khung ngang để thấy trọn biển hiệu ---------- */
+.has-photo .fm-arch { aspect-ratio: 5 / 4; border-radius: 120px var(--radius-lg) var(--radius-lg) var(--radius-lg); }
+.has-photo .fm-arch img { object-position: center; }
+.has-photo .fm-hours { display: none; }
+@media (max-width: 640px) {
+    .has-photo .fm-hero-media { order: -1; padding: 0; }
+    .has-photo .fm-arch { aspect-ratio: 16 / 9; border-radius: 48px var(--radius) var(--radius) var(--radius); }
+    .has-photo .fm-note { display: none; }
+}

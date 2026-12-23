@@ -1,11 +1,6 @@
 @php
     $demoLinks = \App\Support\PublicTheme::demoLinks();
-    $serviceDetails = [
-        'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
-        'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
-        'bodywork' => 'Gò, hàn và sơn lại những vị trí trầy xước, móp méo trên thân vỏ xe.',
-    ];
-    $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
+    $garageTitle = \App\Support\Showroom::title($garage['name']);
     $site = \App\Support\Showroom::data();
     $book = route('public.booking.create');
     $tel = $site['phone'] ? 'tel:'.preg_replace('/[^+0-9]/', '', $site['phone']) : null;
@@ -16,10 +11,10 @@
 <head>
     @include('public.partials.head')
     <title>{{ $garageTitle }} | Bảo dưỡng và sửa chữa ô tô</title>
-    <meta name="description" content="{{ $garageTitle }}: bảo dưỡng định kỳ, sửa chữa gầm – máy – điện và đồng sơn. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
+    <meta name="description" content="{{ $garageTitle }}: {{ $site['service_text'] }}. Đặt lịch trực tuyến, gara gọi lại xác nhận giờ hẹn.">
     <link rel="canonical" href="{{ url('/') }}">
 </head>
-<body class="home">
+<body class="home{{ $site['own_photo'] ? ' has-photo' : '' }}">
 @include('public.partials.header')
 <main>
     {{-- ============ Mở đầu ============ --}}
@@ -28,7 +23,7 @@
             <div class="cover-copy">
                 <p class="eyebrow">{{ $garageTitle }}</p>
                 <h1 >Chăm xe theo <em>lịch của bạn.</em></h1>
-                <p class="hero-lead">Chọn giờ bảo dưỡng, sửa chữa hoặc đồng sơn. Gara gọi lại chốt lịch, gửi báo giá qua điện thoại và báo tiến độ từng bước cho đến lúc giao xe.</p>
+                <p class="hero-lead">Chọn dịch vụ và giờ mang xe đến. Gara gọi lại chốt lịch, gửi báo giá qua điện thoại và báo tiến độ từng bước cho đến lúc giao xe.</p>
                 <div class="actions">
                     <a class="btn btn-primary btn-lg" href="{{ $book }}">Đặt lịch ngay <span class="arrow" aria-hidden="true">→</span></a>
                     <a class="btn btn-ghost btn-lg" href="#dich-vu">{{ $site['has_prices'] ? 'Xem bảng giá' : 'Xem dịch vụ' }}</a>
@@ -45,7 +40,7 @@
 
             <figure class="cover-media">
                 <div class="cover-photo">
-                    <img src="{{ asset($site['hero']) }}" alt="Kỹ thuật viên kiểm tra khoang máy ô tô" fetchpriority="high" width="1300" height="866">
+                    <img src="{{ asset($site['hero']) }}" alt="{{ $site['hero_alt'] }}" fetchpriority="high" width="1300" height="866">
                 </div>
 
                 {{-- Minh họa giao diện theo dõi tiến độ mà khách nhận qua link --}}
@@ -104,7 +99,7 @@
                         <span class="service-num" aria-hidden="true">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                         <div class="service-main">
                             <h3>{{ $name }}</h3>
-                            <p>{{ $serviceDetails[$key] ?? '' }}</p>
+                            <p>{{ $item['detail'] }}</p>
                             <ul class="service-tasks">@foreach ($item['items'] as $task)<li>{{ $task }}</li>@endforeach</ul>
                         </div>
                         <div class="service-meta">
@@ -183,6 +178,8 @@
             </div>
         </div>
     </section>
+
+    @include('public.partials.workshop-photos')
 
     @include('public.partials.demo-flow')
 
