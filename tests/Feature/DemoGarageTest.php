@@ -100,6 +100,7 @@ class DemoGarageTest extends TestCase
     {
         $this->import();
 
+        $this->assertDirectoryDoesNotExist(public_path('demo-gara'));
         $this->get('/?gara=khong-co')->assertNotFound();
         $this->get('/demo-gara')->assertRedirect();
         $this->actingAs(User::factory()->create(['role' => UserRole::Technician]))->get('/demo-gara')->assertNotFound();
@@ -111,7 +112,7 @@ class DemoGarageTest extends TestCase
         config(['showroom.sample' => false, 'showroom.photo_dir' => 'gara-khong-co']);
         $this->get('/')->assertOk()->assertDontSee('id="hinh-anh"', false)->assertDontSee('#hinh-anh');
 
-        $dir = 'demo-gara/test-'.uniqid();
+        $dir = 'anh-demo-gara/test-'.uniqid();
         File::ensureDirectoryExists(public_path($dir));
         try {
             File::put(public_path($dir.'/mat-tien.jpg'), 'x');

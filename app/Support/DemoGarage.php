@@ -28,7 +28,7 @@ class DemoGarage
 
     public static function photoDir(string $slug): string
     {
-        return 'demo-gara/'.$slug;
+        return 'anh-demo-gara/'.$slug; // khác tên với trang /demo-gara, trùng thì máy chủ mở thư mục thay vì mở trang
     }
 
     /** Đổi thông tin gara cho riêng lượt xem này. */
