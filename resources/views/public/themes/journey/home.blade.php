@@ -17,8 +17,8 @@
     $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
     $site = \App\Support\Showroom::data();
     if ($site['sample']) {
-        $site['address'] = $site['maps'] = $site['hours'] = '';
-        $site['has_contact'] = $site['phone'] || $site['zalo'];
+        $site['address'] = $site['hours'] = '';
+        $site['has_contact'] = $site['phone'] || $site['zalo'] || $site['maps'];
         $site['stats'] = array_intersect_key($site['stats'], ['Hãng xe phục vụ' => true]);
     }
     $book = route('public.booking.create');

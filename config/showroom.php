@@ -7,7 +7,7 @@ $site = [
     'phone' => env('GARAGE_PUBLIC_PHONE'),
     'address' => null,
     'hours' => env('GARAGE_PUBLIC_HOURS'),
-    'maps' => env('GARAGE_PUBLIC_MAPS_URL'),
+    'maps' => env('GARAGE_PUBLIC_MAPS_URL') ?: 'https://maps.app.goo.gl/PzVNXKEQK59hpXbX7',
     'zalo' => null,
     'hero' => 'workshop.webp',
     'team' => 'mechanic.webp',
@@ -34,8 +34,6 @@ $site = [
 if (env('GARAGE_PREVIEW', false)) {
     $site = array_replace_recursive($site, [
         'sample' => true,
-        'address' => '123 Đường Xe Hơi, Quận 7, TP. Hồ Chí Minh',
-        'maps' => 'https://www.google.com/maps/search/?api=1&query=Quan+7+Ho+Chi+Minh',
         'hours' => 'Thứ 2 – Thứ 7, 07:30 – 18:00',
         'stats' => [
             'Năm hoạt động' => '12 năm',

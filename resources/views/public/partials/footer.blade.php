@@ -41,7 +41,6 @@
                 const href = a.getAttribute('href');
                 let msg = null;
                 if (/zalo\.me/.test(href)) msg = '<b>Bản demo:</b> khi gara điền Zalo thật, nút này mở khung chat Zalo của gara.';
-                else if (/google\.[^/]+\/maps|maps\.app\.goo|maps\.google/.test(href)) msg = '<b>Bản demo:</b> khi gara điền địa chỉ thật, nút này mở chỉ đường trên Google Maps.';
                 if (msg) { e.preventDefault(); say(msg); }
             });
         })();
