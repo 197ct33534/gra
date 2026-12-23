@@ -1,5 +1,8 @@
 @php
     $site = \App\Support\Showroom::data();
+    if ($journeyDemo ?? false) {
+        $site['address'] = '';
+    }
     $tz = $garage['timezone'] ?? 'Asia/Ho_Chi_Minh';
     $vehicle = $order->vehicle;
     $vehicleName = trim(implode(' ', array_filter([$vehicle?->brand, $vehicle?->model, $vehicle?->year])));
@@ -9,7 +12,7 @@
         'Tiền công & dịch vụ' => $approved->reject(fn ($item) => $item->item_type === \App\Enums\WorkOrderItemType::Part),
     ];
     $qty = fn ($q) => str_contains((string) $q, '.') ? rtrim(rtrim((string) $q, '0'), '.') : (string) $q;
-    $canDecide = $order->status->value === 'quoted' && ! $order->quote_rejected_at;
+    $canDecide = empty($journeyDemo) && $order->status->value === 'quoted' && ! $order->quote_rejected_at;
 @endphp
 <!DOCTYPE html>
 <html lang="vi">
@@ -26,7 +29,9 @@
 </head>
 <body>
 @php($presenting = \App\Support\PublicTheme::presenting())
-@if ($site['sample'] && ! $presenting)
+@if ($journeyDemo ?? false)
+    <div class="sample-notice">Toyota Vios · Bản minh họa chỉ xem · <a href="{{ route('journey.demo', 'status') }}">Theo dõi xe</a></div>
+@elseif ($site['sample'] && ! $presenting)
     <div class="sample-notice">Bản demo · Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</div>
 @endif
 <header class="cp-top">
@@ -77,7 +82,7 @@
                 <ul class="lines">
                     @foreach ($items as $item)
                         <li>
-                            <span class="name">{{ $item->catalogName() }}</span>
+                            <span class="name">{{ $item->demoName ?? $item->catalogName() }}</span>
                             <span class="qty num">SL {{ $qty($item->quantity) }}@if ((float) $item->unit_price > 0) × {{ $money($item->unit_price) }}@endif</span>
                             <span class="amt">{{ $money($item->subtotal) }}</span>
                         </li>

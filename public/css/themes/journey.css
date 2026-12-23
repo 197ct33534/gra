@@ -215,11 +215,13 @@
 @media (min-width: 1200px) and (max-width: 1420px) {
     .hv .site-header .wrap { width: min(100% - 11rem, var(--wrap)); }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1420px) {
     /* Thanh mốc thành vạch tiến độ mảnh ở mép trên */
     .hv-rail { left: 0; right: 0; top: 0; z-index: 40; height: 3px; translate: none; pointer-events: none; }
     .hv-rail ol, .hv-rail::before { display: none; }
     .hv-rail-fill { inset: 0; width: 100%; transform: scaleX(var(--trip, 0)); transform-origin: left; }
+}
+@media (max-width: 1080px) {
     .hv-services-in, .hv-why-in, .hv-reach-in { grid-template-columns: minmax(0, 1fr); }
     .hv-head { position: static; }
     .hv-photo { max-width: 24rem; }

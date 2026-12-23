@@ -22,6 +22,9 @@ Route::get('/mau-giao-dien', function () {
     return view('public.themes-gallery', ['garage' => config('garage')]);
 })->name('public.themes');
 
+Route::get('/demo/journey/{screen}', [PublicStatusController::class, 'journey'])
+    ->whereIn('screen', ['quote', 'status'])->name('journey.demo');
+
 Route::get('/quote/{token}', [PublicQuoteController::class, 'show'])->name('public.quote.show');
 Route::post('/quote/{token}/approve', [PublicQuoteController::class, 'approve'])
     ->middleware('throttle:20,1')

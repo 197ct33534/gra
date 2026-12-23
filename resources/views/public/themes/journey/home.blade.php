@@ -5,7 +5,10 @@
     Tắt JavaScript hoặc bật "giảm chuyển động": các hồi thành trang tĩnh, vẫn đọc đủ nội dung.
 --}}
 @php
-    $demoLinks = \App\Support\PublicTheme::demoLinks();
+    $demoLinks = config('garage.preview') ? [
+        'quote' => route('journey.demo', 'quote'),
+        'status' => route('journey.demo', 'status'),
+    ] : null;
     $serviceDetails = [
         'maintenance' => 'Thay dầu máy, lọc và kiểm tra các hạng mục theo mốc km hoặc thời gian sử dụng của xe.',
         'repair' => 'Kiểm tra, chẩn đoán và khắc phục hư hỏng ở hệ thống treo, phanh, động cơ và điện trên xe.',
@@ -13,6 +16,11 @@
     ];
     $garageTitle = preg_match('/^gara\b/iu', $garage['name']) ? $garage['name'] : 'Gara ô tô '.$garage['name'];
     $site = \App\Support\Showroom::data();
+    if ($site['sample']) {
+        $site['address'] = $site['maps'] = $site['hours'] = '';
+        $site['has_contact'] = $site['phone'] || $site['zalo'];
+        $site['stats'] = array_intersect_key($site['stats'], ['Hãng xe phục vụ' => true]);
+    }
     $book = route('public.booking.create');
 
     $before = [
@@ -101,7 +109,7 @@
             <header class="hv-head">
                 <p class="hv-kicker">{{ $site['has_prices'] ? 'Dịch vụ & giá tham khảo' : 'Dịch vụ' }}</p>
                 <h2>Mỗi chiếc xe,<br>một câu chuyện</h2>
-                <p>Chi phí cụ thể được báo trước và chỉ làm khi bạn đồng ý. Chưa rõ xe bị gì, cứ chọn mục gần nhất, gara gọi lại hỏi thêm.</p>
+                <p>@if ($site['sample'])Giá mẫu chưa gồm VAT. Gói Toyota Vios gồm dầu, lọc và công thay. Giá thay đổi theo dòng xe và phụ tùng. @endif Chi phí cụ thể được báo trước và chỉ làm khi bạn đồng ý. Chưa rõ xe bị gì, cứ chọn mục gần nhất, gara gọi lại hỏi thêm.</p>
             </header>
             <ol class="hv-list">
                 @foreach ($garage['public_services'] as $key => $name)

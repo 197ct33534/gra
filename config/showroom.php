@@ -4,7 +4,7 @@
 // Chỉ đăng đánh giá có sự đồng ý của khách. Để trống để ẩn mục tương ứng.
 $site = [
     'sample' => false,
-    'phone' => null,
+    'phone' => env('GARAGE_PUBLIC_PHONE'),
     'address' => null,
     'hours' => env('GARAGE_PUBLIC_HOURS'),
     'maps' => env('GARAGE_PUBLIC_MAPS_URL'),
@@ -34,8 +34,6 @@ $site = [
 if (env('GARAGE_PREVIEW', false)) {
     $site = array_replace_recursive($site, [
         'sample' => true,
-        'phone' => '0000 888 686',
-        'zalo' => '0000888686',
         'address' => '123 Đường Xe Hơi, Quận 7, TP. Hồ Chí Minh',
         'maps' => 'https://www.google.com/maps/search/?api=1&query=Quan+7+Ho+Chi+Minh',
         'hours' => 'Thứ 2 – Thứ 7, 07:30 – 18:00',

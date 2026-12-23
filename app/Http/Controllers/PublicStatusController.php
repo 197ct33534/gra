@@ -9,6 +9,41 @@ use Illuminate\View\View;
 
 class PublicStatusController extends Controller
 {
+    public function journey(string $screen): View
+    {
+        abort_unless(config('garage.preview'), 404);
+
+        $now = now(config('garage.timezone') ?: 'Asia/Ho_Chi_Minh');
+        $return = $now->copy()->addDay()->setTime(10, 30);
+        if ($return->isSunday()) {
+            $return->addDay();
+        }
+        $items = collect([
+            [\App\Enums\WorkOrderItemType::Part, 'Dầu máy và lọc dầu', 350000],
+            [\App\Enums\WorkOrderItemType::Service, 'Công thay dầu, kiểm tra phanh và các mức dung dịch', 100000],
+        ])->map(fn ($row) => (object) [
+            'item_type' => $row[0], 'demoName' => $row[1], 'quantity' => 1,
+            'unit_price' => $row[2], 'subtotal' => $row[2], 'is_approved' => true,
+        ]);
+        $order = (object) [
+            'code' => 'DEMO-01',
+            'vehicle' => (object) ['brand' => 'Toyota', 'model' => 'Vios', 'year' => 2022,
+                'customer' => null, 'license_plate' => 'XE MẪU'],
+            'created_at' => $now, 'promised_at' => $return,
+            'status' => WorkOrderStatus::InProgress, 'items' => $items,
+            'vat_rate' => 10, 'final_amount' => $items->sum('subtotal') * 1.1,
+            'body_inspection' => null, 'delivered_at' => null,
+        ];
+
+        return view('public.'.$screen, [
+            'journeyDemo' => true, 'garage' => config('garage'), 'order' => $order,
+            'money' => fn ($value) => \App\Support\VietnameseMoney::format($value),
+            'showMoney' => true,
+            'timeline' => collect(['Tiếp nhận', 'Kiểm tra', 'Duyệt báo giá', 'Đang sửa chữa', 'Giao xe'])
+                ->map(fn ($label, $i) => ['label' => $label, 'done' => $i < 3, 'current' => $i === 3])->all(),
+        ]);
+    }
+
     public function show(string $token, CustomerPortalService $portal): View
     {
         try {

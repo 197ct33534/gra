@@ -177,7 +177,7 @@ class PublicThemesTest extends TestCase
         config(['garage.preview' => true]);
         $quote = $this->demoQuoteUrl();
 
-        foreach (['classic' => 'phone-mock', 'bento' => 'bn-quote-mock', 'family' => 'fm-mock', 'journey' => 'hv-phone'] as $theme => $class) {
+        foreach (['classic' => 'phone-mock', 'bento' => 'bn-quote-mock', 'family' => 'fm-mock'] as $theme => $class) {
             $page = $this->get('/?theme='.$theme)->assertOk();
 
             $this->assertMatchesRegularExpression(
@@ -193,6 +193,20 @@ class PublicThemesTest extends TestCase
 
         $this->get(route('public.booking.create', ['trinh-chieu' => 1]))->assertOk()
             ->assertSee('name="scheduled_start"', false);
+    }
+
+    public function test_journey_preview_is_read_only(): void
+    {
+        config(['garage.preview' => true]);
+        $home = $this->get('/?theme=journey')->assertOk()->assertDontSee(url('/admin'), false);
+        foreach (['quote', 'status'] as $screen) {
+            $url = route('journey.demo', $screen);
+            $home->assertSee($url, false);
+            $this->get($url)->assertOk()->assertSee('DEMO-01')->assertSee('Toyota Vios')
+                ->assertSee('495.000')->assertDontSee('<form', false);
+        }
+        config(['garage.preview' => false]);
+        $this->get('/demo/journey/quote')->assertNotFound();
     }
 
     private function demoQuoteUrl(): string

@@ -1,5 +1,8 @@
 @php
     $site = \App\Support\Showroom::data();
+    if ($journeyDemo ?? false) {
+        $site['address'] = '';
+    }
     $tz = $garage['timezone'] ?? 'Asia/Ho_Chi_Minh';
     $vehicle = $order->vehicle;
     $vehicleName = trim(implode(' ', array_filter([$vehicle?->brand, $vehicle?->model, $vehicle?->year])));
@@ -24,7 +27,9 @@
 </head>
 <body>
 @php($presenting = \App\Support\PublicTheme::presenting())
-@if ($site['sample'] && ! $presenting)
+@if ($journeyDemo ?? false)
+    <div class="sample-notice">Toyota Vios · Bản minh họa chỉ xem · <a href="{{ route('journey.demo', 'quote') }}">Xem báo giá</a></div>
+@elseif ($site['sample'] && ! $presenting)
     <div class="sample-notice">Bản demo · Thông tin gara, giá và đánh giá đều là dữ liệu mẫu.</div>
 @endif
 <header class="cp-top">

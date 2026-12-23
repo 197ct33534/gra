@@ -6,18 +6,26 @@
     <section class="demo-flow" aria-labelledby="demo-flow-title">
         <div class="demo-flow-in">
             <div class="demo-flow-head">
+                @if (!isset($demo['admin']))
+                    <p class="demo-flow-kicker">Toyota Vios · DEMO-01</p>
+                    <h2>Thay dầu và kiểm tra phanh</h2>
+                    <p>Xem báo giá đã duyệt và tiến độ của cùng một xe. Hai màn hình minh họa chỉ cho phép xem.</p>
+                @else
                 <p class="demo-flow-kicker">Bấm thử như khách của gara</p>
                 <h2 id="demo-flow-title">Không chỉ là hình minh họa: đây là các màn hình thật.</h2>
                 <p>Khách nhận các link này qua tin nhắn. Mọi thao tác ghi thẳng vào phần mềm quản lý xưởng.</p>
+                @endif
             </div>
             <div class="demo-flow-links">
                 @if ($demo['quote'])
-                    <a href="{{ $demo['quote'] }}" target="_blank" rel="noopener"><small>01 · Khách nhận</small><b>Báo giá từng khoản, duyệt trên điện thoại</b><span aria-hidden="true">↗</span></a>
+                    <a href="{{ $demo['quote'] }}" target="_blank" rel="noopener"><small>01 · Khách nhận</small><b>{{ isset($demo['admin']) ? 'Báo giá từng khoản, duyệt trên điện thoại' : 'Xem tiền công và phụ tùng' }}</b><span aria-hidden="true">↗</span></a>
                 @endif
                 @if ($demo['status'])
                     <a href="{{ $demo['status'] }}" target="_blank" rel="noopener"><small>02 · Khách theo dõi</small><b>Tiến độ sửa xe theo từng bước</b><span aria-hidden="true">↗</span></a>
                 @endif
+                @isset($demo['admin'])
                 <a href="{{ $demo['admin'] }}" target="_blank" rel="noopener"><small>03 · Gara quản lý</small><b>Tiếp nhận, điều phối thợ, kho, thu tiền</b><span aria-hidden="true">↗</span></a>
+                @endisset
             </div>
         </div>
     </section>
