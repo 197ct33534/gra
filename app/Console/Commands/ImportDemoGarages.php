@@ -44,6 +44,7 @@ class ImportDemoGarages extends Command
             return self::FAILURE;
         }
 
+        $previous = DemoGarage::all();
         $garages = [];
         $count = 0;
         for ($row = $headerRow + 1; $row <= $sheet->getHighestDataRow(); $row++) {
@@ -80,10 +81,14 @@ class ImportDemoGarages extends Command
                 'website' => $link('Website / mạng xã hội') ?: $get('Website / mạng xã hội'),
                 'services' => self::services($fullName),
             ];
+            // Tên đã sửa tay bằng garage:demo-rename thì giữ lại.
+            if (isset($previous[$slug]['custom_name'])) {
+                $garages[$slug]['name'] = $garages[$slug]['custom_name'] = $previous[$slug]['custom_name'];
+            }
             $count++;
         }
 
-        file_put_contents(DemoGarage::file(), json_encode($garages, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), LOCK_EX);
+        DemoGarage::save($garages);
         $this->info("Đã tạo {$count} bản xem thử. Mở danh sách tại ".url('/demo-gara').' (cần đăng nhập).');
 
         return self::SUCCESS;

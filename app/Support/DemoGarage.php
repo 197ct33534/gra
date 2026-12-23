@@ -21,6 +21,11 @@ class DemoGarage
         return is_file(self::file()) ? (json_decode((string) file_get_contents(self::file()), true) ?: []) : [];
     }
 
+    public static function save(array $garages): void
+    {
+        file_put_contents(self::file(), json_encode($garages, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), LOCK_EX);
+    }
+
     public static function photoDir(string $slug): string
     {
         return 'demo-gara/'.$slug;

@@ -77,6 +77,16 @@ class DemoGarageTest extends TestCase
         return array_map(fn (string $t): array => [$t], ['classic', 'night', 'family', 'swiss', 'bento', 'journey']);
     }
 
+    public function test_renamed_garage_keeps_its_link_and_name_after_reimport(): void
+    {
+        $slug = $this->import();
+        $this->artisan('garage:demo-rename', ['gara' => $slug, 'name' => 'Ô tô Minh Ánh'])->assertSuccessful();
+        $this->artisan('garage:demo-rename', ['gara' => 'khong-co', 'name' => 'X'])->assertFailed();
+
+        $this->assertSame($slug, $this->import());
+        $this->get("/?gara={$slug}")->assertOk()->assertSee('Ô tô Minh Ánh')->assertDontSee('Minh Anh Auto');
+    }
+
     public function test_real_website_ignores_demo_garages(): void
     {
         $slug = $this->import();
