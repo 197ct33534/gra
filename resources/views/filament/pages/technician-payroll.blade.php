@@ -10,6 +10,7 @@
         .pr-wrap { overflow-x: auto; }
         .pr-muted { opacity: .65; font-size: 12px; }
         .pr-payout { font-weight: 700; color: #16a34a; }
+        @media (min-width: 768px) { .pr-mobile-time { display: none; } }
         .pr-detail summary { cursor: pointer; font-size: 13px; opacity: .8; margin-top: 4px; }
         .pr-detail table { margin-top: 6px; font-size: 13px; }
         .pr-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
@@ -71,6 +72,7 @@
                             <td>
                                 <div style="font-weight: 600;">{{ $row['technician']->name }}</div>
                                 <div class="pr-muted">Hưởng {{ rtrim(rtrim(number_format($row['rate'], 2, ',', '.'), '0'), ',') }}% tiền công</div>
+                                <div class="pr-muted pr-mobile-time">Thực tế {{ \App\Services\TimeClockService::formatMinutes($row['actual_minutes'] ?? 0) }}</div>
                                 @if (! empty($report['details'][$row['technician']->id]))
                                     <details class="pr-detail">
                                         <summary>Xem {{ count($report['details'][$row['technician']->id]) }} hạng mục</summary>
@@ -91,8 +93,8 @@
                             <td class="num hide-phone">{{ $row['jobs'] }}</td>
                             <td class="num hide-phone">{{ $row['cars'] }}</td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['labor']) }}</td>
-                            <td class="num hide-phone">{{ number_format($row['minutes'] / 60, 1, ',', '.') }} giờ</td>
-                            <td class="num hide-phone">{{ number_format(($row['actual_minutes'] ?? 0) / 60, 1, ',', '.') }} giờ</td>
+                            <td class="num hide-phone">{{ \App\Services\TimeClockService::formatMinutes($row['minutes']) }}</td>
+                            <td class="num hide-phone">{{ \App\Services\TimeClockService::formatMinutes($row['actual_minutes'] ?? 0) }}</td>
                             <td class="num hide-phone" style="{{ $row['redo'] > 0 ? 'color:#dc2626;font-weight:700' : '' }}">{{ $row['redo'] }}</td>
                             <td class="num">{{ \App\Filament\Pages\TechnicianPayroll::money($row['payout']) }}</td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['base_salary']) }}</td>
@@ -121,8 +123,8 @@
                             <td class="num hide-phone">{{ collect($report['technicians'])->sum('jobs') }}</td>
                             <td class="num hide-phone"></td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money(collect($report['technicians'])->sum('labor')) }}</td>
-                            <td class="num hide-phone">{{ number_format(collect($report['technicians'])->sum('minutes') / 60, 1, ',', '.') }} giờ</td>
-                            <td class="num hide-phone">{{ number_format(collect($report['technicians'])->sum('actual_minutes') / 60, 1, ',', '.') }} giờ</td>
+                            <td class="num hide-phone">{{ \App\Services\TimeClockService::formatMinutes(collect($report['technicians'])->sum('minutes')) }}</td>
+                            <td class="num hide-phone">{{ \App\Services\TimeClockService::formatMinutes(collect($report['technicians'])->sum('actual_minutes')) }}</td>
                             <td class="num hide-phone">{{ collect($report['technicians'])->sum('redo') }}</td>
                             <td class="num">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total']) }}</td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_base_salary']) }}</td>

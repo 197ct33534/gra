@@ -33,7 +33,7 @@
                             <td>{{ $group->first()->technician?->name }}</td>
                             <td>{{ $group->whereNotNull('ended_at')->count() }}</td>
                             <td>{{ $group->firstWhere('ended_at', null)?->workOrder?->code ?? '—' }}</td>
-                            <td class="num">{{ number_format($group->sum('minutes') / 60, 1, ',', '.') }} giờ</td>
+                            <td class="num">{{ \App\Services\TimeClockService::formatMinutes($group->sum('minutes')) }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="4">Chưa có phiên chấm công trong tháng.</td></tr>
@@ -74,7 +74,7 @@
             <x-slot name="heading">Chưa có phiên đang chạy</x-slot>
             <p class="tc-muted">
                 Chọn lệnh hoặc hạng mục bên dưới để bắt đầu đếm giờ thực tế.
-                Tháng này bạn đã chấm công: <strong>{{ number_format($monthlyMinutes / 60, 1, ',', '.') }} giờ</strong> ({{ $monthlyMinutes }} phút).
+                Tháng này bạn đã chấm công: <strong>{{ \App\Services\TimeClockService::formatMinutes($monthlyMinutes) }}</strong>.
             </p>
         </x-filament::section>
     @endif

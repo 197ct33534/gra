@@ -139,6 +139,27 @@ class PayrollAndTimeClockSyncTest extends TestCase
         $this->assertGreaterThan(0, app(PayrollService::class)->totalPayrollCost('2026-10'));
     }
 
+    public function test_short_shifts_keep_minutes_on_clock_and_payroll(): void
+    {
+        $this->assertSame('0 giờ 00 phút', TimeClockService::formatMinutes(0));
+        $this->assertSame('25 giờ 07 phút', TimeClockService::formatMinutes(1507));
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $tech = User::where('email', 'tech1@gara.vn')->firstOrFail();
+        $order = WorkOrder::where('code', 'RO-20261019-001')->firstOrFail();
+        $order->update(['status' => WorkOrderStatus::InProgress]);
+        $item = $order->items()->where('item_type', 'service')->firstOrFail();
+        $item->update(['technician_id' => $tech->id]);
+        $clock = app(TimeClockService::class);
+        $clock->start($tech, $order, $item->id);
+        $this->travel(2)->minutes();
+        $clock->stop($tech);
+
+        Livewire::actingAs($tech)->test(TechnicianTimeClock::class)->assertSee('0 giờ 02 phút');
+        Livewire::actingAs($admin)->test(TechnicianTimeClock::class)->assertSee('0 giờ 02 phút');
+        app(WorkOrderService::class)->completeDelivery($order, $admin->id);
+        Livewire::actingAs($admin)->test(TechnicianPayroll::class)->assertSee('0 giờ 02 phút');
+    }
+
     public function test_technician_time_clock_and_workshop_board_assign_lift(): void
     {
         $tech1 = User::query()->where('email', 'tech1@gara.vn')->firstOrFail();

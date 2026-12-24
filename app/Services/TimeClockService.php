@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 class TimeClockService
 {
+    public static function formatMinutes(int $minutes): string
+    {
+        return sprintf('%d giờ %02d phút', intdiv($minutes, 60), $minutes % 60);
+    }
+
     /**
      * @return list<WorkOrderStatus>
      */

@@ -163,7 +163,18 @@ class StockTransactionResource extends Resource
             ->with(['part', 'creator', 'workOrder'])
             ->select('stock_transactions.*')
             ->selectSub(
-                'SELECT COALESCE(SUM(st2.quantity), 0) FROM stock_transactions st2 WHERE st2.part_id = stock_transactions.part_id AND (st2.created_at < stock_transactions.created_at OR (st2.created_at = stock_transactions.created_at AND st2.id <= stock_transactions.id))',
+                // Trừ các biến động về sau để tính cả tồn đầu chưa ghi trên thẻ kho cũ.
+                <<<'SQL'
+                SELECT p.stock_quantity - COALESCE((
+                    SELECT SUM(later.quantity)
+                    FROM stock_transactions AS later
+                    WHERE later.part_id = p.id
+                      AND (later.created_at > stock_transactions.created_at
+                        OR (later.created_at = stock_transactions.created_at AND later.id > stock_transactions.id))
+                ), 0)
+                FROM parts AS p
+                WHERE p.id = stock_transactions.part_id
+                SQL,
                 'running_balance',
             );
     }
@@ -194,6 +205,10 @@ class StockTransactionResource extends Resource
     {
         if (self::linksToWorkOrder($record) && $record->workOrder !== null) {
             return $record->workOrder->code;
+        }
+
+        if ($record->transaction_type === StockTransactionType::Import && $record->note === 'Tồn đầu kỳ' && $record->reference_id === null) {
+            return 'Tồn đầu kỳ';
         }
 
         return $record->reference_id !== null ? '#'.$record->reference_id : '—';

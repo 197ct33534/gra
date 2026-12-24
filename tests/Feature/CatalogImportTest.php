@@ -58,6 +58,7 @@ class CatalogImportTest extends TestCase
             ['IMPORT-FILTER-X', 'Lọc gió import X', 'Hệ thống lọc', 'cái', '50000', '90000', '12', '4'],
         ]);
 
+        $this->actingAs(User::where('email', 'admin@gara.vn')->firstOrFail());
         $result = app(CatalogImportService::class)->importParts($path);
 
         $this->assertSame(1, $result['created']);
@@ -70,6 +71,12 @@ class CatalogImportTest extends TestCase
 
         $created = Part::query()->where('sku', 'IMPORT-FILTER-X')->firstOrFail();
         $this->assertSame(12, (int) $created->stock_quantity);
+        $this->assertDatabaseHas('stock_transactions', [
+            'part_id' => $created->id,
+            'quantity' => 12,
+            'note' => 'Tồn đầu kỳ',
+        ]);
+        $this->assertDatabaseMissing('stock_transactions', ['part_id' => $existing->id, 'quantity' => 999]);
         $this->assertSame('Hệ thống lọc', $created->category?->name);
     }
 

@@ -20,6 +20,7 @@ use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\User;
+use App\Services\InventoryService;
 use App\Services\PurchasingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -102,6 +103,24 @@ class PurchasingAndStockCardEnhancementsTest extends TestCase
             ->assertCanSeeTableRecords([$t3, $t2, $t1])
             ->callAction('export')
             ->assertFileDownloaded();
+    }
+
+    public function test_legacy_opening_stock_is_included_even_when_card_is_filtered(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $part = Part::create([
+            'sku' => 'OLD-CARD', 'name' => 'Lọc dầu', 'unit' => 'cái',
+            'cost_price' => 50000, 'selling_price' => 80000, 'stock_quantity' => 10,
+        ]);
+        $this->freezeTime();
+        $inventory = app(InventoryService::class);
+        $first = $inventory->adjustStock($part, 8, $admin->id);
+        $second = $inventory->adjustStock($part, 12, $admin->id);
+
+        $this->assertSame(8, (int) StockTransactionResource::getEloquentQuery()->findOrFail($first->id)->running_balance);
+        $this->assertSame(12, (int) StockTransactionResource::getEloquentQuery()->findOrFail($second->id)->running_balance);
     }
 
     public function test_full_purchasing_flow_and_supplier_debt_history_and_exports(): void
