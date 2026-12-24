@@ -8,6 +8,7 @@ use App\Filament\Resources\Parts\Pages\EditPart;
 use App\Filament\Resources\Parts\Pages\ListParts;
 use App\Filament\Resources\Parts\RelationManagers\CostHistoryRelationManager;
 use App\Filament\Support\PhoneTable;
+use App\Models\Branch;
 use App\Models\Part;
 use App\Models\User;
 use App\Support\VietnameseMoney;
@@ -20,6 +21,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +30,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
 class PartResource extends Resource
@@ -52,11 +55,20 @@ class PartResource extends Resource
     {
         return $schema
             ->components([
+                Select::make('branch_id')
+                    ->label('Chi nhánh')
+                    ->options(fn () => Branch::query()->active()->orderBy('name')->pluck('name', 'id'))
+                    ->default(fn (): ?int => Part::defaultBranchIdForCurrentUser())
+                    ->required()
+                    ->visible(fn (string $operation): bool => $operation === 'create' && User::current()?->isAdmin()),
                 TextInput::make('sku')
                     ->label('SKU')
                     ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule, Get $get, ?Part $record): Unique => $rule->where(
+                        'branch_id',
+                        $record ? $record->branch_id : ($get('branch_id') ?? Part::defaultBranchIdForCurrentUser()),
+                    )),
                 TextInput::make('oem_code')
                     ->label('Mã OEM')
                     ->maxLength(255)
@@ -142,6 +154,9 @@ class PartResource extends Resource
                         VietnameseMoney::format($record->selling_price),
                         $record->reserved_quantity > 0 ? 'Đang giữ '.$record->reserved_quantity : null,
                     ])),
+                TextColumn::make('branch.name')
+                    ->label('Chi nhánh')
+                    ->visible(fn (): bool => Branch::query()->active()->count() > 1),
                 TextColumn::make('category.name')
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Nhóm phụ tùng')

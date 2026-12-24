@@ -19,6 +19,7 @@ class InventoryService
     public function createPart(array $data, ?int $userId): Part
     {
         return DB::transaction(function () use ($data, $userId): Part {
+            $data['branch_id'] ??= Part::defaultBranchIdForCurrentUser();
             $part = Part::query()->create($data);
 
             if ($part->stock_quantity > 0 && $userId !== null) {

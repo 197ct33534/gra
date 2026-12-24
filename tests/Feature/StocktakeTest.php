@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\StocktakeStatus;
 use App\Enums\StockTransactionType;
+use App\Filament\Resources\Parts\Pages\CreatePart;
+use App\Filament\Resources\Stocktakes\Pages\EditStocktake;
+use App\Models\Branch;
 use App\Models\Part;
 use App\Models\Stocktake;
 use App\Models\StockTransaction;
@@ -11,11 +14,56 @@ use App\Models\User;
 use App\Services\InventoryService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class StocktakeTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_count_form_preserves_part_and_snapshot_when_saving_counts(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $service = app(InventoryService::class);
+        $stocktake = $service->createStocktake($admin->id);
+        $service->startCounting($stocktake);
+        $originalItems = $stocktake->items()->get();
+        $this->assertNotEmpty($originalItems);
+        $page = Livewire::test(EditStocktake::class, ['record' => $stocktake->id]);
+        $rows = $page->get('data.items');
+        foreach ($rows as $key => $row) {
+            $rows[$key]['counted_quantity'] = $row['system_quantity'] + 1;
+        }
+        $page->set('data.items', $rows)->call('save')->assertHasNoFormErrors();
+        foreach ($originalItems as $item) {
+            $saved = $item->fresh();
+            $this->assertSame($item->part_id, $saved->part_id);
+            $this->assertSame($item->system_quantity, $saved->system_quantity);
+            $this->assertSame($item->system_quantity + 1, $saved->counted_quantity);
+        }
+    }
+
+    public function test_branch_defaults_and_sku_uniqueness_per_branch(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $other = Branch::create(['code' => 'QA-B', 'name' => 'Kho B', 'is_active' => true]);
+        $data = [
+            'sku' => 'QA-SKU', 'name' => 'Lọc', 'unit' => 'Cái',
+            'category_id' => Part::firstOrFail()->category_id,
+            'cost_price' => 50000, 'selling_price' => 80000, 'stock_quantity' => 10,
+        ];
+        $part = app(InventoryService::class)->createPart($data, $admin->id);
+        $this->assertSame(Branch::defaultId(), $part->branch_id);
+        Livewire::test(CreatePart::class)->fillForm($data)
+            ->call('create')->assertHasFormErrors(['sku' => 'unique']);
+        Livewire::test(CreatePart::class)->fillForm($data + ['branch_id' => $other->id])
+            ->call('create')->assertHasNoFormErrors();
+        $this->assertDatabaseHas('parts', ['sku' => 'QA-SKU', 'branch_id' => $other->id]);
+    }
 
     public function test_create_stocktake_snapshots_all_parts(): void
     {
