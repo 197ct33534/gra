@@ -11,14 +11,14 @@ use Illuminate\Support\Facades\DB;
 
 class WalletService
 {
-    public function deposit(Customer $customer, int|float|string $amount, string $reason, ?int $actorId = null): CustomerWalletTransaction
+    public function deposit(Customer $customer, int|float|string $amount, string $reason, ?int $actorId = null, ?int $invoiceId = null): CustomerWalletTransaction
     {
         $value = round((float) $amount, 2);
         if ($value <= 0) {
             throw new DomainException('Số nạp ví phải lớn hơn 0.');
         }
 
-        return $this->adjust($customer, $value, $reason, $actorId);
+        return $this->adjust($customer, $value, $reason, $actorId, $invoiceId);
     }
 
     public function applyToInvoice(Invoice $invoice, int|float|string $amount, ?int $actorId = null): CustomerWalletTransaction

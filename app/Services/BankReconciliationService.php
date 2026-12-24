@@ -27,6 +27,7 @@ class BankReconciliationService
     public function __construct(
         private readonly WorkOrderService $workOrders,
         private readonly MessagingService $messaging,
+        private readonly WalletService $wallet,
     ) {}
 
     /**
@@ -123,11 +124,11 @@ class BankReconciliationService
     }
 
     /**
-     * Ghi nhận tiền vào hóa đơn; tiền dư (khách chuyển thừa) được ghi chú để kế toán xử lý.
+     * Chốt giao dịch, thu công nợ và cộng tiền thừa vào ví trong cùng một giao dịch DB.
      */
     public function matchToInvoice(BankTransaction $transaction, Invoice $invoice, ?int $userId = null, bool $automatic = false): BankTransaction
     {
-        $result = DB::transaction(function () use ($transaction, $invoice, $automatic): array {
+        $result = DB::transaction(function () use ($transaction, $invoice, $automatic, $userId): array {
             $locked = BankTransaction::query()->whereKey($transaction->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== BankTransactionStatus::Unmatched) {
@@ -135,6 +136,9 @@ class BankReconciliationService
             }
 
             $invoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ($invoice->isInsurancePayer()) {
+                throw new DomainException('Chỉ đối soát chuyển khoản cho hóa đơn khách hàng.');
+            }
             // Hai nguồn không có chung mã giao dịch. Giữ lại để thu ngân xác minh.
             if ($automatic && BankTransaction::query()
                 ->where('invoice_id', $invoice->id)
@@ -164,10 +168,25 @@ class BankReconciliationService
             );
 
             $over = round((float) $locked->amount - $applied, 2);
+            $locked->note = null;
+            if ($over > 0) {
+                $customer = $invoice->workOrder?->vehicle?->customer;
+                if ($customer === null) {
+                    throw new DomainException('Không xác định được khách hàng để cộng tiền thừa vào ví.');
+                }
+
+                $this->wallet->deposit(
+                    $customer,
+                    $over,
+                    "Chuyển thừa HĐ {$invoice->invoice_number}, giao dịch ngân hàng #{$locked->id}",
+                    $userId,
+                    $invoice->id,
+                );
+                $locked->note = 'Khách chuyển thừa '.VietnameseMoney::format($over).' — đã cộng vào ví khách hàng.';
+            }
             $locked->status = BankTransactionStatus::Matched;
             $locked->invoice_id = $invoice->id;
             $locked->matched_amount = $applied;
-            $locked->note = $over > 0 ? 'Khách chuyển thừa '.VietnameseMoney::format($over).' — cần hoàn hoặc trừ lần sau.' : null;
             $locked->save();
 
             return ['transaction' => $locked, 'applied' => $applied];
