@@ -7,17 +7,41 @@ use App\Enums\CashMovementDirection;
 use App\Enums\CashSessionStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\WorkOrderStatus;
+use App\Filament\Resources\CashSessions\Pages\ListCashSessions;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\CashService;
 use App\Services\WorkOrderService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class CashAndVatTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_cash_session_amounts_render_on_list_and_detail(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $cash = app(CashService::class);
+        $session = $cash->openSession($admin->id, 200000);
+        $cash->recordMovement($session, CashMovementDirection::In, 1100000, CashMovementCategory::InvoicePayment, $admin->id);
+        $cash->recordMovement($session, CashMovementDirection::Out, 50000, CashMovementCategory::PettyExpense, $admin->id);
+
+        $url = '/admin/cash-sessions/'.$session->id;
+        $this->get($url)->assertOk()->assertSeeText([
+            '200.000 đ', '1.100.000 đ', '50.000 đ', '1.250.000 đ',
+        ]);
+
+        $closed = $cash->closeSession($session, $admin->id, 1240000, 'Thiếu 10k');
+        $this->get($url)->assertOk()->assertSeeText(['1.240.000 đ', '-10.000 đ']);
+        Livewire::test(ListCashSessions::class)
+            ->assertTableColumnFormattedStateSet('opening_balance', '200.000 đ', $closed)
+            ->assertTableColumnFormattedStateSet('difference', '-10.000 đ', $closed);
+    }
 
     public function test_open_close_cash_session_with_petty_expense(): void
     {

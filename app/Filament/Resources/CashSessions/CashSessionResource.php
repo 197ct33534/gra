@@ -76,7 +76,7 @@ class CashSessionResource extends Resource
             TextEntry::make('opener.name')->label('Người mở'),
             TextEntry::make('opening_balance')
                 ->label('Dư đầu')
-                ->formatStateUsing(fn (mixed $s): string => VietnameseMoney::format($s)),
+                ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state)),
             TextEntry::make('expected')
                 ->label('Dự kiến trong két')
                 ->state(fn (CashSession $r): string => VietnameseMoney::format(
@@ -86,10 +86,10 @@ class CashSessionResource extends Resource
                 )),
             TextEntry::make('closing_counted')
                 ->label('Đếm thực tế')
-                ->formatStateUsing(fn (mixed $s): string => $s === null ? '—' : VietnameseMoney::format($s)),
+                ->formatStateUsing(fn (mixed $state): string => $state === null ? '—' : VietnameseMoney::format($state)),
             TextEntry::make('difference')
                 ->label('Lệch')
-                ->formatStateUsing(fn (mixed $s): string => $s === null ? '—' : VietnameseMoney::format($s)),
+                ->formatStateUsing(fn (mixed $state): string => $state === null ? '—' : VietnameseMoney::format($state)),
             TextEntry::make('closed_at')->label('Đóng lúc')->dateTime('d/m/Y H:i')->placeholder('—'),
             RepeatableEntry::make('movements')
                 ->label('Biến động')
@@ -97,7 +97,7 @@ class CashSessionResource extends Resource
                     TextEntry::make('occurred_at')->label('Lúc')->dateTime('d/m/Y H:i'),
                     TextEntry::make('direction')->label('Chiều')->badge(),
                     TextEntry::make('category')->label('Loại')->badge(),
-                    TextEntry::make('amount')->label('Số tiền')->formatStateUsing(fn (mixed $s): string => VietnameseMoney::format($s)),
+                    TextEntry::make('amount')->label('Số tiền')->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state)),
                     TextEntry::make('note')->label('Ghi chú')->placeholder('—'),
                 ])
                 ->columns(5)
@@ -124,7 +124,7 @@ class CashSessionResource extends Resource
                 TextColumn::make('status')->label('TT')->badge(),
                 TextColumn::make('opening_balance')
                     ->label('Dư đầu')
-                    ->formatStateUsing(fn (mixed $s): string => VietnameseMoney::format($s))
+                    ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
                     ->visibleFrom('md'),
                 TextColumn::make('expected_balance')
                     ->label('Dự kiến')
@@ -132,7 +132,7 @@ class CashSessionResource extends Resource
                     ->visibleFrom('md'),
                 TextColumn::make('difference')
                     ->label('Lệch')
-                    ->formatStateUsing(fn (mixed $s): string => $s === null ? '—' : VietnameseMoney::format($s))
+                    ->formatStateUsing(fn (mixed $state): string => $state === null ? '—' : VietnameseMoney::format($state))
                     ->placeholder('—')
                     ->visibleFrom('md'),
             ])
