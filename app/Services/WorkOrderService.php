@@ -48,12 +48,8 @@ class WorkOrderService
         $invoice = DB::transaction(function () use ($workOrder, $method, $paidAmount, $notes, $payer): Invoice {
             $locked = WorkOrder::query()->whereKey($workOrder->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($locked->status, [
-                WorkOrderStatus::CustomerApproved,
-                WorkOrderStatus::InProgress,
-                WorkOrderStatus::Completed,
-            ], true)) {
-                throw new DomainException('Chỉ lập hóa đơn khi lệnh đã được khách duyệt, đang sửa hoặc đã hoàn thành.');
+            if (! $locked->status->allowsInvoicing()) {
+                throw new DomainException('Chỉ lập hóa đơn khi lệnh đã được khách duyệt, đang sửa, đang kiểm tra chất lượng hoặc đã hoàn thành.');
             }
 
             $this->assertNoPendingAddendum($locked);
