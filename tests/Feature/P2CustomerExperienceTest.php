@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\LoyaltyTier;
 use App\Enums\WorkOrderStatus;
 use App\Filament\Resources\CustomerFeedback\Pages\ListCustomerFeedback;
+use App\Filament\Resources\Customers\Pages\EditCustomer;
+use App\Filament\Resources\Customers\Pages\ViewCustomer;
 use App\Models\Customer;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -72,6 +74,24 @@ class P2CustomerExperienceTest extends TestCase
         Livewire::test(ListCustomerFeedback::class)->assertOk()->assertSee($order->code);
     }
 
+    public function test_wallet_deposit_refreshes_only_balance_on_customer_pages(): void
+    {
+        $this->seed();
+        $this->actingAs(User::where('email', 'admin@gara.vn')->firstOrFail());
+        $customer = Customer::firstOrFail();
+        $customer->update(['wallet_balance' => 0]);
+        Livewire::test(EditCustomer::class, ['record' => $customer->id])
+            ->set('data.name', 'Tên chưa lưu')
+            ->callAction('depositWallet', data: ['amount' => 1500000, 'reason' => 'Nạp thử'])
+            ->assertHasNoActionErrors()
+            ->assertSet('data.wallet_balance', '1.500.000 đ')
+            ->assertSet('data.name', 'Tên chưa lưu');
+        Livewire::test(ViewCustomer::class, ['record' => $customer->id])
+            ->callAction('depositWallet', data: ['amount' => 500000, 'reason' => 'Nạp thêm'])
+            ->assertHasNoActionErrors()
+            ->assertSet('data.wallet_balance', '2.000.000 đ');
+    }
+
     public function test_loyalty_points_on_delivery(): void
     {
         $this->seed();
@@ -79,7 +99,20 @@ class P2CustomerExperienceTest extends TestCase
         $order = WorkOrder::query()->where('code', 'RO-20261019-002')->firstOrFail();
         $order->update([
             'status' => WorkOrderStatus::CustomerApproved,
-            'final_amount' => 2500000,
+            'total_labor_amount' => 2000000,
+            'total_parts_amount' => 700000,
+            'discount_amount' => 100000,
+            'vat_rate' => 10,
+            'final_amount' => 2860000,
+        ]);
+        $order->invoices()->create([
+            'invoice_number' => 'INV-POINTS',
+            'total_amount' => 2860000,
+            'paid_amount' => 2760000,
+            'payment_method' => 'cash',
+            'payment_status' => 'paid',
+            'loyalty_discount_amount' => 100000,
+            'loyalty_points_redeemed' => 100,
         ]);
         $order->items()->update(['is_approved' => true]);
 

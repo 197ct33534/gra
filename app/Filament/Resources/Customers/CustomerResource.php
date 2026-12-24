@@ -10,6 +10,7 @@ use App\Filament\Resources\Customers\Pages\EditCustomer;
 use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Filament\Resources\Customers\Pages\ViewCustomer;
 use App\Filament\Resources\Customers\RelationManagers\VehiclesRelationManager;
+use App\Filament\Resources\Vehicles\RelationManagers\WorkOrdersRelationManager;
 use App\Filament\Support\PhoneTable;
 use App\Models\Customer;
 use App\Models\User;
@@ -224,7 +225,7 @@ class CustomerResource extends Resource
     {
         return [
             VehiclesRelationManager::class,
-            \App\Filament\Resources\Vehicles\RelationManagers\WorkOrdersRelationManager::class,
+            WorkOrdersRelationManager::class,
         ];
     }
 
@@ -255,7 +256,7 @@ class CustomerResource extends Resource
                     ->rows(2)
                     ->default('Nạp tiền trả trước'),
             ])
-            ->action(function (Customer $record, array $data): void {
+            ->action(function (Customer $record, array $data, $livewire): void {
                 try {
                     $tx = app(WalletService::class)->deposit(
                         $record,
@@ -263,6 +264,10 @@ class CustomerResource extends Resource
                         (string) $data['reason'],
                         User::current()?->id,
                     );
+                    if ($livewire instanceof EditCustomer || $livewire instanceof ViewCustomer) {
+                        $livewire->getRecord()->refresh();
+                        $livewire->refreshFormData(['wallet_balance']);
+                    }
                     Notification::make()
                         ->title('Đã nạp ví '.VietnameseMoney::format((float) $tx->amount))
                         ->body('Số dư: '.VietnameseMoney::format((float) $tx->balance_after))

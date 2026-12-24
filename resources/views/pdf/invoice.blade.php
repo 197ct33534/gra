@@ -156,6 +156,12 @@
                             <td class="right">{{ $split['insurance'] }}</td>
                         </tr>
                     @endif
+                    @if ((float) $invoice->loyalty_discount_amount > 0)
+                        <tr>
+                            <td class="label">Giảm do đổi {{ $invoice->loyalty_points_redeemed }} điểm</td>
+                            <td class="right">−{{ $loyaltyDiscount }}</td>
+                        </tr>
+                    @endif
                     <tr>
                         <td class="label">Đã thu</td>
                         <td class="right">{{ $paidAmount }}</td>
@@ -174,15 +180,17 @@
             @if ($showQr)
                 <td class="qr">
                     <img src="{{ $qrDataUri }}" alt="VietQR">
-                    <div class="caption">Quét mã để chuyển khoản</div>
+                    <div class="caption">Chuyển khoản {{ $outstandingAmount }}</div>
                     <div class="caption">{{ $qrDescription }}</div>
                     <div class="caption">{{ $garage['account_name'] }}</div>
                 </td>
-            @else
+            @elseif ($isInsurancePayer)
                 <td class="qr">
                     <div class="caption">Thanh toán theo hồ sơ bồi thường</div>
                     <div class="caption">{{ $payerLabel }}</div>
                 </td>
+            @else
+                <td class="qr"><strong>Đã thanh toán đủ</strong></td>
             @endif
         </tr>
     </table>

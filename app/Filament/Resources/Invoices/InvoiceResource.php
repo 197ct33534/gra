@@ -10,6 +10,7 @@ use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Invoices\Pages\ListInvoices;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Filament\Support\PhoneTable;
+use App\Models\BankTransaction;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Services\CreditNoteService;
@@ -21,6 +22,7 @@ use App\Support\VietnameseMoney;
 use BackedEnum;
 use DomainException;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -115,10 +117,12 @@ class InvoiceResource extends Resource
                     ->wrap(),
                 TextColumn::make('total_amount')
                     ->label('Phải thu')
+                    ->state(fn (Invoice $record): float => $record->amountDue())
                     ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
                     ->alignEnd()
                     ->visibleFrom('md')
-                    ->sortable(),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query
+                        ->orderByRaw('total_amount - loyalty_discount_amount '.($direction === 'desc' ? 'desc' : 'asc'))),
                 TextColumn::make('paid_amount')
                     ->label('Đã thu')
                     ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
@@ -227,7 +231,7 @@ class InvoiceResource extends Resource
         return PhoneTable::summary([
             $workOrder,
             $record->payer_type?->getLabel().': '.self::payerDisplay($record),
-            'Phải thu '.VietnameseMoney::format($record->total_amount),
+            'Phải thu '.VietnameseMoney::format($record->amountDue()),
             'Đã thu '.VietnameseMoney::format($record->paid_amount),
             $record->payment_status?->getLabel(),
             $age !== null
@@ -481,10 +485,10 @@ class InvoiceResource extends Resource
                     ->label('Số tiền thu lần này')
                     ->required()
                     ->default(fn (Invoice $record): int => (int) round($record->outstandingAmount())),
-                \Filament\Forms\Components\Checkbox::make('separate_transfer')
+                Checkbox::make('separate_transfer')
                     ->label('Đã đối chiếu sao kê và xác nhận đây là lần chuyển khác với khoản ngân hàng đã ghi nhận')
-                    ->visible(fn (Invoice $record): bool => $record->payment_method === \App\Enums\PaymentMethod::BankTransfer
-                        && \App\Models\BankTransaction::where('invoice_id', $record->id)->where('provider', '!=', 'counter')->exists()),
+                    ->visible(fn (Invoice $record): bool => $record->payment_method === PaymentMethod::BankTransfer
+                        && BankTransaction::where('invoice_id', $record->id)->where('provider', '!=', 'counter')->exists()),
                 Textarea::make('note')
                     ->label('Ghi chú')
                     ->placeholder('VD: Bảo Việt chuyển khoản theo hồ sơ bồi thường số ...')
