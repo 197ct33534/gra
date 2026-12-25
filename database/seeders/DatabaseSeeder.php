@@ -40,6 +40,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 /**
  * Dữ liệu demo cho buổi chào hàng chủ gara: 6 hồ sơ xe theo kịch bản thực chiến + doanh thu tháng này.
@@ -52,7 +53,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class DatabaseSeeder extends Seeder
 {
-    private const PASSWORD = 'password';
+    private const LOCAL_PASSWORD = 'password';
+
+    private const MIN_PUBLIC_PASSWORD_LENGTH = 12;
 
     private const TIMEZONE = 'Asia/Ho_Chi_Minh';
 
@@ -70,8 +73,12 @@ class DatabaseSeeder extends Seeder
 
     private WorkOrderService $workOrders;
 
+    private string $password;
+
     public function run(): void
     {
+        // Kiểm tra trước khi xóa dữ liệu cũ.
+        $this->password = $this->demoPassword();
         $this->workOrders = app(WorkOrderService::class);
         $this->wipe();
         $previousTime = Carbon::getTestNow();
@@ -100,6 +107,29 @@ class DatabaseSeeder extends Seeder
             Carbon::setTestNow($previousTime);
             Auth::guard()->forgetUser();
         }
+    }
+
+    /**
+     * Mật khẩu chung của các tài khoản demo. Trang mở ra internet bắt buộc đặt GARAGE_DEMO_PASSWORD.
+     */
+    private function demoPassword(): string
+    {
+        $password = (string) config('garage.demo_password');
+        $isLocal = app()->environment(['local', 'testing'])
+            && in_array(parse_url((string) config('app.url'), PHP_URL_HOST), ['localhost', '127.0.0.1'], true);
+
+        if ($isLocal) {
+            return $password !== '' ? $password : self::LOCAL_PASSWORD;
+        }
+
+        if (mb_strlen($password) < self::MIN_PUBLIC_PASSWORD_LENGTH) {
+            throw new RuntimeException(
+                'Chưa nạp dữ liệu demo, dữ liệu cũ còn nguyên. Hãy đặt GARAGE_DEMO_PASSWORD (ít nhất '
+                .self::MIN_PUBLIC_PASSWORD_LENGTH.' ký tự) trong .env, chạy "php artisan config:clear" rồi thử lại.',
+            );
+        }
+
+        return $password;
     }
 
     // ------------------------------------------------------------------
@@ -265,7 +295,7 @@ class DatabaseSeeder extends Seeder
             $this->users[$key] = User::query()->create([
                 'name' => $name,
                 'email' => $email,
-                'password' => self::PASSWORD,
+                'password' => $this->password,
                 'role' => $role,
                 'commission_rate' => $commission,
                 'branch_id' => $branchId,

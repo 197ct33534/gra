@@ -17,7 +17,7 @@ Kịch bản kể theo **hành trình một chiếc xe** qua gara, khoảng **15
 
 1. **Nạp lại dữ liệu sạch:** `php artisan db:seed --force` (xoá và dựng lại toàn bộ dữ liệu demo, kể cả những gì buổi tập đã bấm). Nạp **đúng ngày demo** để doanh thu "hôm nay" và giờ hẹn khớp.
 2. **Chạy 2 server:** web (`php artisan serve`) và realtime (`php artisan reverb:start --port=8081`). Trong Claude Code đã có sẵn cấu hình `gara-web` và `gara-reverb`.
-3. **Máy trình chiếu** khổ 1440×900, đăng nhập Chủ gara `admin@gara.vn` (mật khẩu demo trong `database/seeders/DatabaseSeeder.php`). Kiểm tra realtime: Console gõ `window.Echo.connector.pusher.connection.state` → `connected`.
+3. **Máy trình chiếu** khổ 1440×900, đăng nhập Chủ gara `admin@gara.vn` (mật khẩu là `GARAGE_DEMO_PASSWORD` trong `.env`; chạy ở localhost mà không đặt thì là `password`). Kiểm tra realtime: Console gõ `window.Echo.connector.pusher.connection.state` → `connected`.
 4. **Điện thoại 1 (vai khách):** trình duyệt **ẩn danh / chưa đăng nhập**. Lấy sẵn link báo giá của xe 30E-678.90 (đoạn 2, bước lấy link) và mở sẵn.
 5. **Điện thoại 2 (vai thợ):** đăng nhập `tech4@gara.vn`, mở **Xưởng → Việc của tôi**. Cho tech4 bấm Bắt đầu rồi Dừng chấm công một lần để trang Chấm công có số liệu.
 6. **Website** mở ở chế độ trình chiếu: `/?theme=bento&trinh-chieu=1` (hoặc mẫu đã chọn) và `/dat-lich?trinh-chieu=1`.
@@ -82,7 +82,7 @@ Kịch bản kể theo **hành trình một chiếc xe** qua gara, khoảng **15
 - Hộp thoại "Xe đã tới" mở có hiệu ứng mờ dần; chờ 1 giây rồi mới bấm vào ô ODO.
 - Tra biển số ở Tiếp nhận nhanh chỉ chạy khi rời khỏi ô (Tab/bấm ra ngoài), không chạy khi đang gõ. Nếu chưa thấy lịch sử, bấm ra ngoài ô.
 - Dữ liệu xe 51G-823.45 (Vios Grab) thay đổi theo các đoạn demo khác (lúc tập lần 1 hiện cảnh báo "đang có lệnh chưa bàn giao" và 2 hạng mục khách từng từ chối, lần 2 đã mất). Muốn chắc ăn thì dùng 51H-899.11.
-- Nếu bị đẩy ra màn đăng nhập: đăng nhập lại admin@gara.vn (mật khẩu demo trong seeder).
+- Nếu bị đẩy ra màn đăng nhập: đăng nhập lại admin@gara.vn (mật khẩu là `GARAGE_DEMO_PASSWORD` trong `.env`).
 
 **Câu hỏi khó có thể gặp:**
 - "Khách đặt trên web thì gara biết bằng cách nào?" → Lịch hiện ngay trong menu Lịch hẹn, có ghi nguồn "Website". Mã nguồn có sẵn chỗ gửi báo qua Telegram khi có lịch mới, nhưng bản demo chưa cấu hình nên không biểu diễn được. Chuông thông báo trong admin không báo lịch mới.
