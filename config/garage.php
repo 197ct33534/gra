@@ -17,8 +17,9 @@ return [
     'demo_password' => env('GARAGE_DEMO_PASSWORD'),
     // File chứa các bản xem thử theo tên gara (App\Support\DemoGarage). Để trống = storage/app/demo-gara.json.
     'demo_file' => null,
-    // Mẫu giao diện trang công khai: classic | night | family | swiss | bento | journey (xem App\Support\PublicTheme).
-    'public_theme' => env('GARAGE_PUBLIC_THEME', 'classic'),
+    // Mẫu công khai: classic | night | family | swiss | bento | journey | velocity.
+    // Bản demo mở mẫu trong video, gara đang vận hành giữ nguyên lựa chọn cũ.
+    'public_theme' => env('GARAGE_PUBLIC_THEME', env('GARAGE_PREVIEW', false) ? 'velocity' : 'classic'),
     'product_name' => env('GARAGE_PRODUCT_NAME') ?: env('GARAGE_NAME', 'Trung Nghĩa'),
     'bank_simulation' => env('GARAGE_BANK_SIMULATION', false),
     'public_services' => $publicServices,

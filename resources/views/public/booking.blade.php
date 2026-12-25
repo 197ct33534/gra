@@ -280,6 +280,9 @@
                 if (dateWarning.textContent !== warning) dateWarning.textContent = warning;
             }
             syncTime();
+            @if (\App\Support\PublicTheme::current() === 'velocity')
+                @include('public.themes.velocity.shortcuts')
+            @endif
             start.form.addEventListener('submit', () => syncTime());
             start.form.addEventListener('invalid', event => {
                 const input = event.target;

@@ -44,6 +44,7 @@ if (env('GARAGE_PREVIEW', false)) {
         'maps' => env('GARAGE_PUBLIC_MAPS_URL') ?: 'https://maps.app.goo.gl/PzVNXKEQK59hpXbX7',
         'zalo' => env('GARAGE_PUBLIC_ZALO') ?: env('GARAGE_PUBLIC_PHONE'),
         'hours' => 'Thứ 2 – Thứ 7, 07:30 – 18:00',
+        'closed_weekdays' => [0], // 0 = Chủ nhật, dùng khi gợi ý ngày mang xe đến.
         'stats' => [
             'Năm hoạt động' => '12 năm',
             'Xe mỗi tháng' => '180 xe',

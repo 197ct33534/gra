@@ -107,6 +107,21 @@ class PublicThemesTest extends TestCase
         }
     }
 
+    public function test_velocity_uses_the_video_art_and_preselects_the_requested_service(): void
+    {
+        $this->fullShowroom();
+        config(['showroom.photo_dir' => '']);
+
+        $this->get('/?theme=velocity')->assertOk()
+            ->assertSee('Chăm xe theo')->assertSee('lịch của bạn.')
+            ->assertSee('images/velocity/garage.webp', false)
+            ->assertSee('id="bang-gia"', false);
+        $this->get(route('public.booking.create', ['dich-vu' => 'maintenance']))->assertOk()
+            ->assertSee('value="maintenance" checked', false)
+            ->assertSee('Ngày mang xe đến')->assertSee('Giờ hẹn gợi ý');
+        $this->get('/dat-lich?theme=classic')->assertOk()->assertDontSee('v-shortcuts');
+    }
+
     public function test_visitors_cannot_switch_theme_outside_the_demo(): void
     {
         config(['garage.preview' => false, 'garage.public_theme' => 'classic']);

@@ -44,6 +44,15 @@ class PublicTheme
                 'swatches' => ['#0e0f10', '#e9e6df', '#f2a516'],
                 'fonts' => 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap',
             ],
+            'velocity' => [
+                'name' => 'Tốc độ',
+                'tagline' => 'Xanh đêm, ảnh xe toàn chiều rộng và nút đặt lịch xanh điện.',
+                'audience' => 'Gara bảo dưỡng, sửa chữa và chăm sóc xe',
+                'strength' => 'Xem giá theo dịch vụ và chọn nhanh ngày giờ mang xe đến',
+                'badge' => 'Mẫu trong video',
+                'swatches' => ['#050e1c', '#145afa', '#83d5ff'],
+                'fonts' => null,
+            ],
             // Kể chuyện theo cuộn trang: mỗi hồi một cảnh vẽ SVG nhiều lớp, xe chạy theo tay cuộn. Font dùng sẵn trong head.
             'journey' => [
                 'name' => 'Hành trình',
