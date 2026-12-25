@@ -41,7 +41,13 @@ class LoyaltyService
             return null;
         }
 
-        $revenue = max(0.0, (float) $order->final_amount);
+        // Tổng công và phụ tùng đã trừ giảm giá từng dòng, chưa cộng VAT.
+        $redeemed = (float) $order->invoices()->sum('loyalty_discount_amount');
+        $revenue = max(0.0, round(
+            (float) $order->total_labor_amount + (float) $order->total_parts_amount
+            - (float) $order->discount_amount - $redeemed,
+            2,
+        ));
         $points = (int) floor($revenue / $this->pointsPerVnd());
 
         if ($points < 1) {

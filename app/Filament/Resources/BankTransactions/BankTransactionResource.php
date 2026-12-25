@@ -118,7 +118,7 @@ class BankTransactionResource extends Resource
             ->recordActions(PhoneTable::actions(fn (): array => [
                 Action::make('match')
                     ->label('Gán vào hóa đơn')
-                    ->modalDescription('Chỉ gán khi đã kiểm tra sao kê và xác nhận đây là khoản thu mới. Thao tác này sẽ cộng tiền vào hóa đơn.')
+                    ->modalDescription('Chỉ gán khi đã kiểm tra sao kê và xác nhận đây là khoản thu mới. Tiền vượt quá công nợ sẽ tự động cộng vào ví khách hàng.')
                     ->icon(Heroicon::OutlinedLink)
                     ->color('success')
                     ->visible(fn (BankTransaction $record): bool => $record->status === BankTransactionStatus::Unmatched)
@@ -140,8 +140,11 @@ class BankTransactionResource extends Resource
                     ])
                     ->action(function (BankTransaction $record, array $data): void {
                         try {
-                            app(BankReconciliationService::class)->matchToInvoice($record, Invoice::query()->findOrFail($data['invoice_id']), (int) auth()->id());
-                            Notification::make()->title('Đã ghi nhận tiền vào hóa đơn')->success()->send();
+                            $matched = app(BankReconciliationService::class)->matchToInvoice($record, Invoice::query()->findOrFail($data['invoice_id']), (int) auth()->id());
+                            Notification::make()
+                                ->title('Đã ghi nhận '.VietnameseMoney::format($matched->matched_amount).' vào hóa đơn')
+                                ->body($matched->note)
+                                ->success()->send();
                         } catch (DomainException $exception) {
                             Notification::make()->title('Không gán được')->body($exception->getMessage())->danger()->send();
                         }

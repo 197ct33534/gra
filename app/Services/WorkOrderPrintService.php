@@ -137,7 +137,8 @@ class WorkOrderPrintService
         }
 
         $data = $this->baseData($workOrder);
-        $total = round((float) $invoice->total_amount, 2);
+        $total = $invoice->amountDue();
+        $outstanding = $invoice->outstandingAmount();
         $isInsurancePayer = $invoice->isInsurancePayer();
         $description = 'TT '.$workOrder->code;
         $split = $workOrder->paymentSplit();
@@ -161,12 +162,13 @@ class WorkOrderPrintService
         ];
         $data['amountDue'] = $this->money($total);
         $data['paidAmount'] = $this->money($invoice->paid_amount);
-        $data['outstandingAmount'] = $this->money($invoice->outstandingAmount());
+        $data['loyaltyDiscount'] = $this->money($invoice->loyalty_discount_amount);
+        $data['outstandingAmount'] = $this->money($outstanding);
         $data['amountInWords'] = VietnameseMoney::spell($total);
-        $data['showQr'] = ! $isInsurancePayer && $total > 0;
+        $data['showQr'] = ! $isInsurancePayer && round($outstanding) > 0;
         $data['qrDescription'] = $description;
         $data['qrDataUri'] = $data['showQr']
-            ? app(VietQrService::class)->generateBase64Qr($total, $description)
+            ? app(VietQrService::class)->generateBase64Qr($outstanding, $description)
             : null;
 
         return $data;

@@ -12,10 +12,15 @@ class ViewPurchaseOrder extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+        // The service updates a separately locked order. Refresh the instance bound to the infolist.
+        $refreshOrder = function (): void {
+            $this->getRecord()->refresh()->loadMissing(['items.part', 'goodsReceipts.bill']);
+        };
+
         return [
-            PurchaseOrderResource::markOrderedAction(),
-            PurchaseOrderResource::receiveAction(),
-            PurchaseOrderResource::cancelAction(),
+            PurchaseOrderResource::markOrderedAction()->after($refreshOrder),
+            PurchaseOrderResource::receiveAction()->after($refreshOrder),
+            PurchaseOrderResource::cancelAction()->after($refreshOrder),
             EditAction::make()
                 ->visible(fn (): bool => $this->getRecord()->status->canEditItems()),
         ];

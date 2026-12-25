@@ -20,6 +20,7 @@ use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\User;
+use App\Services\InventoryService;
 use App\Services\PurchasingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -102,6 +103,81 @@ class PurchasingAndStockCardEnhancementsTest extends TestCase
             ->assertCanSeeTableRecords([$t3, $t2, $t1])
             ->callAction('export')
             ->assertFileDownloaded();
+    }
+
+    public function test_legacy_opening_stock_is_included_even_when_card_is_filtered(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $part = Part::create([
+            'sku' => 'OLD-CARD', 'name' => 'Lọc dầu', 'unit' => 'cái',
+            'cost_price' => 50000, 'selling_price' => 80000, 'stock_quantity' => 10,
+        ]);
+        $this->freezeTime();
+        $inventory = app(InventoryService::class);
+        $first = $inventory->adjustStock($part, 8, $admin->id);
+        $second = $inventory->adjustStock($part, 12, $admin->id);
+
+        $this->assertSame(8, (int) StockTransactionResource::getEloquentQuery()->findOrFail($first->id)->running_balance);
+        $this->assertSame(12, (int) StockTransactionResource::getEloquentQuery()->findOrFail($second->id)->running_balance);
+    }
+
+    public function test_order_view_refreshes_actions_items_and_bills_after_each_receipt(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $supplier = Supplier::create(['code' => 'NCC-REFRESH', 'name' => 'NCC thử nghiệm']);
+        $order = PurchaseOrder::create([
+            'code' => 'PO-REFRESH',
+            'supplier_id' => $supplier->id,
+            'status' => PurchaseOrderStatus::Draft,
+            'created_by' => $admin->id,
+        ]);
+        $item = $order->items()->create([
+            'part_id' => Part::where('sku', 'CAST-5W30')->firstOrFail()->id,
+            'quantity_ordered' => 10,
+            'unit_cost' => 50000,
+        ]);
+
+        $page = Livewire::test(ViewPurchaseOrder::class, ['record' => $order->id])
+            ->callAction('markOrdered')
+            ->assertHasNoActionErrors()
+            ->assertSee('Đã đặt')
+            ->assertActionHidden('markOrdered')
+            ->assertActionVisible('receiveGoods');
+
+        foreach ([6, 4] as $quantity) {
+            $page->callAction('receiveGoods', [
+                'invoice_no_supplier' => 'REFRESH-'.$quantity,
+                'vat_rate' => 8,
+                'lines' => [[
+                    'purchase_order_item_id' => $item->id,
+                    'quantity' => $quantity,
+                    'unit_cost' => 50000,
+                ]],
+            ])->assertHasNoActionErrors()
+                ->assertSee('REFRESH-'.$quantity);
+
+            $quantities = $quantity === 6 ? [6, 4] : [10, 0];
+            $this->assertMatchesRegularExpression(
+                sprintf('/SL đã nhập\s+%d\s+SL còn lại\s+%d\b/u', ...$quantities),
+                strip_tags($page->html()),
+            );
+
+            if ($quantity === 6) {
+                $page->assertSee('Nhập một phần')
+                    ->assertSee('324.000 đ')
+                    ->assertActionVisible('receiveGoods')
+                    ->assertActionHidden('cancelOrder');
+            }
+        }
+
+        $page->assertSee('Đã nhập đủ')
+            ->assertSee('REFRESH-6')
+            ->assertSee('216.000 đ')
+            ->assertActionHidden('receiveGoods');
     }
 
     public function test_full_purchasing_flow_and_supplier_debt_history_and_exports(): void

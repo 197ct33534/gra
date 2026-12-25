@@ -15,6 +15,28 @@ use Illuminate\Support\Facades\DB;
 
 class InventoryService
 {
+    /** @param array<string, mixed> $data */
+    public function createPart(array $data, ?int $userId): Part
+    {
+        return DB::transaction(function () use ($data, $userId): Part {
+            $data['branch_id'] ??= Part::defaultBranchIdForCurrentUser();
+            $part = Part::query()->create($data);
+
+            if ($part->stock_quantity > 0 && $userId !== null) {
+                StockTransaction::query()->create([
+                    'part_id' => $part->id,
+                    'transaction_type' => StockTransactionType::Import,
+                    'quantity' => $part->stock_quantity,
+                    'unit_price' => $part->cost_price,
+                    'note' => 'Tồn đầu kỳ',
+                    'created_by' => $userId,
+                ]);
+            }
+
+            return $part;
+        });
+    }
+
     /**
      * Chỉnh tồn tay (kiểm kê): luôn để lại một dòng thẻ kho và một dòng nhật ký, không sửa số "chui".
      */

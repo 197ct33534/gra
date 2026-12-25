@@ -154,13 +154,13 @@ class CatalogImportService
                         $updated++;
                     } else {
                         $stock = max(0, (int) ($row['stock_quantity'] ?? 0));
-                        Part::query()->create([
+                        app(InventoryService::class)->createPart([
                             ...$payload,
                             'branch_id' => $branchId,
                             'sku' => $sku,
                             'stock_quantity' => $stock,
                             'reserved_quantity' => 0,
-                        ]);
+                        ], auth()->id());
                         $created++;
                     }
                 });

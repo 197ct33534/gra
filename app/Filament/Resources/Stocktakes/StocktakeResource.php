@@ -84,11 +84,11 @@ class StocktakeResource extends Resource
                             return $part ? $part->sku.' — '.$part->name : (string) $state;
                         })
                         ->disabled()
-                        ->dehydrated(),
+                        ->dehydrated(false),
                     TextInput::make('system_quantity')
                         ->label('Tồn hệ thống')
                         ->disabled()
-                        ->dehydrated(),
+                        ->dehydrated(false),
                     TextInput::make('counted_quantity')
                         ->label('Số đếm thực tế')
                         ->numeric()

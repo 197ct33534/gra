@@ -62,6 +62,36 @@ class InvoiceAndStockLedgerTest extends TestCase
         $this->assertStringStartsWith('data:image/svg+xml;base64,', $uri);
     }
 
+    public function test_invoice_qr_uses_only_unpaid_balance_and_disappears_after_payment(): void
+    {
+        $this->seed();
+        $invoice = Invoice::firstOrFail();
+        $invoice->fill([
+            'payer_type' => 'customer',
+            'total_amount' => 1100000,
+            'paid_amount' => 750000,
+            'loyalty_points_redeemed' => 100,
+            'loyalty_discount_amount' => 100000,
+        ]);
+        Http::fake(['img.vietqr.io/*' => Http::response('qr')]);
+        $printer = app(WorkOrderPrintService::class);
+        $data = $printer->invoiceData($invoice->workOrder, $invoice);
+        $this->assertSame('1.000.000 đ', $data['amountDue']);
+        $this->assertSame('250.000 đ', $data['outstandingAmount']);
+        $this->assertSame(VietnameseMoney::spell(1000000), $data['amountInWords']);
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), 'amount=250000&'));
+
+        $invoice->paid_amount = 1000000;
+        $data = $printer->invoiceData($invoice->workOrder, $invoice);
+        $html = view('pdf.invoice', $data)->render();
+        $this->assertStringContainsString('Giảm do đổi 100 điểm', $html);
+        $this->assertStringContainsString('Đã thanh toán đủ', $html);
+        $this->assertStringNotContainsString('VietQR', $html);
+        $this->assertStringNotContainsString('hồ sơ bồi thường', $html);
+        $this->assertNull($data['qrDataUri']);
+        Http::assertSentCount(1);
+    }
+
     public function test_invoice_payment_sets_status_and_streams_pdfs(): void
     {
         $this->seed();
@@ -117,8 +147,13 @@ class InvoiceAndStockLedgerTest extends TestCase
         $this->assertStringContainsString('Một triệu không trăm sáu mươi chín nghìn hai trăm đồng', $html);
         $this->assertStringContainsString('Nhớt động cơ Castrol 5W-30', $html);
         $this->assertStringContainsString('Bảo hành phụ tùng 06 tháng', $html);
-        $this->assertStringContainsString('data:image/png;base64,', $html);
-        $this->assertStringContainsString('TT '.$approved->code, $html);
+        $this->assertSame(0.0, $approved->latestInvoice->outstandingAmount());
+        $this->assertStringNotContainsString('alt="VietQR"', $html);
+        $this->assertStringContainsString('Đã thanh toán đủ', $html);
+
+        $partialHtml = view('pdf.invoice', app(WorkOrderPrintService::class)->invoiceData($quoted, $partial))->render();
+        $this->assertStringContainsString('data:image/png;base64,', $partialHtml);
+        $this->assertStringContainsString('TT '.$quoted->code, $partialHtml);
 
         $quotation = view('pdf.quotation', app(WorkOrderPrintService::class)->quotationData($approved))->render();
         $this->assertStringContainsString('Báo giá sửa chữa', $quotation);

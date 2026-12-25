@@ -14,12 +14,14 @@ use App\Messaging\MessageGateway;
 use App\Models\ActivityLog;
 use App\Models\BankTransaction;
 use App\Models\CustomerMessage;
+use App\Models\CustomerWalletTransaction;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Services\BankReconciliationService;
 use App\Services\MessagingService;
+use App\Services\WalletService;
 use App\Services\WorkOrderService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -174,15 +176,68 @@ class RetentionAndBankTest extends TestCase
         $this->assertStringContainsString('đã nhận 500.000 đ', $receipt->body);
         $this->assertStringContainsString('Còn lại: 526.000 đ', $receipt->body);
 
-        // Chuyển thừa: thu đủ phần còn nợ, ghi chú phần dư.
+        $customer = $invoice->workOrder->vehicle->customer;
+        $this->assertDatabaseMissing('customer_wallet_transactions', ['invoice_id' => $invoice->id]);
+        app(WalletService::class)->deposit($customer, 10000, 'Số dư có sẵn');
+
+        // Chuyển thừa: chỉ cộng phần dư một lần dù webhook được gửi lại.
         $second = BankReconciliationService::fakeSepayPayload(600000, 'TT RO-20261019-002 lan 2');
+        $this->postJson(route('webhooks.sepay'), $second, $headers)->assertOk();
         $this->postJson(route('webhooks.sepay'), $second, $headers)->assertOk();
 
         $this->assertSame(PaymentStatus::Paid, $invoice->refresh()->payment_status);
         $over = BankTransaction::query()->where('provider_id', $second['id'])->sole();
         $this->assertSame('526000.00', $over->matched_amount);
         $this->assertStringContainsString('chuyển thừa 74.000 đ', $over->note);
+        $this->assertStringContainsString('đã cộng vào ví', $over->note);
+        $this->assertSame('84000.00', $customer->refresh()->wallet_balance);
+        $credit = CustomerWalletTransaction::where('invoice_id', $invoice->id)->sole();
+        $this->assertSame($customer->id, $credit->customer_id);
+        $this->assertSame('74000.00', $credit->amount);
+        $this->assertSame('84000.00', $credit->balance_after);
+        $this->assertNull($credit->created_by);
+        $this->assertStringContainsString('#'.$over->id, $credit->reason);
         $this->assertSame(2, ActivityLog::query()->where('event', ActivityEvent::PaymentRecorded)->count());
+    }
+
+    public function test_manual_overpayment_credits_the_customer_once(): void
+    {
+        $invoice = $this->unpaidInvoice();
+        $service = app(BankReconciliationService::class);
+        $bank = $service->ingestSepay(BankReconciliationService::fakeSepayPayload(1076000, 'CK'));
+        $actor = $this->user('sa@gara.vn');
+        Livewire::actingAs($actor)->test(ListBankTransactions::class)
+            ->callTableAction('match', $bank, data: ['invoice_id' => $invoice->id])
+            ->assertHasNoTableActionErrors();
+
+        try {
+            $service->matchToInvoice($bank, $invoice, $actor->id);
+            $this->fail('Không được gán lại giao dịch đã xử lý.');
+        } catch (DomainException $e) {
+            $this->assertSame('Giao dịch này đã được xử lý.', $e->getMessage());
+        }
+        $credit = CustomerWalletTransaction::where('invoice_id', $invoice->id)->sole();
+        $this->assertSame($actor->id, $credit->created_by);
+        $this->assertSame('50000.00', $credit->amount);
+        $this->assertSame('1026000.00', $invoice->refresh()->paid_amount);
+    }
+
+    public function test_wallet_failure_rolls_back_invoice_and_bank_match(): void
+    {
+        $invoice = $this->unpaidInvoice();
+        $this->mock(WalletService::class)->shouldReceive('deposit')->once()->andThrow(new DomainException('Lỗi ví'));
+        $service = app(BankReconciliationService::class);
+        $bank = $service->ingestSepay(BankReconciliationService::fakeSepayPayload(1076000, 'CK'));
+        try {
+            $service->matchToInvoice($bank, $invoice);
+            $this->fail('Phải dừng đối soát nếu nạp ví thất bại.');
+        } catch (DomainException $e) {
+            $this->assertSame('Lỗi ví', $e->getMessage());
+        }
+        $this->assertSame('0.00', $invoice->refresh()->paid_amount);
+        $this->assertSame(BankTransactionStatus::Unmatched, $bank->refresh()->status);
+        $this->assertNull($bank->invoice_id);
+        $this->assertDatabaseMissing('customer_wallet_transactions', ['invoice_id' => $invoice->id]);
     }
 
     public function test_unclear_transfers_wait_for_manual_matching(): void
@@ -204,6 +259,7 @@ class RetentionAndBankTest extends TestCase
             ->assertHasNoTableActionErrors();
 
         $this->assertSame(BankTransactionStatus::Matched, $unclear->refresh()->status);
+        $this->assertDatabaseMissing('customer_wallet_transactions', ['invoice_id' => $invoice->id]);
         $this->assertSame(PaymentStatus::Paid, $invoice->refresh()->payment_status);
 
         $this->artisan('garage:simulate-transfer', ['amount' => 50000, 'content' => 'tien khac'])

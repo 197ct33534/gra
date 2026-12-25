@@ -29,6 +29,11 @@ enum WorkOrderStatus: string implements HasLabel
         };
     }
 
+    public function allowsInvoicing(): bool
+    {
+        return in_array($this, [self::CustomerApproved, self::InProgress, self::Qc, self::Completed], true);
+    }
+
     public function getColor(): string
     {
         return match ($this) {

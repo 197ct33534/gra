@@ -47,6 +47,7 @@ use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Actions;
@@ -559,32 +560,14 @@ class WorkOrderResource extends Resource
                 ->suffix('%')
                 ->live(onBlur: true)
                 ->disabled(fn (?WorkOrder $record): bool => $record instanceof WorkOrder && $record->status->stockIsCommitted()),
-            TextInput::make('preview_net')
+            TextEntry::make('preview_net')
                 ->label('Tổng tạm tính')
                 ->visible(fn (): bool => User::currentCanSeeMoney())
-                ->disabled()
-                ->dehydrated(false)
-                ->suffix('đ')
-                ->formatStateUsing(function (?WorkOrder $record, Get $get): string {
-                    if ($record instanceof WorkOrder) {
-                        return self::formatMoney((float) $record->total_parts_amount + (float) $record->total_labor_amount - (float) $record->discount_amount);
-                    }
-
-                    return self::formatMoney(self::summarizeQuote($get)['net']);
-                }),
-            TextInput::make('preview_final')
+                ->state(fn (Get $get): string => VietnameseMoney::format(self::summarizeQuote($get)['net'])),
+            TextEntry::make('preview_final')
                 ->label('Tổng thanh toán')
                 ->visible(fn (): bool => User::currentCanSeeMoney())
-                ->disabled()
-                ->dehydrated(false)
-                ->suffix('đ')
-                ->formatStateUsing(function (?WorkOrder $record, Get $get): string {
-                    if ($record instanceof WorkOrder) {
-                        return self::formatMoney((float) $record->final_amount);
-                    }
-
-                    return self::formatMoney(self::summarizeQuote($get)['final']);
-                }),
+                ->state(fn (Get $get): string => VietnameseMoney::format(self::summarizeQuote($get)['final'])),
         ];
     }
 
@@ -834,11 +817,8 @@ class WorkOrderResource extends Resource
             ->label('Tạo Hóa đơn & Thanh toán')
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('success')
-            ->visible(fn (WorkOrder $record): bool => in_array($record->status, [
-                WorkOrderStatus::CustomerApproved,
-                WorkOrderStatus::InProgress,
-                WorkOrderStatus::Completed,
-            ], true) && self::pendingPayers($record) !== [])
+            ->visible(fn (WorkOrder $record): bool => $record->status->allowsInvoicing()
+                && self::pendingPayers($record) !== [])
             ->schema([
                 Select::make('payer')
                     ->label('Lập hóa đơn cho')
@@ -1466,11 +1446,6 @@ class WorkOrderResource extends Resource
         $final = round($net * (1 + ($vatRate / 100)), 2);
 
         return ['net' => $net, 'final' => $final];
-    }
-
-    public static function formatMoney(float $amount): string
-    {
-        return number_format($amount, 0, ',', '.');
     }
 
     public static function itemTypeValue(mixed $itemType): ?string
