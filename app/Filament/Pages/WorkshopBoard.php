@@ -16,6 +16,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use UnitEnum;
 
 class WorkshopBoard extends Page
@@ -49,6 +50,28 @@ class WorkshopBoard extends Page
         }
 
         return $columns;
+    }
+
+    /**
+     * Số liệu nhanh đầu trang, tính từ chính các xe đang trên bảng.
+     *
+     * @param  array<string, array{label: string, orders: Collection<int, WorkOrder>}>  $board
+     * @return array{cars: int, working: int, today: int, late: int, waiting: int, value: float}
+     */
+    public function getTotals(array $board): array
+    {
+        $orders = collect($board)->flatMap(fn (array $column): array => $column['orders']->all());
+        $timezone = (string) config('garage.timezone');
+        $today = Carbon::now($timezone);
+
+        return [
+            'cars' => $orders->count(),
+            'working' => $board[WorkshopBoardService::IN_PROGRESS]['orders']->count(),
+            'today' => $orders->filter(fn (WorkOrder $order): bool => $order->promised_at?->copy()->timezone($timezone)->isSameDay($today) ?? false)->count(),
+            'late' => $orders->filter(fn (WorkOrder $order): bool => $order->promised_at?->isPast() ?? false)->count(),
+            'waiting' => $board[WorkshopBoardService::WAITING_PARTS]['orders']->count(),
+            'value' => (float) $orders->sum(fn (WorkOrder $order): float => (float) $order->final_amount),
+        ];
     }
 
     public function moveOrder(int $orderId, string $column): void

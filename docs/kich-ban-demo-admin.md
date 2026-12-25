@@ -172,7 +172,7 @@ Kịch bản kể theo **hành trình một chiếc xe** qua gara, khoảng **15
 - Mở sẵn 2 cửa sổ trình duyệt cạnh nhau, cả hai ở **Tiếp nhận → Bảng điều phối xe** (`/admin/workshop-board`). Cửa sổ trái là "máy cố vấn", cửa sổ phải là "màn hình chủ gara / TV xưởng".
 - Bản ghi dùng: lệnh **RO-20261217-0002**, xe **51K-555.22** (Mazda 3, khách Phan Mỹ Linh), đang ở cột **Đang sửa chữa**, **Cầu 1**, hẹn giao 15:30 cùng ngày. Hạng mục: nhớt khách mang theo (0 đ, thợ Đỗ Tuấn), công thay nhớt (thợ Đỗ Tuấn), láng 2 đĩa phanh gia công ngoài (thợ Trần Văn Toàn). Tổng 594.000 đ.
 - Muốn diễn phần thợ thật (khuyến nghị): một **điện thoại thứ hai** (hoặc trình duyệt ẩn danh trên máy khác, KHÔNG dùng chung phiên với máy trình chiếu) đăng nhập **tech4@gara.vn** (Đỗ Tuấn – Kỹ thuật viên phụ, mật khẩu demo trong DatabaseSeeder). Chọn tech4 chứ không phải tech1: tech4 phụ trách "Công thay nhớt" của lệnh này nên trang Chấm công hiện được nút **Chấm hạng mục**; tech1 chỉ có hạng mục gia công ngoài, trang Chấm công của tech1 không hiện dòng hạng mục nào cho lệnh này (chỉ có nút "Bắt đầu cả lệnh"). Mở sẵn trên điện thoại: menu **Xưởng → Việc của tôi**.
-- Trước giờ demo: cho tech4 bấm **Bắt đầu** rồi **Dừng chấm công** một lần để trang Chấm công của chủ gara có số liệu (dữ liệu mẫu hiện chưa có phiên chấm công nào, bảng trống).
+- Dữ liệu mẫu đã có phiên chấm công (2 thợ đang bấm giờ). Muốn có thêm của tech4 thì cho bấm **Bắt đầu** rồi **Dừng chấm công** một lần trước giờ demo.
 - Kiểm tra realtime trước khi khách vào: mở Console trình duyệt gõ `window.Echo.connector.pusher.connection.state` phải ra `connected` (Reverb cổng 8081 phải đang chạy).
 
 **Các bước:**
@@ -184,22 +184,22 @@ Kịch bản kể theo **hành trình một chiếc xe** qua gara, khoảng **15
    > Câu nói gợi ý: "Xe quá giờ hẹn tự đổi sang đỏ, xe đang chờ phụ tùng có nhãn vàng. Anh không cần hỏi ai, xe nào sắp bị khách gọi là thấy ngay."
 4. Bấm biểu tượng **con mắt** trên thẻ 51K-555.22 → khung bên phải mở ra: khách phản ánh, chẩn đoán, từng hạng mục kèm **tên thợ phụ trách** (Đỗ Tuấn, Trần Văn Toàn), tổng tiền, nút **Mở lệnh sửa chữa** và **In Phiếu Giao Việc**. Bấm **Đóng**.
    > Câu nói gợi ý: "Muốn biết ai đang làm hạng mục nào thì bấm vào xe. Việc giao cho thợ nào là gán theo từng hạng mục trong lệnh sửa chữa."
-5. Ở thẻ 51K-555.22, ô **Chưa xếp cầu / Cầu 1** → chỉ cho khách thấy chọn được Cầu 1–6 (không cần đổi).
+5. Chỉ **sơ đồ cầu nâng** phía trên: cầu nào có xe, còn bao lâu tới giờ hẹn, thợ nào đang làm. Kéo một thẻ ở cột **Chờ chẩn đoán** thả vào **Cầu 5** đang trống → xe hiện ngay trên cầu. Bấm **Màn hình xưởng** để cho khách xem chế độ treo TV (bấm lại hoặc Esc để thoát).
    > Câu nói gợi ý: "Đổi cầu ngay trên thẻ, thợ nhìn bảng là biết xe mình nằm đâu."
-6. Ở **cửa sổ trái**, kéo thẻ 51K-555.22 thả vào cột **KCS & Chờ giao xe** (hoặc chọn ô **Chuyển sang… → KCS & Chờ giao xe**) → góc trên hiện thông báo "RO-20261217-0002 → KCS & Chờ giao xe". Bảo khách nhìn **cửa sổ phải**: khoảng 1–2 giây sau thẻ tự nhảy sang cột KCS, không ai bấm tải lại.
+6. Ở **cửa sổ trái**, kéo thẻ 51K-555.22 thả vào cột **KCS & Chờ giao xe** (hoặc chọn ô **Điều phối xe… → KCS & Chờ giao xe**) → góc trên hiện thông báo "RO-20261217-0002 → KCS & Chờ giao xe". Bảo khách nhìn **cửa sổ phải**: khoảng 1–2 giây sau thẻ tự nhảy sang cột KCS, không ai bấm tải lại.
    > Câu nói gợi ý: "Cố vấn ở quầy vừa chuyển xe sang kiểm tra cuối, màn hình của anh ở chỗ khác cũng đổi theo luôn. Nếu mạng chập chờn, bảng vẫn tự làm mới mỗi 30 giây."
 7. (Nếu có điện thoại tech4) Đưa điện thoại cho khách xem **Việc của tôi**: thợ chỉ thấy các xe có hạng mục giao cho mình, biển số, cầu, giờ hẹn (đỏ nếu trễ), tên khách, yêu cầu của khách, danh sách hạng mục của mình, nút **Mở lệnh** và các nút đổi bước **Đang sửa / Chờ phụ tùng / Kiểm tra chất lượng**. Cho thợ bấm **Đang sửa** trên lệnh RO-20261217-0002 → hộp hỏi "Chuyển lệnh sang Đang sửa?" → xác nhận → bảng trên máy chiếu tự đưa xe về cột Đang sửa chữa.
    > Câu nói gợi ý: "Thợ không cần ra bàn cố vấn báo. Làm xong bấm trên điện thoại, văn phòng thấy ngay. Thợ không thấy tiền, và không tự duyệt báo giá được."
-   - Không có điện thoại thợ: dùng lại cửa sổ trái chọn **Chuyển sang… → Đang sửa chữa** để đưa xe về, và nói bằng lời phần của thợ.
+   - Không có điện thoại thợ: dùng lại cửa sổ trái chọn **Điều phối xe… → Đang sửa chữa** để đưa xe về, và nói bằng lời phần của thợ.
 8. Mở **Xưởng → Chấm công** trên máy chiếu → bảng **Chấm công toàn xưởng · 12/2026**: từng thợ, số phiên đã xong, đang làm lệnh nào, tổng giờ trong tháng; bên dưới là **Lịch sử chấm công gần đây**. (Trang này KHÔNG tự cập nhật: nếu thợ vừa bấm Bắt đầu trên điện thoại thì phải tải lại trang.)
    > Câu nói gợi ý: "Thợ bấm bắt đầu, dừng trên điện thoại, cuối tháng anh có giờ công thực tế từng người, từng hạng mục."
-9. (Tuỳ thời gian) Cầm điện thoại chủ gara mở **Bảng điều phối xe** → trên điện thoại chỉ hiện 1 cột, phía trên là thanh tên cột có số xe, chạm tên cột để đổi; mỗi thẻ có ô chọn cầu và ô **Chuyển sang…** to, dễ chạm.
+9. (Tuỳ thời gian) Cầm điện thoại chủ gara mở **Bảng điều phối xe** → trên điện thoại chỉ hiện 1 cột, phía trên là thanh tên cột có số xe, chạm tên cột để đổi; mỗi thẻ có ô **Điều phối xe…** (chuyển bước, xếp cầu) to, dễ chạm.
    > Câu nói gợi ý: "Anh đi ra ngoài vẫn mở điện thoại xem xưởng như ngồi ở văn phòng."
 
 **Nếu vấp:**
 - Cửa sổ phải không tự đổi sau 3 giây: Reverb (cổng 8081) chưa chạy hoặc mất kết nối. Đừng tải lại vội, nói "bảng có cơ chế dự phòng tự làm mới mỗi 30 giây", chờ hoặc bấm F5. Trước buổi demo kiểm tra `window.Echo.connector.pusher.connection.state` = `connected`.
 - Ở khổ 1440x900, cột KCS đã có xe nên thẻ 51K-555.22 sau khi chuyển nằm **dưới mép màn hình** (thẻ xếp theo giờ hẹn). Chuẩn bị cuộn cột phải xuống, hoặc thu phóng trình duyệt 80% cho thấy đủ.
-- Kéo thả cần giữ chuột và thả hẳn vào vùng cột (cột sáng vàng mới thả). Lỡ tay thì dùng ô **Chuyển sang…**.
+- Kéo thả cần giữ chuột và thả hẳn vào vùng cột (cột sáng vàng mới thả). Lỡ tay thì dùng ô **Điều phối xe…**.
 - TUYỆT ĐỐI không chọn **Chờ chẩn đoán / Chờ khách duyệt** cho xe đang sửa: hệ thống sẽ hủy duyệt và nhả kho của lệnh đó.
 - Thông báo xanh chỉ hiện vài giây, nói trong lúc nó còn trên màn hình.
 - Mở khung con mắt có hiệu ứng trượt khoảng nửa giây, đợi khung dừng hẳn rồi mới nói.
@@ -209,8 +209,8 @@ Kịch bản kể theo **hành trình một chiếc xe** qua gara, khoảng **15
 **Câu hỏi khó có thể gặp:**
 - "Thợ có tự chuyển xe sang bước nào cũng được không?" → Không. Thợ chỉ chuyển giữa Đang sửa, Chờ phụ tùng và KCS; chuyển về báo giá/duyệt bị chặn với thông báo "Kỹ thuật viên chỉ chuyển xe giữa Đang sửa, Chờ phụ tùng và KCS. Duyệt báo giá do cố vấn dịch vụ làm." (đã thử).
 - "Thợ có thấy tiền không?" → Không. Theo mã nguồn, tài khoản thợ không thấy tổng tiền trên bảng (thẻ hiện mã lệnh thay cho số tiền); trang Việc của tôi không có số tiền.
-- "Hai xe có bị xếp trùng một cầu không?" → Hiện phần mềm **chưa chặn**: đã thử xếp 51K-555.22 vào Cầu 2 trong khi Mercedes 30E-678.90 đang ở Cầu 2, hệ thống nhận cả hai, không cảnh báo. Người điều phối phải tự để ý.
-- "Nhìn thẻ có biết thợ nào đang làm không?" → Trên thẻ thì chưa có; phải bấm con mắt để xem tên thợ theo từng hạng mục.
+- "Hai xe có bị xếp trùng một cầu không?" → Phần mềm vẫn cho xếp nhưng **cảnh báo đỏ "Trùng cầu"** ngay trên sơ đồ cầu nâng, và ô điều phối ghi rõ cầu nào đang có xe.
+- "Nhìn thẻ có biết thợ nào đang làm không?" → Có: góc dưới thẻ hiện chữ viết tắt tên thợ, **nền xanh là đang bấm giờ**. Rê chuột để xem tên đầy đủ, hoặc bấm con mắt để xem theo từng hạng mục.
 - "Thợ bấm bắt đầu chấm công thì bảng có đổi không?" → Không. Chấm công không đổi bước của xe; chỉ khi thợ bấm Đang sửa / Chờ phụ tùng / Kiểm tra chất lượng thì bảng mới đổi. Trang Chấm công của chủ gara phải tải lại mới thấy phiên mới.
 - "Mất mạng thì sao?" → Bảng tự làm mới mỗi 30 giây khi kênh realtime không chạy; mất mạng hẳn thì không cập nhật được (là trang web).
 - "Có báo cho khách khi xe chuyển sang KCS không?" → Chưa kiểm chứng trong đoạn này, không hứa.
@@ -268,7 +268,7 @@ Kịch bản kể theo **hành trình một chiếc xe** qua gara, khoảng **15
 - *"Khách đến bảo hành thì làm sao?"* → Trên thẻ còn hiệu lực có nút **"Tiếp nhận claim"**: nhập triệu chứng và ODO là hệ thống tạo lệnh bảo hành mới. Điều này xác minh qua mã nguồn và qua việc thấy nút; chưa bấm thử vì sẽ tạo lệnh mới.
 - *"Chuyển khoản có tự khớp với hóa đơn không, hay thu ngân phải nhập tay?"* → Màn "Tiền chuyển khoản" cho thấy khoản tiền đã gán vào hóa đơn. Mã nguồn có cổng nhận giao dịch tự động từ **SePay** (`/webhooks/sepay`), nhưng buổi tập chưa chạy thử với ngân hàng thật. Nên trả lời: "có hỗ trợ kết nối SePay, sẽ cấu hình khi triển khai".
 - *"Sao doanh thu 31,47 triệu mà tiền công cộng phụ tùng chỉ 29,14 triệu, lãi gộp lại tính trên số nào?"* → Doanh thu trên màn này **đã gồm VAT**. Tiền công, phụ tùng và lãi gộp tính **trước VAT**, vì VAT là tiền thu hộ nhà nước. Chênh 2.331.200 đ chính là VAT.
-- *"Lợi nhuận ròng đã trừ tiền mặt bằng, điện nước chưa?"* → Có ô "Chi phí vận hành" và nút "Thêm chi phí vận hành". Trong dữ liệu demo đang để 0 đ nên lợi nhuận ròng hiện đang cao hơn thực tế.
+- *"Lợi nhuận ròng đã trừ tiền mặt bằng, điện nước chưa?"* → Rồi: ô "Chi phí vận hành" đã có mặt bằng, điện nước, dụng cụ mẫu; bấm "Thêm chi phí vận hành" để nhập thêm.
 - *"Hóa đơn điện tử thì sao?"* → Trong danh sách hóa đơn có nút **"Xuất HĐĐT"**, "Tra cứu HĐĐT" và "Gửi link HĐĐT". Buổi tập **chưa bấm xuất thật** (công cụ chạy tập không cho phép) và driver đang ở chế độ ghi log, nên chưa kiểm chứng được kết quả. Chỉ nói "có tính năng, sẽ nối nhà cung cấp HĐĐT khi triển khai".
 - *"Lương cứng thợ để đâu?"* → Nút "Chỉnh" ở mỗi dòng thợ cho nhập lương cứng, phụ cấp, khấu trừ. Dữ liệu demo đang để 0 đ hết.
 

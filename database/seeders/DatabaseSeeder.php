@@ -97,9 +97,8 @@ class DatabaseSeeder extends Seeder
                 $this->scenarioSantafeWaitingParts();
                 $this->scenarioMazdaCustomerPartsAndSubcontract();
 
-                if (config('garage.preview')) {
-                    $this->seedPreviewOperations();
-                }
+                $this->scenarioBusyWorkshop();
+                $this->seedOperations();
                 $this->settleOpeningStock();
                 $this->settleMessages();
             });
@@ -168,7 +167,10 @@ class DatabaseSeeder extends Seeder
     // Nhân sự, danh mục
     // ------------------------------------------------------------------
 
-    private function seedPreviewOperations(): void
+    /**
+     * Lịch hẹn, mua hàng, lương, chi phí: để khách bấm vào menu nào cũng có số liệu.
+     */
+    private function seedOperations(): void
     {
         $advisor = $this->users['sa1']->id;
         $today = Carbon::now(self::TIMEZONE);
@@ -184,35 +186,28 @@ class DatabaseSeeder extends Seeder
                 'vehicle_id' => $vehicle->id,
                 'customer_id' => $vehicle->customer_id,
                 'scheduled_start' => $slot->utc(),
-                'lift_bay' => $bays[($i + 3) % count($bays)],
+                // Lịch đầu tiên đã nhận xe, chưa lên cầu; các lịch sau giữ cầu theo khung giờ.
+                'lift_bay' => $i === 0 ? null : $bays[($i + 3) % count($bays)],
                 'customer_request' => 'Website · '.['Kiểm tra phanh', 'Thay dầu máy', 'Đèn báo động cơ', 'Kiểm tra điều hòa', 'Kiểm tra ắc quy'][$i],
             ], $advisor);
             if ($i === 0) {
-                $appointments->checkIn($appointment, $advisor)->update(['promised_at' => $today->copy()->addHours(3)->utc()]);
+                $appointments->checkIn($appointment, $advisor)->update(['promised_at' => $this->workshopTime(240)->utc(), 'lift_bay' => null]);
             } elseif ($i === 4) {
                 $appointments->cancel($appointment, 'Khách đổi kế hoạch đi công tác.');
             }
         }
 
-        foreach ([WorkOrderStatus::Diagnosing, WorkOrderStatus::CustomerApproved, WorkOrderStatus::Qc] as $i => $status) {
-            $vehicle = Vehicle::query()->where('license_plate', ['62C-145.67', '51K-209.14', '51H-660.18'][$i])->firstOrFail();
-            $order = $this->createOrder($vehicle, 'sa2', $vehicle->current_odo + 50, [['service', 'BD-5K', 1, 'tech1']], [
-                'customer_request' => ['Kiểm tra tiếng ồn khi khởi động', 'Bảo dưỡng trước chuyến đi', 'Kiểm tra sau bảo dưỡng'][$i],
-                'promised_at' => $today->copy()->addHours(2 + $i),
-                'lift_bay' => $bays[($i + 4) % count($bays)],
-                'status' => WorkOrderStatus::Diagnosing,
-            ]);
-            if ($status !== WorkOrderStatus::Diagnosing) {
-                $this->workOrders->approveWorkOrder($order, $this->users['sa2']->id);
-                $order->refresh()->update(['status' => $status]);
-            }
+        // Bản xem thử công khai: không để xe trễ hẹn, rải giờ giao cho tự nhiên.
+        if (config('garage.preview')) {
+            WorkOrder::query()
+                ->where('status', '!=', WorkOrderStatus::Delivered)
+                ->where('promised_at', '<', now()->addMinutes(45)->utc())
+                ->orderBy('id')
+                ->get()
+                ->each(fn (WorkOrder $order, int $index): bool => $order->update([
+                    'promised_at' => $this->workshopTime(75 + $index * 55)->utc(),
+                ]));
         }
-
-        // Giữ các xe đang làm trong hạn ở bản trình diễn, kể cả khi nạp dữ liệu cuối ngày.
-        WorkOrder::query()
-            ->where('status', '!=', WorkOrderStatus::Delivered)
-            ->where('promised_at', '<', $today->copy()->setTime(18, 0)->max($today->copy()->addHours(2))->utc())
-            ->update(['promised_at' => $today->copy()->addDay()->setTime(17, 0)->utc()]);
 
         $supplier = \App\Models\Supplier::create([
             'name' => 'Phụ tùng An Dân', 'code' => 'NCC-AD', 'payment_terms_days' => 30, 'is_active' => true,
@@ -472,6 +467,8 @@ class DatabaseSeeder extends Seeder
             'customer_request' => 'Bảo dưỡng mốc 80k, làm luôn cao su rotuyn lần trước hoãn.',
             'technical_diagnosis' => 'Đến hạn bảo dưỡng lớn; cao su rotuyn cân bằng nứt cả 2 bên.',
             'promised_at' => $this->todayAt(16, 0),
+            // Xong việc, đã hạ cầu ra bãi chờ khách lấy.
+            'lift_bay' => null,
         ]));
         $this->at($today->copy()->addMinutes(20), fn (): array => $this->workOrders->approveWorkOrder($order, $this->users['sa1']->id));
         $this->at($this->pastTime(8, 30, 20), fn (): bool => $order->refresh()->update(['status' => WorkOrderStatus::InProgress]));
@@ -578,6 +575,7 @@ class DatabaseSeeder extends Seeder
     {
         $ranger = $this->vehicle('Nguyễn Văn Tuấn', '0918776655', '60A-912.34', 'Ford', 'Ranger Wildtrak', 2021, 61000);
         $start = Carbon::now(self::TIMEZONE)->subDays(3)->setTime(9, 0);
+        $promisedAt = $this->todayAt(17, 30);
 
         $order = $this->at($start, fn (): WorkOrder => $this->createOrder($ranger, 'sa2', 61250, [
             ['service', 'SON-CUA', 1, 'tech3'],
@@ -598,7 +596,7 @@ class DatabaseSeeder extends Seeder
             'vat_rate' => 0,
             'customer_request' => 'Va quẹt cột bãi xe: móp cửa sau phải, vỡ gương phải. Khách muốn đánh bóng toàn xe luôn.',
             'technical_diagnosis' => 'GĐV PVI đã duyệt: gò sơn cửa sau phải + thay cụm gương. Đánh bóng không thuộc phạm vi bồi thường.',
-            'promised_at' => $this->todayAt(17, 30),
+            'promised_at' => $promisedAt,
         ]));
 
         $this->at($start->copy()->addHours(5), fn (): array => $this->workOrders->approveWorkOrder($order, $this->users['sa2']->id));
@@ -690,6 +688,75 @@ class DatabaseSeeder extends Seeder
 
         $this->at($start->copy()->addMinutes(25), fn (): array => $this->workOrders->approveWorkOrder($order, $this->users['sa1']->id));
         $this->at($start->copy()->addMinutes(40), fn (): bool => $order->refresh()->update(['status' => WorkOrderStatus::InProgress]));
+    }
+
+    // ------------------------------------------------------------------
+    // Xe đang có mặt ở xưởng: đủ mọi bước để bảng điều phối giống một ngày đông khách
+    // ------------------------------------------------------------------
+
+    private function scenarioBusyWorkshop(): void
+    {
+        // [chủ xe, SĐT, biển số, hãng, dòng, đời, ODO], cố vấn, vào xưởng bao nhiêu phút trước, còn bao nhiêu phút tới hẹn
+        // (tính theo giờ làm việc), trạng thái, cầu, khách phản ánh, chẩn đoán, hạng mục, thợ đang bấm giờ (phút trước)
+        $cars = [
+            [['Anh Trọng Nhân', '0908551273', '51L-118.26', 'Honda', 'CR-V', 2023, 21400], 'sa1', 15, 390, WorkOrderStatus::Reception, null,
+                'Đèn báo lỗi động cơ sáng, xe hụt ga khi lên dốc cầu.', null,
+                [['service', 'SCAN-LOI', 1, 'tech2']], null],
+            [['Chị Mai Phương', '0937412086', '61A-778.05', 'Mitsubishi', 'Xpander', 2022, 38900], 'sa2', 55, 330, WorkOrderStatus::Diagnosing, null,
+                'Khoang máy kêu rè rè khi bật điều hòa, chạy nhanh thì hết.', 'Đang nghe từng puly, nghi bi tăng đưa.',
+                [['service', 'KT-TIENGKEU', 1, 'tech4']], null],
+            [['Anh Quang Huy', '0913668240', '51K-902.77', 'Toyota', 'Yaris', 2021, 40150], 'sa1', 140, 450, WorkOrderStatus::Quoted, null,
+                'Đến mốc 40.000 km, bảo dưỡng lớn. Gửi báo giá trước giúp.', 'Bugi mòn, dầu phanh sậm màu, lọc gió bám bụi nhiều.',
+                [['service', 'BD-40K', 1, 'tech1'], ['part', 'CAST-5W30', 4, 'tech1'], ['part', 'LOC-NHOT-VIOS', 1, 'tech1'], ['part', 'LOC-GIO-VIOS', 1, 'tech1'], ['part', 'BUGI-IK20', 4, 'tech2'], ['part', 'DAU-PHANH-DOT4', 1, 'tech1']], null],
+            [['Công ty CP Du lịch Bình Minh', '0906327518', '50E-061.38', 'Ford', 'Everest', 2020, 87600], 'sa2', 165, 105, WorkOrderStatus::InProgress, null,
+                'Bảo dưỡng 20.000 km, điều hòa hàng ghế sau kém lạnh.', 'Dàn lạnh sau bám bụi dày, vệ sinh nội soi.',
+                [['service', 'BD-20K', 1, 'tech2'], ['part', 'CAST-5W30', 8, 'tech2'], ['part', 'LOC-NHOT-RANGER', 1, 'tech2'], ['service', 'VS-DANGIA', 1, 'tech2']], ['tech2', 35]],
+            [['Anh Đăng Khoa', '0979145302', '51G-415.60', 'Toyota', 'Vios', 2019, 91300], 'sa1', 200, 40, WorkOrderStatus::InProgress, 'Cầu 6',
+                'Lái lệch phải, qua ổ gà nghe cộc cộc bên trái.', 'Càng A trái rơ, má phanh trước còn 2 mm.',
+                [['service', 'THAY-CANG-A', 1, 'tech1'], ['part', 'CANG-A-VIOS-L', 1, 'tech1'], ['service', 'TH-PHANH', 1, 'tech1'], ['part', 'MA-PHANH-VIOS', 1, 'tech1']], ['tech1', 50]],
+            [['Anh Tấn Phát', '0918203647', '63C-207.15', 'Ford', 'Ranger Wildtrak', 2022, 45200], 'sa2', 320, 600, WorkOrderStatus::InProgress, null,
+                'Quẹt trụ cổng, vỡ gương phải.', 'Đặt cụm gương ở đại lý, chiều có hàng.',
+                [['part', 'GUONG-P-RANGER', 1, 'tech3', ['item_source' => WorkOrderItemSource::DirectPurchase, 'supplier_info' => 'Phụ tùng Ford chính hãng Phú Mỹ Hưng']], ['service', 'LAP-GUONG', 1, 'tech3']], null],
+            [['Chị Hồng Nhung', '0902784915', '51F-558.73', 'Kia', 'Cerato', 2020, 52700], 'sa1', 230, 65, WorkOrderStatus::Qc, null,
+                'Bảo dưỡng 5.000 km, sáng đề hơi yếu.', 'Ắc quy còn 58%, đã thay bình mới.',
+                [['service', 'BD-5K', 1, 'tech4'], ['part', 'CAST-5W30', 4, 'tech4'], ['part', 'LOC-NHOT-HK', 1, 'tech4'], ['part', 'AC-QUY-55D23L', 1, 'tech2'], ['service', 'THAY-AC-QUY', 1, 'tech2']], null],
+        ];
+
+        foreach ($cars as [$car, $advisor, $arrived, $due, $status, $bay, $request, $diagnosis, $items, $working]) {
+            [$owner, $phone, $plate, $brand, $model, $year, $odo] = $car;
+            $vehicle = $this->vehicle($owner, $phone, $plate, $brand, $model, $year, $odo, str_starts_with($owner, 'Công ty'));
+            $start = $this->workshopTime(-$arrived);
+            // Tính ngoài at(): bên trong, "bây giờ" là lúc xe vào xưởng.
+            $promisedAt = $this->workshopTime($due);
+            $order = $this->at($start, fn (): WorkOrder => $this->createOrder($vehicle, $advisor, $odo + 40, $items, [
+                'status' => $status->stockIsCommitted() ? WorkOrderStatus::Reception : $status,
+                'lift_bay' => $bay,
+                'customer_request' => $request,
+                'technical_diagnosis' => $diagnosis,
+                'promised_at' => $promisedAt,
+            ]));
+
+            if ($status === WorkOrderStatus::Quoted) {
+                app(QuoteApprovalService::class)->ensureToken($order);
+            }
+            if (! $status->stockIsCommitted()) {
+                continue;
+            }
+
+            $this->at($start->copy()->addMinutes(5), fn (): array => $this->workOrders->approveWorkOrder($order, $this->users[$advisor]->id));
+            $this->at($start->copy()->addMinutes(8), fn (): bool => $order->refresh()->update([
+                'status' => WorkOrderStatus::InProgress,
+                'needs_restock' => $plate === '63C-207.15',
+            ]));
+            if ($status !== WorkOrderStatus::InProgress) {
+                $this->at($this->workshopTime(-20), fn (): bool => $order->refresh()->update(['status' => $status]));
+            }
+            if ($working !== null) {
+                [$technician, $minutes] = $working;
+                $item = $order->items()->where('item_type', WorkOrderItemType::Service)->where('technician_id', $this->users[$technician]->id)->first();
+                $this->at($this->workshopTime(-$minutes), fn () => app(TimeClockService::class)->start($this->users[$technician], $order->refresh(), $item?->id));
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -785,17 +852,15 @@ class DatabaseSeeder extends Seeder
 
         $this->at($at->copy()->addMinutes(30), fn (): array => $this->workOrders->approveWorkOrder($order, $sa->id));
         $this->at($at->copy()->addHour(), fn (): bool => $order->refresh()->update(['status' => WorkOrderStatus::InProgress]));
-        if (config('garage.preview')) {
-            $clock = app(TimeClockService::class);
-            $cursor = $at->copy()->addHour();
-            foreach ($order->items()->with(['technician', 'service'])->where('item_type', WorkOrderItemType::Service)->get() as $item) {
-                if (! $item->technician || ! $item->is_approved || $item->source() === WorkOrderItemSource::Subcontract) {
-                    continue;
-                }
-                $this->at($cursor->copy(), fn () => $clock->start($item->technician, $order->refresh(), $item->id));
-                $cursor->addMinutes(max(10, (int) ($item->service->standard_time_minutes * $item->quantity) + ($item->id % 3 - 1) * 5));
-                $this->at($cursor->copy(), fn () => $clock->stop($item->technician));
+        $clock = app(TimeClockService::class);
+        $cursor = $at->copy()->addHour();
+        foreach ($order->items()->with(['technician', 'service'])->where('item_type', WorkOrderItemType::Service)->get() as $item) {
+            if (! $item->technician || ! $item->is_approved || $item->source() === WorkOrderItemSource::Subcontract) {
+                continue;
             }
+            $this->at($cursor->copy(), fn () => $clock->start($item->technician, $order->refresh(), $item->id));
+            $cursor->addMinutes(max(10, (int) ($item->service->standard_time_minutes * $item->quantity) + ($item->id % 3 - 1) * 5));
+            $this->at($cursor->copy(), fn () => $clock->stop($item->technician));
         }
         $this->at($at->copy()->setTime(16, 10), fn () => $this->workOrders->issueInvoice($order->refresh(), $method, (float) $order->final_amount));
         $this->at($at->copy()->setTime(16, 40), fn (): array => $this->workOrders->completeDelivery($order->refresh(), $sa->id));
@@ -818,7 +883,7 @@ class DatabaseSeeder extends Seeder
             $attributes,
         );
 
-        if (config('garage.preview') && ! isset($attributes['lift_bay'])) {
+        if (config('garage.preview') && ! array_key_exists('lift_bay', $attributes)) {
             $bays = config('garage.lift_bays');
             $attributes['lift_bay'] = $bays[$vehicle->id % count($bays)];
         }
@@ -897,6 +962,43 @@ class DatabaseSeeder extends Seeder
     private function todayAt(int $hour, int $minute): Carbon
     {
         return Carbon::now(self::TIMEZONE)->setTime($hour, $minute);
+    }
+
+    /**
+     * Mốc cách hiện tại $minutes phút theo giờ làm việc 7:30–18:00 (âm = quá khứ), để nạp dữ liệu
+     * lúc nào cũng không có xe vào xưởng hay hẹn giao giữa đêm.
+     */
+    private function workshopTime(int $minutes): Carbon
+    {
+        $now = Carbon::now(self::TIMEZONE);
+        $open = fn (Carbon $day): Carbon => $day->copy()->setTime(7, 30);
+        $close = fn (Carbon $day): Carbon => $day->copy()->setTime(18, 0);
+
+        if ($minutes >= 0) {
+            $cursor = $now->copy()->max($open($now));
+            if ($cursor->gte($close($cursor))) {
+                $cursor = $open($cursor->addDay());
+            }
+            while (($left = (int) $cursor->diffInMinutes($close($cursor))) < $minutes) {
+                $minutes -= $left;
+                $cursor = $open($cursor->copy()->addDay());
+            }
+
+            // Cố vấn hẹn giờ tròn 15 phút.
+            return $cursor->addMinutes($minutes)->ceilMinutes(15)->min($close($cursor));
+        }
+
+        $minutes = -$minutes;
+        $cursor = $now->copy()->min($close($now));
+        if ($cursor->lte($open($cursor))) {
+            $cursor = $close($cursor->subDay());
+        }
+        while (($left = (int) $open($cursor)->diffInMinutes($cursor)) < $minutes) {
+            $minutes -= $left;
+            $cursor = $close($cursor->copy()->subDay());
+        }
+
+        return $cursor->subMinutes($minutes);
     }
 
     private function partId(string $sku): int

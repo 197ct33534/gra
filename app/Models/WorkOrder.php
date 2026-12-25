@@ -148,6 +148,11 @@ class WorkOrder extends Model implements HasMedia
         return $this->hasMany(WarrantyCard::class);
     }
 
+    public function openTimeLogs(): HasMany
+    {
+        return $this->hasMany(TechnicianTimeLog::class)->whereNull('ended_at');
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);

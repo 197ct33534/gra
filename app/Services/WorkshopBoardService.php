@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WorkOrder;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -58,7 +59,7 @@ class WorkshopBoardService
     {
         $orders = WorkOrder::query()
             ->where('status', '!=', WorkOrderStatus::Delivered)
-            ->with(['vehicle.customer', 'serviceAdvisor'])
+            ->with(['vehicle.customer', 'serviceAdvisor', 'items.service', 'items.technician', 'openTimeLogs.technician'])
             ->withCount(['items as approved_items_count' => fn ($query) => $query->where('is_approved', true)])
             ->orderByRaw('promised_at is null')
             ->orderBy('promised_at')
@@ -74,6 +75,23 @@ class WorkshopBoardService
         }
 
         return $board;
+    }
+
+    /**
+     * Xe đang ở từng cầu nâng, đủ mọi cầu kể cả cầu trống. Hơn một xe trong một cầu nghĩa là xếp trùng.
+     *
+     * @param  array<string, Collection<int, WorkOrder>>  $board
+     * @return array<string, SupportCollection<int, WorkOrder>>
+     */
+    public static function liftMap(array $board): array
+    {
+        $byBay = collect($board)->flatMap(fn (Collection $orders): array => $orders->all())
+            ->filter(fn (WorkOrder $order): bool => filled($order->lift_bay))
+            ->groupBy('lift_bay');
+
+        return collect(config('garage.lift_bays', []))
+            ->mapWithKeys(fn (string $bay): array => [$bay => $byBay->get($bay, collect())])
+            ->all();
     }
 
     /**

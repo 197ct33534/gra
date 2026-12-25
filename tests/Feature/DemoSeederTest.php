@@ -6,13 +6,18 @@ use App\Enums\InvoicePayer;
 use App\Enums\PaymentStatus;
 use App\Enums\WorkOrderItemSource;
 use App\Enums\WorkOrderStatus;
+use App\Models\Appointment;
 use App\Models\Invoice;
+use App\Models\OperatingExpense;
 use App\Models\Part;
+use App\Models\PurchaseOrder;
 use App\Models\StockTransaction;
+use App\Models\TechnicianTimeLog;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleRecommendation;
 use App\Models\WorkOrder;
+use App\Services\WorkshopBoardService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -29,7 +34,7 @@ class DemoSeederTest extends TestCase
     {
         parent::setUp();
 
-        if ($this->name() === 'test_preview_has_no_overdue_vehicles_on_the_board') {
+        if (str_starts_with($this->name(), 'test_preview_')) {
             config(['garage.preview' => true]);
         }
 
@@ -140,6 +145,56 @@ class DemoSeederTest extends TestCase
         $this->assertSame(0, WorkOrder::query()->where('created_at', '>', now())->count());
         $this->assertSame(0, Invoice::query()->where('created_at', '>', now()->addDay())->count());
         $this->assertGreaterThanOrEqual(12, Invoice::query()->where('payment_status', PaymentStatus::Paid)->where('created_at', '>=', now()->subDays(40))->count());
+    }
+
+    public function test_board_looks_like_a_busy_workshop(): void
+    {
+        $this->assertBusyWorkshop();
+        $this->assertTrue(
+            WorkOrder::query()->where('status', '!=', WorkOrderStatus::Delivered)->where('promised_at', '<', now()->utc())->exists(),
+            'Cần ít nhất một xe trễ hẹn để trình diễn cảnh báo.',
+        );
+
+        // 18:00 ngày 21/10: xe bảo hiểm hẹn 17:30 hôm nay, không phải 3 ngày trước.
+        $this->assertSame('2026-10-21 17:30', $this->vehicle('60A-912.34')->workOrders()->sole()->promised_at->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d H:i'));
+        $this->assertTrue($this->vehicle('51G-415.60')->workOrders()->sole()->promised_at->isFuture());
+    }
+
+    public function test_preview_board_looks_like_a_busy_workshop(): void
+    {
+        $this->assertBusyWorkshop();
+    }
+
+    public function test_menus_shown_to_visitors_are_not_empty(): void
+    {
+        $this->assertGreaterThanOrEqual(4, Appointment::query()->count());
+        $this->assertTrue(PurchaseOrder::query()->exists());
+        $this->assertTrue(OperatingExpense::query()->exists());
+        $this->assertTrue(TechnicianTimeLog::query()->whereNotNull('ended_at')->exists());
+    }
+
+    private function assertBusyWorkshop(): void
+    {
+        $board = app(WorkshopBoardService::class)->board();
+        $orders = collect($board)->flatten(1);
+
+        foreach ($board as $column => $cars) {
+            $this->assertGreaterThanOrEqual(2, $cars->count(), "Cột {$column} quá vắng.");
+        }
+        $this->assertGreaterThanOrEqual(12, $orders->count());
+        $this->assertLessThanOrEqual(16, $orders->count());
+
+        $bays = $orders->pluck('lift_bay')->filter();
+        $this->assertSame($bays->unique()->count(), $bays->count(), 'Hai xe bị xếp trùng một cầu.');
+        $this->assertGreaterThanOrEqual(5, $bays->count());
+
+        $this->assertGreaterThanOrEqual(8, $orders->map(fn (WorkOrder $order): ?string => $order->promised_at?->format('Y-m-d H:i'))->unique()->count(), 'Giờ hẹn giống nhau quá nhiều.');
+        foreach ($orders as $order) {
+            $this->assertTrue($order->created_at->lte(now()), $order->code);
+            $hour = $order->promised_at->copy()->timezone('Asia/Ho_Chi_Minh')->format('H:i');
+            $this->assertTrue($hour >= '07:30' && $hour <= '18:00', "{$order->code} hẹn giao lúc {$hour}.");
+        }
+        $this->assertGreaterThanOrEqual(2, TechnicianTimeLog::query()->open()->count(), 'Cần có thợ đang bấm giờ.');
     }
 
     public function test_key_demo_pages_open_for_the_owner(): void
