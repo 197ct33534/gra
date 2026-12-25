@@ -1,5 +1,33 @@
 # Bàn giao admin Trung Nghĩa
 
+## Bổ sung dữ liệu hằng ngày cho bản dùng thử
+
+Chỉ bật trên database demo riêng đã có tài khoản quản trị. Sao lưu trước lần đầu. Lệnh `garage:demo-activity` thêm dữ liệu vào database đang dùng, không gọi `db:seed`. Không chạy lệnh nạp lại ở các mục bên dưới trên server đang cho khách dùng thử vì seeder đó xóa dữ liệu.
+
+Không cần thay đổi `GARAGE_PREVIEW` hay giao diện công khai. Đặt các biến sau trong môi trường của cả ứng dụng và scheduler, tắt webhook bàn giao.
+
+```dotenv
+GARAGE_DEMO_ACTIVITY=true
+GARAGE_MESSAGING_DRIVER=log
+GARAGE_EINVOICE_DRIVER=log
+GARAGE_WEBHOOK_DELIVERED_URL=
+```
+
+Sau khi triển khai mã mới, chạy trong thư mục ứng dụng trên server demo.
+
+```sh
+php artisan config:cache
+php artisan migrate --force
+php artisan garage:demo-activity --initialize
+php artisan schedule:list
+```
+
+Lần đầu dựng 365 ngày lịch sử. Lệnh bổ sung danh mục thiếu và hồ sơ nhân viên mẫu với mật khẩu ngẫu nhiên, giữ nguyên các tài khoản hiện có. Những lần sau giữ mốc trong bảng `demo_activity_state`, thêm bốn lịch mỗi ngày cho 14 ngày tiếp theo, xử lý các lịch mẫu chưa bị chỉnh sửa sau 90 phút và bổ sung xe khi xưởng dưới 20 xe. Lịch đặt thủ công không thuộc danh sách này. Lệnh cũ trên bảng điều phối vẫn giữ nguyên cho người dùng thao tác. Tác vụ bù tối đa 14 ngày mới khi server bị gián đoạn.
+
+Đảm bảo `php artisan schedule:run` chạy mỗi phút. Docker Compose của dự án có sẵn dịch vụ `scheduler`. Khi cập nhật mã và biến môi trường cần dựng lại cả `app` và `scheduler` với cùng database. Trên máy phát triển có thể dùng `php artisan schedule:work`. Lệnh demo chạy đầu mỗi giờ. Muốn dừng, đặt `GARAGE_DEMO_ACTIVITY=false`, cập nhật cache cấu hình và khởi động lại scheduler. Dữ liệu đã tạo vẫn còn.
+
+## Bản demo cũ trên cổng 8139
+
 Dữ liệu trên cổng 8139 là dữ liệu mẫu dùng để trình diễn. Dùng một SQLite riêng cho buổi demo. Seeder xóa mọi bảng nghiệp vụ của kết nối được chọn trước khi dựng lại dữ liệu. Chỉ chạy lệnh nạp lại trong cửa sổ PowerShell đã thiết lập đúng kết nối dưới đây.
 
 ## Chạy hoặc làm mới bản demo trên máy này

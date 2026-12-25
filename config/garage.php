@@ -13,6 +13,7 @@ foreach ($picked ?: ['maintenance', 'repair', 'bodywork'] as $key) {
 
 return [
     'preview' => env('GARAGE_PREVIEW', false),
+    'demo_activity' => env('GARAGE_DEMO_ACTIVITY', false),
     // Mật khẩu chung của tài khoản demo khi chạy db:seed. Bắt buộc (từ 12 ký tự) nếu trang không chạy ở localhost.
     'demo_password' => env('GARAGE_DEMO_PASSWORD'),
     // File chứa các bản xem thử theo tên gara (App\Support\DemoGarage). Để trống = storage/app/demo-gara.json.
