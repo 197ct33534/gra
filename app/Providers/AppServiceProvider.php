@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\EInvoice\EInvoiceGateway;
 use App\EInvoice\LogEInvoiceGateway;
 use App\EInvoice\UnconfiguredEInvoiceGateway;
+use App\Filament\Support\ProtectedDelete;
 use App\Messaging\LogMessageGateway;
 use App\Messaging\MessageGateway;
 use App\Messaging\UnconfiguredMessageGateway;
@@ -18,6 +19,7 @@ use App\Observers\CatalogPriceObserver;
 use App\Observers\InvoiceObserver;
 use App\Observers\WorkOrderItemObserver;
 use App\Observers\WorkOrderObserver;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
@@ -54,9 +56,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \Filament\Forms\Components\DateTimePicker::configureUsing(function ($picker): void {
+        DateTimePicker::configureUsing(function ($picker): void {
             $picker->native(false)->displayFormat(fn () => $picker->hasTime() ? 'd/m/Y H:i' : 'd/m/Y');
         });
+
+        ProtectedDelete::register();
 
         // Đặt ở đây (không phải bootstrap/app.php) vì lúc cấu hình middleware .env chưa được nạp.
         $trustedProxies = config('app.trusted_proxies');

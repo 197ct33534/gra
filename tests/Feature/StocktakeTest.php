@@ -6,6 +6,8 @@ use App\Enums\StocktakeStatus;
 use App\Enums\StockTransactionType;
 use App\Filament\Resources\Parts\Pages\CreatePart;
 use App\Filament\Resources\Stocktakes\Pages\EditStocktake;
+use App\Filament\Resources\Stocktakes\Pages\ViewStocktake;
+use App\Filament\Resources\Stocktakes\StocktakeResource;
 use App\Models\Branch;
 use App\Models\Part;
 use App\Models\Stocktake;
@@ -63,6 +65,74 @@ class StocktakeTest extends TestCase
         Livewire::test(CreatePart::class)->fillForm($data + ['branch_id' => $other->id])
             ->call('create')->assertHasNoFormErrors();
         $this->assertDatabaseHas('parts', ['sku' => 'QA-SKU', 'branch_id' => $other->id]);
+    }
+
+    public function test_applying_from_edit_page_leaves_the_locked_form(): void
+    {
+        $stocktake = $this->countedStocktake();
+
+        Livewire::test(EditStocktake::class, ['record' => $stocktake->id])
+            ->callAction('applyStocktake')
+            ->assertRedirect(StocktakeResource::getUrl('view', ['record' => $stocktake]));
+
+        $this->assertSame(StocktakeStatus::Applied, $stocktake->fresh()->status);
+    }
+
+    public function test_canceling_from_edit_page_leaves_the_locked_form(): void
+    {
+        $stocktake = $this->countedStocktake();
+
+        Livewire::test(EditStocktake::class, ['record' => $stocktake->id])
+            ->callAction('cancelStocktake')
+            ->assertRedirect(StocktakeResource::getUrl('view', ['record' => $stocktake]));
+    }
+
+    public function test_start_counting_on_edit_page_hides_its_button_and_stays(): void
+    {
+        $stocktake = $this->countedStocktake();
+
+        Livewire::test(EditStocktake::class, ['record' => $stocktake->id])
+            ->callAction('startCounting')
+            ->assertNoRedirect()
+            ->assertActionHidden('startCounting')
+            ->assertActionVisible('applyStocktake');
+    }
+
+    public function test_rejected_apply_stays_on_edit_page(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $stocktake = app(InventoryService::class)->createStocktake($admin->id);
+
+        Livewire::test(EditStocktake::class, ['record' => $stocktake->id])
+            ->callAction('applyStocktake')
+            ->assertNoRedirect()
+            ->assertActionVisible('applyStocktake');
+    }
+
+    public function test_view_page_shows_applied_state_immediately(): void
+    {
+        $stocktake = $this->countedStocktake();
+
+        Livewire::test(ViewStocktake::class, ['record' => $stocktake->id])
+            ->callAction('applyStocktake')
+            ->assertSee(StocktakeStatus::Applied->getLabel())
+            ->assertActionHidden('applyStocktake')
+            ->assertActionHidden('cancelStocktake');
+    }
+
+    private function countedStocktake(): Stocktake
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@gara.vn')->firstOrFail();
+        $this->actingAs($admin);
+        $stocktake = app(InventoryService::class)->createStocktake($admin->id);
+        foreach ($stocktake->items as $item) {
+            $item->update(['counted_quantity' => $item->system_quantity]);
+        }
+
+        return $stocktake;
     }
 
     public function test_create_stocktake_snapshots_all_parts(): void

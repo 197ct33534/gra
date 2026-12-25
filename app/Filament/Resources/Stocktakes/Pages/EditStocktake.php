@@ -12,10 +12,20 @@ class EditStocktake extends EditRecord
 
     protected function getHeaderActions(): array
     {
+        // Service cập nhật một bản ghi khác (đã khóa) nên phải nạp lại; phiếu đã chốt thì rời trang sửa.
+        $refresh = function (): void {
+            /** @var Stocktake $record */
+            $record = $this->getRecord()->refresh();
+
+            if (! $record->status->canEditCounts()) {
+                $this->redirect(StocktakeResource::getUrl('view', ['record' => $record]));
+            }
+        };
+
         return [
-            StocktakeResource::startCountingAction(),
-            StocktakeResource::applyAction(),
-            StocktakeResource::cancelAction(),
+            StocktakeResource::startCountingAction()->after($refresh),
+            StocktakeResource::applyAction()->after($refresh),
+            StocktakeResource::cancelAction()->after($refresh),
         ];
     }
 
