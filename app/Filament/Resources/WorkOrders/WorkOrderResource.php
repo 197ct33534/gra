@@ -57,6 +57,7 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -114,6 +115,9 @@ class WorkOrderResource extends Resource
     {
         return $schema
             ->components([
+                View::make('filament.partials.order-summary')
+                    ->visible(fn (?WorkOrder $record): bool => $record?->exists === true)
+                    ->columnSpanFull(),
                 Tabs::make('Lệnh sửa chữa')
                     ->columnSpanFull()
                     ->tabs([
@@ -360,6 +364,7 @@ class WorkOrderResource extends Resource
     {
         return [
             Repeater::make('items')
+                ->extraAttributes(['class' => 'garage-quote-items'])
                 ->label('Hạng mục')
                 ->relationship('workOrderItems')
                 ->schema([

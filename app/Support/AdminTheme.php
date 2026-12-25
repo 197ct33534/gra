@@ -11,10 +11,10 @@ namespace App\Support;
  */
 final class AdminTheme
 {
-    public const DEFAULT = 'blue';
+    public const DEFAULT = 'navy';
 
-    /** Trang đăng nhập có cột thương hiệu màu đỏ nên luôn dùng bộ này. */
-    public const LOGIN = 'red';
+    /** Màu trang đăng nhập trước khi đọc tùy chọn cá nhân. */
+    public const LOGIN = 'navy';
 
     private const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 
@@ -40,11 +40,11 @@ final class AdminTheme
                 'sidebar' => 'light',
             ],
             'navy' => [
-                'label' => 'Menu xanh đậm',
-                'description' => 'Menu tối, nội dung sáng',
+                'label' => 'Xanh đêm',
+                'description' => 'Menu xanh đêm, điểm nhấn xanh điện',
                 'primary' => self::BLUE,
                 'gray' => self::SLATE,
-                'canvas' => '#f5f7fa',
+                'canvas' => '#eff4fb',
                 'panel' => '#ffffff',
                 'sidebar' => 'dark',
             ],

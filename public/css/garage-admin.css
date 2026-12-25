@@ -1,0 +1,123 @@
+/* Keep the selected Filament palette and dark-mode tokens on the content surfaces. */
+.fi-panel-admin {
+    --garage-elevation: 0 1px 3px #0a21480a, 0 6px 21px #0b315707;
+    --garage-banner: radial-gradient(ellipse at 85% 120%,var(--primary-600),transparent 65%),linear-gradient(118deg,#081931,#102e59);
+}
+.garage-brand {
+    display:inline-flex; align-items:center; gap:12px; color:var(--gv-ink);
+    font-size:1.16rem; font-weight:850; font-style:italic; letter-spacing:-.045em; line-height:1.1;
+}
+.garage-brand i {
+    display:block; flex:none; width:6px; height:21px; transform:skew(-21deg); background:var(--primary-500);
+    margin:0 11px; box-shadow:-9px 0 var(--primary-700),9px 0 var(--primary-300);
+}
+.fi-body .fi-sidebar-item-btn { border-radius:10px; transition:background-color .16s ease }
+.fi-body .fi-sidebar-group-label { font-size:.74rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase }
+.fi-body .fi-sidebar-nav { row-gap:1.3rem }
+.fi-body .fi-sidebar-item-label { font-weight:550 }
+.fi-body .fi-topbar { box-shadow:0 1px 0 var(--gv-line) }
+.fi-body .fi-btn { border-radius:.65rem; font-weight:650 }
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined) {
+    background-image:linear-gradient(115deg,var(--primary-600),var(--primary-700));
+    color:white; box-shadow:0 4px 12px color-mix(in srgb,var(--primary-700) 18%,transparent);
+}
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined):hover { background-image:none }
+html[data-admin-theme=navy] .fi-body .fi-sidebar {
+    background:linear-gradient(170deg,#102b53,#07182f 50%,#0a2245);
+    border-color:#0b2243; scrollbar-color:#335178 transparent;
+}
+html[data-admin-theme=navy] .fi-body .fi-sidebar-header { background:#102b53; border-color:#234168 }
+html[data-admin-theme=navy] .fi-sidebar .fi-sidebar-group-label { color:#93b5df }
+html[data-admin-theme=navy] .fi-sidebar .fi-sidebar-item-label { color:#e0ebfa }
+html[data-admin-theme=navy] .fi-sidebar .fi-sidebar-item-icon { color:#8eafe0 }
+html[data-admin-theme=navy] .fi-sidebar-item-btn:hover { background-color:#193965 }
+html[data-admin-theme=navy] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    color:#fff; background:linear-gradient(115deg,#1465e1,#1850bc); box-shadow:inset 3px 0 #61d3ff,0 4px 14px #030e2733;
+}
+html[data-admin-theme=navy] .fi-sidebar .fi-active .fi-sidebar-item-btn :is(.fi-sidebar-item-label,.fi-sidebar-item-icon),
+html[data-admin-theme=navy] .fi-sidebar .garage-brand { color:#fff }
+.fi-body :is(.fi-wi-stats-overview-stat,.fi-ta-ctn,.fi-sc-tabs,.fi-section:not(.fi-section-not-contained):not(.fi-aside)) {
+    border-radius:16px; box-shadow:var(--garage-elevation),0 0 0 1px var(--gv-line);
+}
+.fi-body .fi-ta-header-cell { background:var(--gv-pick-soft); color:var(--gv-accent) }
+.fi-body .fi-ta-header-cell-label { color:var(--gv-accent); font-weight:700 }
+.fi-body .fi-tabs-item.fi-active { color:var(--gv-accent); background:var(--gv-pick-soft); box-shadow:inset 0 -2px var(--gv-pick) }
+.fi-body .fi-fo-field-label-content { font-weight:620 }
+.fi-body .garage-quote-items .fi-fo-repeater-item-header { background:var(--gv-pick-soft); color:var(--gv-accent); border-radius:12px 12px 0 0 }
+.fi-body .garage-quote-items .fi-fo-repeater-item-header-label { color:var(--gv-accent); font-weight:700 }
+.fi-body[data-garage-dashboard] .fi-header {
+    background:var(--garage-banner); color:white; border-radius:20px; padding:1.6rem 1.8rem;
+    position:relative; isolation:isolate; box-shadow:0 9px 24px #102f6017; overflow:hidden;
+}
+.fi-body[data-garage-dashboard] .fi-header::before, .garage-order::before {
+    content:""; position:absolute; pointer-events:none; inset:0 0 0 31%; z-index:-1;
+    background:repeating-linear-gradient(-61deg,transparent 0 60px,#d3ecff16 61px 62px,transparent 63px 90px);
+}
+.fi-body[data-garage-dashboard] .fi-header-heading { color:#fff; font-weight:780 }
+.fi-body[data-garage-dashboard] .fi-header-subheading { color:#d7e6ff; font-size:.925rem }
+.fi-body[data-garage-dashboard] .fi-header .fi-btn.fi-color-primary { background:#fff; color:#0c3882; box-shadow:none }
+.fi-body[data-garage-dashboard] .fi-header .fi-btn.fi-color-primary .fi-icon { color:#105fd5 }
+.fi-body[data-garage-dashboard] .fi-header .fi-btn:not(.fi-color-primary) { background:#0b244fa6; color:white; box-shadow:inset 0 0 0 1px #ffffff60 }
+.fi-body[data-garage-dashboard] .fi-header .fi-btn:hover { filter:brightness(.92) }
+.fi-body .fi-wi-stats-overview-stat { padding:1.15rem 1.25rem }
+.fi-body .fi-wi-stats-overview-stat-label { color:var(--gv-ink-2); font-weight:640 }
+.fi-body .fi-wi-stats-overview-stat-value { color:var(--gv-ink); font-weight:770; letter-spacing:-.04em; font-variant-numeric:tabular-nums }
+.fi-body .fi-wi-stats-overview-stat-label-ctn .fi-icon {
+    width:2.15rem; height:2.15rem; padding:.42rem; background:var(--gv-pick-soft); color:var(--gv-accent); border-radius:.7rem; flex:none;
+}
+.fi-body .fi-wi-stats-overview-stat:has(.fi-color-success) .fi-wi-stats-overview-stat-label-ctn .fi-icon { color:var(--gv-ok); background:color-mix(in srgb,var(--gv-ok) 11%,transparent) }
+.fi-body .fi-wi-stats-overview-stat:has(.fi-color-warning) .fi-wi-stats-overview-stat-label-ctn .fi-icon { color:var(--gv-warn); background:color-mix(in srgb,var(--gv-warn) 11%,transparent) }
+.fi-body .fi-wi-stats-overview-stat:has(.fi-color-danger) .fi-wi-stats-overview-stat-label-ctn .fi-icon { color:var(--gv-danger); background:color-mix(in srgb,var(--gv-danger) 11%,transparent) }
+.fi-body .fi-wi-stats-overview-stat-description.fi-color-warning { color:var(--gv-warn) }
+.fi-body .fi-wi-stats-overview-stat-description.fi-color-success { color:var(--gv-ok) }
+.fi-body .fi-wi-stats-overview-stat-description.fi-color-danger { color:var(--gv-danger) }
+.garage-order, .garage-vehicle { display:flex; align-items:center; gap:1.25rem; flex-wrap:wrap }
+.garage-order {
+    background:var(--garage-banner); padding:1.15rem 1.6rem; border-radius:18px; color:white;
+    position:relative; overflow:hidden; isolation:isolate; justify-content:space-between;
+}
+.garage-vehicle img { width:clamp(7rem,12vw,12rem); height:auto; filter:drop-shadow(0 5px 5px #05173470) }
+.garage-order small { display:block; font-size:.84rem; font-weight:550; color:#daeaff; margin-block:.22rem }
+.garage-order strong { font-weight:800; font-size:clamp(1.25rem,1.75vw,1.7rem); letter-spacing:-.03em; font-variant-numeric:tabular-nums }
+.garage-order-total { text-align:right }
+.garage-state { display:inline-flex; align-items:center; gap:.5rem; color:#fff; font-size:.9rem; font-weight:680; background:#07162e88; border:1px solid #ffffff40; border-radius:20px; padding:.38rem .82rem }
+.garage-state::before { content:""; width:.5rem; height:.5rem; background:#ffc55b; border-radius:50% }
+.garage-state.is-approved { color:#94ffd5; background:#023a3c; border-color:#63f3bc70 }
+.garage-state.is-approved::before { background:#4bfab6 }
+.garage-state.is-declined { background:#802335 }
+.garage-state.is-declined::before { background:#ffb9bf }
+@media(max-width:790px){
+    .fi-body[data-garage-dashboard] .fi-header, .garage-order { padding:1.15rem }
+    .garage-vehicle { width:100%; gap:1rem }
+    .garage-order { gap:.8rem }
+    .garage-order small { font-size:.76rem }
+    .garage-order strong { font-size:1.15rem }
+    .garage-order-total { text-align:left }
+    .garage-state { font-size:.8rem }
+}
+@media(min-width:1300px){
+    .fi-body[data-garage-dashboard] .fi-header { padding-block:2rem; min-height:158px }
+    html[data-admin-theme=navy] .fi-body[data-garage-dashboard] .fi-header::after {
+        content:""; position:absolute; pointer-events:none; z-index:-1;
+        inset:0 41% 0 35%; background:url('../images/garage-sedan.webp') center/contain no-repeat;
+    }
+    html[data-admin-theme=navy] .fi-body[data-garage-dashboard] .fi-header > div:first-child { max-width:34% }
+}
+/* Secondary actions in dense work-order headers. */
+.fi-body .fi-header .fi-btn.fi-color-warning { --action-ink:var(--gv-warn) }
+.fi-body .fi-header .fi-btn.fi-color-danger { --action-ink:var(--gv-danger) }
+.fi-body .fi-header .fi-btn.fi-color-success { --action-ink:var(--gv-ok) }
+.fi-body .fi-header .fi-btn:is(.fi-color-danger,.fi-color-success,.fi-color-warning):not(.fi-outlined) {
+    background:color-mix(in srgb,var(--action-ink) 9%,var(--gv-panel));
+    color:var(--action-ink);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--action-ink) 23%,transparent);
+}
+.fi-body .fi-header .fi-btn:is(.fi-color-danger,.fi-color-success,.fi-color-warning) .fi-icon { color:currentColor }
+.fi-body .fi-header .fi-btn:is(.fi-color-danger,.fi-color-success,.fi-color-warning):not(.fi-outlined):hover {
+    background:color-mix(in srgb,var(--action-ink) 16%,var(--gv-panel));
+}
+.fi-body .garage-quote-items .fi-fo-repeater-item-header-label { white-space:normal; text-overflow:clip; overflow-wrap:anywhere }
+@media(max-width:760px){
+    .fi-body .fi-sc-tabs:has(.garage-quote-items) > .fi-tabs { flex-wrap:wrap; gap:.25rem }
+    .fi-body .fi-sc-tabs:has(.garage-quote-items) > .fi-tabs .fi-tabs-item { white-space:normal; font-size:.8rem }
+}

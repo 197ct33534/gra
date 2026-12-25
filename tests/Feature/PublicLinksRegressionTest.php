@@ -72,14 +72,20 @@ class PublicLinksRegressionTest extends TestCase
 
         $this->post(route('public.quote.reject', $token), ['reason' => 'Giá cao quá'])->assertRedirect();
         $this->assertSame(WorkOrderStatus::Diagnosing, $order->refresh()->status);
+        $this->get(route('public.quote.show', $token))->assertOk()
+            ->assertSee('Đã từ chối')->assertDontSee('Đồng ý sửa chữa');
 
         // Cố vấn báo giá lại (giảm giá) và gửi lại đúng link cũ.
         $order->update(['status' => WorkOrderStatus::Quoted]);
         $this->assertNull($order->refresh()->quote_rejected_at);
+        $this->get(route('public.quote.show', $token))->assertOk()
+            ->assertSee('Chờ bạn xác nhận')->assertSee('Đồng ý sửa chữa')->assertSee('Từ chối báo giá');
 
         $this->post(route('public.quote.approve', $token))->assertRedirect(route('public.quote.show', $token));
         $this->assertSame(WorkOrderStatus::CustomerApproved, $order->refresh()->status);
         $this->assertSame('remote_link', $order->quote_approved_via);
+        $this->get(route('public.quote.show', $token))->assertOk()
+            ->assertSee('Khách đã duyệt')->assertSee('Đã xác nhận lúc')->assertDontSee('Đồng ý sửa chữa');
     }
 
     public function test_online_booking_recognises_existing_car_and_customer_typed_any_way(): void

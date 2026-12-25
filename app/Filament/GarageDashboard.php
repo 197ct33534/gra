@@ -17,6 +17,8 @@ class GarageDashboard extends Dashboard
 {
     protected static ?string $slug = 'dashboard';
 
+    protected array $extraBodyAttributes = ['data-garage-dashboard' => 'true'];
+
     /** Lời chào theo giờ trong ngày, gọi theo tên (phần trước " - " trong tên nhân viên). */
     public function getHeading(): string
     {

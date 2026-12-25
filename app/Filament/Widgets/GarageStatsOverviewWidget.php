@@ -57,28 +57,37 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
         $late = app(\App\Services\GarageAlertService::class)->lateWorkOrdersQuery()->count();
 
         return [
-            Stat::make('Doanh thu hôm nay', $this->money((float) $paid))->description('Đã thu trên hóa đơn hôm nay'),
+            Stat::make('Doanh thu hôm nay', $this->money((float) $paid))
+                ->icon(Heroicon::OutlinedBanknotes)
+                ->description('Đã thu trên hóa đơn hôm nay'),
             Stat::make('Doanh thu tháng này', $this->money($monthRevenue))
+                ->icon(Heroicon::OutlinedChartBar)
                 ->description('Đã thu trong tháng')
-                ->descriptionIcon(Heroicon::OutlinedBanknotes)
                 ->chart($this->monthSparkline())
                 ->chartColor('success')
                 ->color('success'),
             Stat::make('Xe đang tại xưởng', (string) $workshopCount)
+                ->icon(Heroicon::OutlinedTruck)
                 ->description('Đang chẩn đoán, sửa hoặc kiểm tra')
-                ->descriptionIcon(Heroicon::OutlinedTruck)
                 ->color('warning')
                 ->extraAttributes(['data-tour' => 'workshop-count']),
-            Stat::make('Tiếp nhận hôm nay', $received)->description('Lệnh sửa chữa mới'),
-            Stat::make('Công nợ bảo hiểm', $this->money((float) $insurance))->description('Chờ bảo hiểm thanh toán'),
-            Stat::make('Lệnh trễ hẹn', $late)->description('Quá giờ giao xe')->color($late ? 'danger' : 'gray'),
+            Stat::make('Tiếp nhận hôm nay', $received)
+                ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                ->description('Lệnh sửa chữa mới'),
+            Stat::make('Công nợ bảo hiểm', $this->money((float) $insurance))
+                ->icon(Heroicon::OutlinedShieldCheck)
+                ->description('Chờ bảo hiểm thanh toán'),
+            Stat::make('Lệnh trễ hẹn', $late)
+                ->icon(Heroicon::OutlinedClock)
+                ->description('Quá giờ giao xe')
+                ->color($late ? 'danger' : 'gray'),
             Stat::make('Phụ tùng sắp hết', (string) $lowStockCount)
+                ->icon(Heroicon::OutlinedCube)
                 ->description($lowStockCount > 0 ? 'Cần nhập thêm hàng' : 'Tồn kho ổn định')
-                ->descriptionIcon(Heroicon::OutlinedCube)
                 ->color($lowStockCount > 0 ? 'danger' : 'success'),
             Stat::make('Công nợ khách chưa trả', $this->money($debt))
+                ->icon(Heroicon::OutlinedWallet)
                 ->description($debt > 0 ? 'Còn phải thu trên hóa đơn' : 'Không còn công nợ')
-                ->descriptionIcon(Heroicon::OutlinedExclamationTriangle)
                 ->color($debt > 0 ? 'warning' : 'gray'),
         ];
     }
