@@ -320,7 +320,8 @@ class MessagingService
         $customer = $vehicle->customer;
         $due = $vehicle->predictedServiceDate();
         $nextOdo = $vehicle->next_service_odo;
-        $car = trim($vehicle->license_plate.' ('.trim($vehicle->brand.' '.$vehicle->model).')');
+        $name = Vehicle::nameOf($vehicle, false);
+        $car = $vehicle->license_plate.($name !== '' ? ' ('.$name.')' : '');
         $when = $vehicle->isMaintenanceDue() ? 'đã đến hạn bảo dưỡng' : 'sắp đến hạn bảo dưỡng';
         $milestones = collect([
             $nextOdo !== null ? 'mốc '.number_format($nextOdo, 0, ',', '.').' km' : null,

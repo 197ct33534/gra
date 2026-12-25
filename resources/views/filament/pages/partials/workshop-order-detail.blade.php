@@ -3,7 +3,7 @@
     <div style="display: grid; gap: 14px; font-size: 14px;">
         <div>
             <div style="font-size: 26px; font-weight: 800; letter-spacing: 1px;">{{ $order->vehicle?->license_plate }}</div>
-            <div style="font-weight: 600;">{{ trim(($order->vehicle?->brand ?? '').' '.($order->vehicle?->model ?? '').' '.($order->vehicle?->year ?? '')) }}</div>
+            <div style="font-weight: 600;">{{ \App\Models\Vehicle::nameOf($order->vehicle) ?: \App\Services\QuickReceptionService::UNKNOWN }}</div>
             <div style="opacity: .7;">ODO nhận xe: {{ number_format((int) $order->reception_odo, 0, ',', '.') }} km</div>
         </div>
 

@@ -8,6 +8,7 @@ use App\Enums\WorkOrderItemType;
 use App\Models\Invoice;
 use App\Models\Part;
 use App\Models\Service;
+use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
 use App\Support\BodyInspection;
@@ -109,7 +110,7 @@ class WorkOrderPrintService
             'garage' => ['name' => config('garage.name'), 'hotline' => config('garage.hotline')],
             'workOrder' => $workOrder,
             'licensePlate' => $vehicle?->license_plate ?? '—',
-            'vehicleName' => trim(($vehicle?->brand ?? '').' '.($vehicle?->model ?? '').' '.($vehicle?->year ?? '')),
+            'vehicleName' => Vehicle::nameOf($vehicle),
             'odo' => number_format((int) $workOrder->reception_odo, 0, ',', '.').' km',
             'promisedAt' => $workOrder->promised_at?->timezone(config('garage.timezone'))->format('H:i — d/m/Y'),
             'lines' => $lines,

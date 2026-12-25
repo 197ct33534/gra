@@ -1,7 +1,7 @@
 @php
     $site = \App\Support\Showroom::data();
     $vehicle = $order->vehicle;
-    $vehicleName = trim(implode(' ', array_filter([$vehicle?->brand, $vehicle?->model, $vehicle?->year])));
+    $vehicleName = \App\Models\Vehicle::nameOf($vehicle);
     $scoreLabels = [1 => 'Rất tệ', 2 => 'Chưa ổn', 3 => 'Tạm được', 4 => 'Hài lòng', 5 => 'Rất hài lòng'];
     $given = (int) $order->feedback_score;
 @endphp

@@ -40,7 +40,7 @@
                         <tr wire:key="due-{{ $row['vehicle']->id }}">
                             <td>
                                 <div class="cc-plate">{{ $row['vehicle']->license_plate }}</div>
-                                <div class="cc-muted">{{ trim($row['vehicle']->brand.' '.$row['vehicle']->model) }} · {{ number_format($row['vehicle']->current_odo, 0, ',', '.') }} km</div>
+                                <div class="cc-muted">{{ \App\Models\Vehicle::nameOf($row['vehicle'], false) ?: \App\Services\QuickReceptionService::UNKNOWN }} · {{ number_format($row['vehicle']->current_odo, 0, ',', '.') }} km</div>
                                 {{-- Điện thoại: các cột Khách / Tình trạng / Dự kiến bị ẩn nên ghi gọn ở đây. --}}
                                 <div class="phone-only">
                                     <span style="color:{{ $row['status'] === 'overdue' ? 'var(--gv-danger)' : 'color-mix(in srgb, var(--gv-warn) 85%, var(--gv-ink))' }};font-weight:600">{{ $row['status'] === 'overdue' ? 'Quá hạn' : 'Sắp đến hạn' }}</span>@if ($row['due']) · {{ $row['due'] }}@endif

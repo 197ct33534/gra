@@ -5,7 +5,7 @@
     }
     $tz = $garage['timezone'] ?? 'Asia/Ho_Chi_Minh';
     $vehicle = $order->vehicle;
-    $vehicleName = trim(implode(' ', array_filter([$vehicle?->brand, $vehicle?->model, $vehicle?->year])));
+    $vehicleName = \App\Models\Vehicle::nameOf($vehicle);
     $stepCount = count($timeline);
     $doneCount = collect($timeline)->where('done', true)->count();
     $onTrack = collect($timeline)->contains('current', true);

@@ -123,7 +123,7 @@
                         <div class="wb-top">
                             <div>
                                 <span class="wb-plate">{{ $vehicle?->license_plate ?? '—' }}</span>
-                                <div class="wb-model">{{ trim(($vehicle?->brand ?? '').' '.($vehicle?->model ?? '')) }}</div>
+                                <div class="wb-model">{{ \App\Models\Vehicle::nameOf($vehicle, false) ?: \App\Services\QuickReceptionService::UNKNOWN }}</div>
                                 <div class="wb-code">{{ $order->code }}</div>
                             </div>
                             <x-filament::icon-button

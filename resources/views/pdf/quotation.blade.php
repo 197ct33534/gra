@@ -46,7 +46,7 @@
             <td>Biển số xe</td>
             <td>{{ $workOrder->vehicle?->license_plate ?? '—' }}</td>
             <td>Dòng xe / Hãng</td>
-            <td>{{ trim(($workOrder->vehicle?->brand ?? '').' '.($workOrder->vehicle?->model ?? '').' '.($workOrder->vehicle?->year ?? '')) }}</td>
+            <td>{{ \App\Models\Vehicle::nameOf($workOrder->vehicle) ?: '—' }}</td>
         </tr>
         <tr>
             <td>Số ODO lúc nhận</td>

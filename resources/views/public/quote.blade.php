@@ -5,7 +5,7 @@
     }
     $tz = $garage['timezone'] ?? 'Asia/Ho_Chi_Minh';
     $vehicle = $order->vehicle;
-    $vehicleName = trim(implode(' ', array_filter([$vehicle?->brand, $vehicle?->model, $vehicle?->year])));
+    $vehicleName = \App\Models\Vehicle::nameOf($vehicle);
     $approved = $order->items->where('is_approved', true);
     $groups = [
         'Phụ tùng' => $approved->filter(fn ($item) => $item->item_type === \App\Enums\WorkOrderItemType::Part),

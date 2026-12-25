@@ -15,7 +15,7 @@
     <table width="100%" cellspacing="0" cellpadding="4">
         <tr><td width="35%">Mã thẻ</td><td><strong>{{ $card->code }}</strong></td></tr>
         <tr><td>Khách hàng</td><td>{{ $card->customer?->name }} — {{ $card->customer?->phone }}</td></tr>
-        <tr><td>Xe</td><td>{{ $card->vehicle?->license_plate }} ({{ $card->vehicle?->brand }} {{ $card->vehicle?->model }})</td></tr>
+        <tr><td>Xe</td><td>{{ $card->vehicle?->license_plate }}@if ($vehicleName = \App\Models\Vehicle::nameOf($card->vehicle, false)) ({{ $vehicleName }})@endif</td></tr>
         <tr><td>Hạng mục</td><td>{{ $card->item_name }}</td></tr>
         <tr><td>Lệnh gốc</td><td>{{ $card->workOrder?->code }}</td></tr>
         <tr><td>Bắt đầu</td><td>{{ $card->starts_at?->format('d/m/Y') }} @if($card->start_odo) / {{ number_format($card->start_odo, 0, ',', '.') }} km @endif</td></tr>

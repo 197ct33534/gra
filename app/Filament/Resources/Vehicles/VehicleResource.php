@@ -11,6 +11,7 @@ use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\Customer;
 use App\Models\Vehicle;
+use App\Services\QuickReceptionService;
 use BackedEnum;
 use Closure;
 use Filament\Actions\BulkActionGroup;
@@ -238,7 +239,7 @@ class VehicleResource extends Resource
             TextColumn::make('brand')
                 ->label('Hãng / Dòng xe')
                 ->visibleFrom('md')
-                ->formatStateUsing(fn (Vehicle $record): string => "{$record->brand} {$record->model}"),
+                ->formatStateUsing(fn (Vehicle $record): string => Vehicle::nameOf($record, false) ?: QuickReceptionService::UNKNOWN),
         ];
 
         if ($includeCustomer) {
@@ -265,7 +266,7 @@ class VehicleResource extends Resource
     public static function phoneSummary(Vehicle $record, bool $includeCustomer): Htmlable
     {
         return PhoneTable::summary([
-            trim("{$record->brand} {$record->model}"),
+            Vehicle::nameOf($record, false),
             $includeCustomer ? $record->customer?->name : null,
             $record->current_odo !== null ? number_format((int) $record->current_odo, 0, ',', '.').' km' : null,
         ]);

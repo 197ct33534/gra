@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkOrderStatus;
+use App\Services\QuickReceptionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -56,6 +57,17 @@ class Vehicle extends Model implements HasMedia
             'service_interval_km' => 'integer',
             'service_interval_months' => 'integer',
         ];
+    }
+
+    /**
+     * Tên xe để hiển thị / in, bỏ phần chưa biết (xe tiếp nhận nhanh hoặc đặt lịch web lưu "Chưa rõ").
+     * Trả về chuỗi rỗng nếu chưa biết gì. Nhận cả object thường vì trang demo không dùng model.
+     */
+    public static function nameOf(?object $vehicle, bool $withYear = true): string
+    {
+        return collect([$vehicle?->brand, $vehicle?->model, $withYear ? $vehicle?->year : null])
+            ->filter(fn (mixed $part): bool => filled($part) && $part !== QuickReceptionService::UNKNOWN)
+            ->implode(' ');
     }
 
     public function registerMediaCollections(): void

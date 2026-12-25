@@ -288,7 +288,7 @@ class QuickReception extends Page
         $timezone = (string) config('garage.timezone');
         $last = $vehicle->latestVisit();
         $lines = [
-            '<div style="font-weight:700">'.e(trim($vehicle->brand.' '.$vehicle->model.' '.($vehicle->year ?? ''))).' · '.e($vehicle->customer?->name ?? '').' · '.e($vehicle->customer?->phone ?? '').'</div>',
+            '<div style="font-weight:700">'.e(Vehicle::nameOf($vehicle) ?: QuickReceptionService::UNKNOWN).' · '.e($vehicle->customer?->name ?? '').' · '.e($vehicle->customer?->phone ?? '').'</div>',
         ];
 
         if ($last instanceof WorkOrder) {
