@@ -23,6 +23,8 @@ class VehiclesRelationManager extends RelationManager
 
     protected static ?string $title = 'Xe';
 
+    protected static ?string $modelLabel = 'xe';
+
     protected static string|BackedEnum|null $icon = Heroicon::OutlinedTruck;
 
     public function form(Schema $schema): Schema

@@ -10,14 +10,19 @@ use App\Filament\Resources\Customers\Pages\CreateCustomer;
 use App\Filament\Resources\Customers\Pages\EditCustomer;
 use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Filament\Resources\Customers\Pages\ViewCustomer;
+use App\Filament\Resources\Customers\RelationManagers\LoyaltyTransactionsRelationManager;
 use App\Filament\Resources\Customers\RelationManagers\VehiclesRelationManager;
+use App\Filament\Resources\Customers\RelationManagers\WalletTransactionsRelationManager;
 use App\Filament\Resources\Vehicles\RelationManagers\WorkOrdersRelationManager;
 use App\Filament\Support\PhoneTable;
+use App\Helpers\LicensePlateHelper;
 use App\Models\Customer;
 use App\Models\User;
+use App\Services\QuickReceptionService;
 use App\Services\WalletService;
 use App\Support\VietnameseMoney;
 use BackedEnum;
+use Closure;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -37,6 +42,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class CustomerResource extends Resource
@@ -70,8 +76,17 @@ class CustomerResource extends Resource
                     ->tel()
                     ->required()
                     ->maxLength(20)
-                    ->unique(ignoreRecord: true)
-                    ->regex('/^(0|\+84)(3|5|7|8|9)\d{8}$/')
+                    // Số chép từ Zalo hay có dấu cách hoặc +84: quy về một dạng rồi mới kiểm tra và lưu, để một số chỉ có một khách.
+                    ->mutateStateForValidationUsing(fn (?string $state): string => QuickReceptionService::cleanPhone($state))
+                    ->dehydrateStateUsing(fn (?string $state): string => QuickReceptionService::cleanPhone($state))
+                    ->regex('/^0(3|5|7|8|9)\d{8}$/')
+                    ->rule(fn (?Customer $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                        $existing = QuickReceptionService::findCustomer((string) $value, exceptId: $record?->id);
+
+                        if ($existing instanceof Customer) {
+                            $fail('Số này đã có khách: '.$existing->name.'.');
+                        }
+                    })
                     ->validationMessages([
                         'regex' => 'Số điện thoại phải là số di động Việt Nam, ví dụ 0901234567.',
                     ]),
@@ -84,6 +99,7 @@ class CustomerResource extends Resource
                     ->label('Loại khách')
                     ->options(CustomerType::class)
                     ->required()
+                    ->live()
                     ->native(false),
                 Textarea::make('address')
                     ->label('Địa chỉ')
@@ -110,15 +126,15 @@ class CustomerResource extends Resource
                     ->numeric()
                     ->disabled()
                     ->dehydrated(false)
-                    ->visibleOn('edit'),
+                    ->visibleOn(['edit', 'view']),
                 TextInput::make('loyalty_tier')
                     ->label('Hạng thành viên')
                     ->disabled()
                     ->dehydrated(false)
-                    ->formatStateUsing(fn ($state): string => $state instanceof LoyaltyTier
-                        ? $state->getLabel()
-                        : (string) ($state ?? 'Thành viên'))
-                    ->visibleOn('edit'),
+                    ->formatStateUsing(fn (mixed $state): string => ($state instanceof LoyaltyTier
+                        ? $state
+                        : LoyaltyTier::tryFrom((string) $state) ?? LoyaltyTier::Member)->getLabel())
+                    ->visibleOn(['edit', 'view']),
                 TextInput::make('wallet_balance')
                     ->label('Số dư ví trả trước')
                     ->disabled()
@@ -149,14 +165,18 @@ class CustomerResource extends Resource
             ->columns([
                 TextColumn::make('name')
                     ->label('Họ tên')
-                    ->searchable()
+                    // Khách ở quầy hay đọc biển số; số điện thoại nhận cả dấu cách và +84.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $query): Builder => LicensePlateHelper::applyCustomerSearch($query, $search)
+                        ->when(LicensePlateHelper::clean($search) !== '', fn (Builder $query): Builder => $query->orWhereHas(
+                            'vehicles',
+                            fn (Builder $query): Builder => $query->whereRaw(LicensePlateHelper::cleanedColumnSql('license_plate').' like ?', ['%'.LicensePlateHelper::clean($search).'%']),
+                        ))))
                     ->sortable()
                     // Điện thoại: các cột SĐT / loại khách / số xe / hạng / ví bị ẩn nên ghi gọn dưới tên.
                     ->description(fn (Customer $record): Htmlable => self::phoneSummary($record)),
                 TextColumn::make('phone')
                     ->label('Số điện thoại')
-                    ->visibleFrom('md')
-                    ->searchable(),
+                    ->visibleFrom('md'),
                 TextColumn::make('customer_type')
                     ->label('Loại khách')
                     ->visibleFrom('md')
@@ -202,7 +222,7 @@ class CustomerResource extends Resource
             ]))
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->modalDescription('Xe của các khách được chọn cũng bị xóa theo. Khách đã có lệnh sửa chữa hoặc giao dịch thì được giữ lại.'),
                 ]),
             ])
             ->defaultSort('name');
@@ -227,6 +247,8 @@ class CustomerResource extends Resource
         return [
             VehiclesRelationManager::class,
             WorkOrdersRelationManager::class,
+            WalletTransactionsRelationManager::class,
+            LoyaltyTransactionsRelationManager::class,
         ];
     }
 

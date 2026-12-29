@@ -6,6 +6,7 @@ use App\Enums\CustomerType;
 use App\Enums\LoyaltyTier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Customer extends Model
 {
@@ -48,7 +49,7 @@ class Customer extends Model
         ];
     }
 
-    public function workOrders(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    public function workOrders(): HasManyThrough
     {
         return $this->hasManyThrough(WorkOrder::class, Vehicle::class);
     }
@@ -95,7 +96,8 @@ class Customer extends Model
             return $contract->effectiveCreditLimit();
         }
 
-        return $this->credit_limit !== null ? (float) $this->credit_limit : null;
+        // Hạn mức riêng chỉ dành cho doanh nghiệp; khách cá nhân không thấy ô này trên hồ sơ.
+        return $this->customer_type === CustomerType::Company && $this->credit_limit !== null ? (float) $this->credit_limit : null;
     }
 
     protected static function booted(): void
@@ -104,6 +106,11 @@ class Customer extends Model
             if ($customer->messaging_opt_in && $customer->messaging_opt_in_at === null) {
                 $customer->messaging_opt_in_at = now();
                 $customer->messaging_opt_in_source ??= 'manual';
+            }
+
+            if ($customer->isDirty('customer_type') && $customer->customer_type === CustomerType::Individual) {
+                $customer->credit_limit = null;
+                $customer->payment_terms_days = 0;
             }
 
             if (! $customer->messaging_opt_in) {

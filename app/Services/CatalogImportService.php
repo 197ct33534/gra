@@ -10,6 +10,7 @@ use App\Support\CsvSpreadsheet;
 use App\Support\VietnameseMoney;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CatalogImportService
 {
@@ -39,14 +40,18 @@ class CatalogImportService
                     throw new DomainException('SĐT không hợp lệ: '.$phone);
                 }
 
-                $type = $this->parseCustomerType($row['customer_type'] ?? 'individual');
-                $payload = [
-                    'name' => $name,
-                    'email' => filled($row['email'] ?? null) ? trim((string) $row['email']) : null,
-                    'address' => filled($row['address'] ?? null) ? trim((string) $row['address']) : null,
-                    'customer_type' => $type,
-                    'tax_code' => filled($row['tax_code'] ?? null) ? trim((string) $row['tax_code']) : null,
-                ];
+                // Chỉ ghi những ô có dữ liệu: cột thiếu hoặc để trống không được xóa thông tin đang có của khách.
+                $payload = ['name' => $name];
+
+                foreach (['email', 'address', 'tax_code'] as $field) {
+                    if (filled($row[$field] ?? null)) {
+                        $payload[$field] = trim((string) $row[$field]);
+                    }
+                }
+
+                if (filled($row['customer_type'] ?? null)) {
+                    $payload['customer_type'] = $this->parseCustomerType((string) $row['customer_type']);
+                }
 
                 if (array_key_exists('credit_limit', $row) && trim((string) $row['credit_limit']) !== '') {
                     $payload['credit_limit'] = VietnameseMoney::parse($row['credit_limit']);
@@ -56,7 +61,7 @@ class CatalogImportService
                     $payload['payment_terms_days'] = max(0, (int) $row['payment_terms_days']);
                 }
 
-                $existing = Customer::query()->where('phone', $phone)->first();
+                $existing = QuickReceptionService::findCustomer($phone);
 
                 if ($existing instanceof Customer) {
                     $existing->fill($payload);
@@ -64,6 +69,7 @@ class CatalogImportService
                     $updated++;
                 } else {
                     Customer::query()->create([
+                        'customer_type' => CustomerType::Individual,
                         ...$payload,
                         'phone' => $phone,
                         'payment_terms_days' => $payload['payment_terms_days'] ?? 0,
@@ -208,12 +214,18 @@ class CatalogImportService
             $phone = '0'.substr($phone, 3);
         }
 
+        // Excel coi số điện thoại là con số nên bỏ mất số 0 đầu.
+        if (preg_match('/^[35789]\d{8}$/', $phone) === 1) {
+            $phone = '0'.$phone;
+        }
+
         return $phone;
     }
 
     private function parseCustomerType(string $raw): CustomerType
     {
-        $normalized = str_replace([' ', '-'], '_', mb_strtolower(trim($raw)));
+        // Nhận cả chữ có dấu như trên màn hình: "Doanh nghiệp", "Cá nhân", "Công ty".
+        $normalized = str_replace([' ', '-'], '_', mb_strtolower(Str::ascii(trim($raw))));
 
         return match (true) {
             in_array($normalized, ['company', 'doanh_nghiep', 'dn', 'cty', 'cong_ty'], true) => CustomerType::Company,

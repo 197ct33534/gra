@@ -60,12 +60,12 @@ class WorkOrdersRelationManager extends RelationManager
                     ->badge()
                     ->formatStateUsing(fn (WorkOrderStatus $state): string => $state->getLabel())
                     ->color(fn (WorkOrderStatus $state): string => $state->getColor()),
-                TextColumn::make('invoices.invoice_number')->label('Hóa đơn')->listWithLineBreaks()
+                TextColumn::make('invoices.invoice_number')->label('Hóa đơn')->listWithLineBreaks()->visibleFrom('md')
                     ->visible(fn () => User::currentCanSeeMoney())->placeholder('—'),
-                TextColumn::make('debt')->label('Còn nợ')
+                TextColumn::make('debt')->label('Còn nợ')->visibleFrom('md')
                     ->visible(fn () => User::currentCanSeeMoney())
                     ->state(fn (WorkOrder $record) => VietnameseMoney::format($record->invoices->sum(fn ($invoice) => $invoice->outstandingAmount()))),
-                TextColumn::make('issuedWarranties.code')->label('Bảo hành')->limitList(1)->expandableLimitedList()->listWithLineBreaks()->placeholder('—'),
+                TextColumn::make('issuedWarranties.code')->label('Bảo hành')->visibleFrom('md')->limitList(1)->expandableLimitedList()->listWithLineBreaks()->placeholder('—'),
                 TextColumn::make('serviceAdvisor.name')->toggleable(isToggledHiddenByDefault: true)
                     ->label('Cố vấn phụ trách')
                     ->visibleFrom('md'),
@@ -96,14 +96,20 @@ class WorkOrdersRelationManager extends RelationManager
     }
 
     /**
-     * Dòng phụ dưới mã RO, chỉ hiện trên điện thoại: ngày tiếp nhận · ODO · tổng tiền (chỉ người được xem tiền) · cố vấn.
+     * Dòng phụ dưới mã RO, chỉ hiện trên điện thoại: ngày tiếp nhận · ODO · tổng tiền, hóa đơn, còn nợ (chỉ người được xem tiền) · cố vấn.
      */
     public static function phoneSummary(WorkOrder $record): Htmlable
     {
+        $debt = (float) $record->invoices->sum(fn ($invoice): float => $invoice->outstandingAmount());
+
         return PhoneTable::summary([
             $record->created_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
             $record->reception_odo !== null ? number_format((int) $record->reception_odo, 0, ',', '.').' km' : null,
             User::currentCanSeeMoney() ? new HtmlString('<b>'.e(VietnameseMoney::format($record->final_amount)).'</b>') : null,
+            User::currentCanSeeMoney() ? $record->invoices->pluck('invoice_number')->implode(', ') : null,
+            User::currentCanSeeMoney() && $debt > 0
+                ? new HtmlString('<span style="color:var(--gv-danger);font-weight:600">'.e('Còn nợ '.VietnameseMoney::format($debt)).'</span>')
+                : null,
             $record->serviceAdvisor?->name,
         ]);
     }

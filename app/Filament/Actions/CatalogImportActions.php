@@ -31,7 +31,7 @@ final class CatalogImportActions
                         '0912345678',
                         'a@example.com',
                         'Q7, TP.HCM',
-                        'individual',
+                        'Cá nhân',
                         '',
                         '',
                         '0',
@@ -47,7 +47,7 @@ final class CatalogImportActions
             ->icon(Heroicon::OutlinedArrowUpTray)
             ->color('primary')
             ->modalHeading('Import khách hàng từ CSV/Excel')
-            ->modalDescription('Xuất Excel → Lưu dưới dạng CSV UTF-8. Khớp theo số điện thoại (tạo mới hoặc cập nhật).')
+            ->modalDescription('Xuất Excel → Lưu dưới dạng CSV UTF-8. Khớp theo số điện thoại (tạo mới hoặc cập nhật). Ô để trống không xóa thông tin đang có.')
             ->form([
                 FileUpload::make('file')
                     ->label('File CSV')

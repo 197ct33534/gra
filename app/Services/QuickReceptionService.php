@@ -54,7 +54,7 @@ class QuickReceptionService
     /**
      * Tìm khách theo số điện thoại, kể cả hồ sơ cũ còn lưu dạng "+84..." hoặc "84...".
      */
-    public static function findCustomer(?string $phone): ?Customer
+    public static function findCustomer(?string $phone, ?int $exceptId = null): ?Customer
     {
         $clean = self::cleanPhone($phone);
 
@@ -67,6 +67,7 @@ class QuickReceptionService
 
         return Customer::query()
             ->whereIn('phone', $candidates)
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
             ->orderByRaw('case when phone = ? then 0 else 1 end', [$clean])
             ->orderBy('id')
             ->first();
