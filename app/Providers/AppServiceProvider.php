@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Database\ImmediateSQLiteConnection;
 use App\EInvoice\EInvoiceGateway;
 use App\EInvoice\LogEInvoiceGateway;
 use App\EInvoice\UnconfiguredEInvoiceGateway;
@@ -21,6 +22,7 @@ use App\Observers\WorkOrderItemObserver;
 use App\Observers\WorkOrderObserver;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Support\Facades\FilamentTimezone;
+use Illuminate\Database\Connection;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        Connection::resolverFor('sqlite', fn (mixed $pdo, string $database, string $prefix, array $config): ImmediateSQLiteConnection => new ImmediateSQLiteConnection($pdo, $database, $prefix, $config));
+
         $this->app->bind(MessageGateway::class, function (): MessageGateway {
             $driver = (string) config('garage.messaging.driver', 'log');
 

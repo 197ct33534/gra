@@ -41,7 +41,8 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Người lưu sau xếp hàng chờ thay vì lỗi "database is locked" (PHP dưới 8.4: xem App\Database\ImmediateSQLiteConnection).
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [
