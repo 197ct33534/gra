@@ -67,7 +67,7 @@ class InsuranceReceivableWidget extends StatsOverviewWidget
         return Invoice::query()
             ->forPayer(InvoicePayer::Insurance)
             ->outstanding()
-            ->get(['id', 'payer_name', 'total_amount', 'paid_amount', 'created_at']);
+            ->get(['id', 'payer_name', 'total_amount', 'loyalty_discount_amount', 'credited_amount', 'paid_amount', 'created_at']);
     }
 
     public static function canView(): bool

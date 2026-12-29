@@ -24,7 +24,7 @@ class AccountingExportService
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, [
-                'Ngày', 'Số HĐ', 'RO', 'Khách/Payer', 'Loại payer', 'Trước VAT', 'VAT', 'Tổng', 'Đã thu', 'Loyalty', 'Còn nợ', 'TT',
+                'Ngày', 'Số HĐ', 'RO', 'Khách/Payer', 'Loại payer', 'Trước VAT', 'VAT', 'Tổng', 'Đã thu', 'Loyalty', 'Điều chỉnh giảm', 'Còn nợ', 'TT',
             ]);
 
             foreach ($invoices as $invoice) {
@@ -39,6 +39,7 @@ class AccountingExportService
                     (int) round((float) $invoice->total_amount),
                     (int) round((float) $invoice->paid_amount),
                     (int) round((float) $invoice->loyalty_discount_amount),
+                    (int) round((float) $invoice->credited_amount),
                     (int) round($invoice->outstandingAmount()),
                     $invoice->payment_status?->getLabel() ?? '',
                 ]);

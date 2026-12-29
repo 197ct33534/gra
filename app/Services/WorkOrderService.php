@@ -153,12 +153,14 @@ class WorkOrderService
     /**
      * Ghi nhận thêm một lần thu tiền trên hóa đơn còn nợ (VD: công ty bảo hiểm chuyển khoản sau giám định).
      */
-    public function recordPayment(Invoice $invoice, int|float|string $amount, ?string $note = null, bool $recordBankTransaction = true, bool $confirmedSeparateTransfer = false): Invoice
+    public function recordPayment(Invoice $invoice, int|float|string $amount, ?string $note = null, bool $recordBankTransaction = true, bool $confirmedSeparateTransfer = false, ?PaymentMethod $method = null): Invoice
     {
-        $updated = DB::transaction(function () use ($invoice, $amount, $note, $recordBankTransaction, $confirmedSeparateTransfer): Invoice {
+        $updated = DB::transaction(function () use ($invoice, $amount, $note, $recordBankTransaction, $confirmedSeparateTransfer, $method): Invoice {
             $locked = Invoice::query()->whereKey($invoice->getKey())->lockForUpdate()->firstOrFail();
             $received = round((float) $amount, 2);
             $outstanding = $locked->outstandingAmount();
+            // Mỗi lần thu một kiểu (lần đầu chuyển khoản, lần sau tiền mặt): quỹ và sao kê ghi theo lần thu này.
+            $method ??= $locked->payment_method;
 
             if ($received <= 0) {
                 throw new DomainException('Số tiền thu phải lớn hơn 0.');
@@ -172,11 +174,11 @@ class WorkOrderService
                 throw new DomainException('Số tiền thu vượt quá công nợ còn lại ('.VietnameseMoney::format($outstanding).').');
             }
 
-            if ($locked->payment_method === PaymentMethod::Cash) {
+            if ($method === PaymentMethod::Cash) {
                 $this->assertCashSessionReady($received);
             }
 
-            if ($recordBankTransaction && ! $confirmedSeparateTransfer && $locked->payment_method === PaymentMethod::BankTransfer
+            if ($recordBankTransaction && ! $confirmedSeparateTransfer && $method === PaymentMethod::BankTransfer
                 && BankTransaction::query()->where('invoice_id', $locked->id)
                     ->where('status', BankTransactionStatus::Matched)->where('provider', '!=', 'counter')
                     ->where('matched_amount', $received)->exists()) {
@@ -187,18 +189,26 @@ class WorkOrderService
             $locked->paid_amount = $paid;
             $locked->payment_status = Invoice::statusFor($locked->amountDue(), $paid);
 
-            if (filled($note)) {
-                $line = now()->timezone((string) config('garage.timezone'))->format('d/m/Y').' — thu '.VietnameseMoney::format($received).': '.trim((string) $note);
+            $mixed = $method !== $locked->payment_method;
+
+            if ((float) $locked->getOriginal('paid_amount') <= 0) {
+                $locked->payment_method = $method;
+            }
+
+            if (filled($note) || $mixed) {
+                $line = now()->timezone((string) config('garage.timezone'))->format('d/m/Y').' — thu '.VietnameseMoney::format($received)
+                    .($mixed ? ' ('.$method->getLabel().')' : '')
+                    .(filled($note) ? ': '.trim((string) $note) : '');
                 $locked->notes = filled($locked->notes) ? $locked->notes."\n".$line : $line;
             }
 
             $locked->save();
 
-            if ($locked->payment_method === PaymentMethod::Cash) {
+            if ($method === PaymentMethod::Cash) {
                 $this->postCashPayment($locked, $received);
             }
 
-            if ($locked->payment_method === PaymentMethod::BankTransfer && $recordBankTransaction) {
+            if ($method === PaymentMethod::BankTransfer && $recordBankTransaction) {
                 $this->recordCounterBankTransfer($locked, $received, $note);
             }
 

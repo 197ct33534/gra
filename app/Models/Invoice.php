@@ -26,6 +26,7 @@ class Invoice extends Model
         'paid_amount',
         'loyalty_points_redeemed',
         'loyalty_discount_amount',
+        'credited_amount',
         'payment_method',
         'payment_status',
         'notes',
@@ -63,6 +64,7 @@ class Invoice extends Model
             'paid_amount' => 'decimal:2',
             'loyalty_points_redeemed' => 'integer',
             'loyalty_discount_amount' => 'decimal:2',
+            'credited_amount' => 'decimal:2',
             'payer_type' => InvoicePayer::class,
             'payment_method' => PaymentMethod::class,
             'payment_status' => PaymentStatus::class,
@@ -93,11 +95,16 @@ class Invoice extends Model
     }
 
     /**
-     * Tổng phải thu sau khi trừ điểm loyalty.
+     * Số còn nợ tính trong SQL, cùng công thức với outstandingAmount().
+     */
+    public const OUTSTANDING_SQL = 'total_amount - COALESCE(loyalty_discount_amount, 0) - COALESCE(credited_amount, 0) - paid_amount';
+
+    /**
+     * Tổng phải thu sau khi trừ điểm loyalty và số đã điều chỉnh giảm / hoàn tiền.
      */
     public function amountDue(): float
     {
-        return max(0.0, round((float) $this->total_amount - (float) $this->loyalty_discount_amount, 2));
+        return max(0.0, round((float) $this->total_amount - (float) $this->loyalty_discount_amount - (float) $this->credited_amount, 2));
     }
 
     public function outstandingAmount(): float

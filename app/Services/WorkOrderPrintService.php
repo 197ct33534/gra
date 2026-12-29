@@ -164,6 +164,7 @@ class WorkOrderPrintService
         $data['amountDue'] = $this->money($total);
         $data['paidAmount'] = $this->money($invoice->paid_amount);
         $data['loyaltyDiscount'] = $this->money($invoice->loyalty_discount_amount);
+        $data['creditedAmount'] = $this->money($invoice->credited_amount);
         $data['outstandingAmount'] = $this->money($outstanding);
         $data['amountInWords'] = VietnameseMoney::spell($total);
         $data['showQr'] = ! $isInsurancePayer && round($outstanding) > 0;

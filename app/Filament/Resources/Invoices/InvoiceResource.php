@@ -10,6 +10,7 @@ use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Invoices\Pages\ListInvoices;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Filament\Support\PhoneTable;
+use App\Helpers\LicensePlateHelper;
 use App\Models\BankTransaction;
 use App\Models\Invoice;
 use App\Models\User;
@@ -24,11 +25,13 @@ use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -113,6 +116,10 @@ class InvoiceResource extends Resource
                 TextColumn::make('payer_display')
                     ->label('Đơn vị / khách hàng')
                     ->state(fn (Invoice $record): string => self::payerDisplay($record))
+                    // Khách ở quầy chỉ đọc biển số, tên hoặc số điện thoại.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->where('payer_name', 'like', '%'.$search.'%')
+                        ->orWhereHas('workOrder.vehicle', fn (Builder $query): Builder => LicensePlateHelper::applyVehicleSearch($query, $search)))
                     ->visibleFrom('md')
                     ->wrap(),
                 TextColumn::make('total_amount')
@@ -122,7 +129,7 @@ class InvoiceResource extends Resource
                     ->alignEnd()
                     ->visibleFrom('md')
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query
-                        ->orderByRaw('total_amount - loyalty_discount_amount '.($direction === 'desc' ? 'desc' : 'asc'))),
+                        ->orderByRaw('total_amount - loyalty_discount_amount - credited_amount '.($direction === 'desc' ? 'desc' : 'asc'))),
                 TextColumn::make('paid_amount')
                     ->label('Đã thu')
                     ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
@@ -255,6 +262,9 @@ class InvoiceResource extends Resource
             ->icon(Heroicon::OutlinedDocumentCheck)
             ->color('primary')
             ->visible(fn (Invoice $record): bool => ! in_array($record->einvoice_status, [EInvoiceStatus::Issued], true))
+            ->requiresConfirmation()
+            ->modalHeading(fn (Invoice $record): string => 'Xuất HĐĐT cho '.$record->invoice_number)
+            ->modalDescription(fn (Invoice $record): string => self::payerDisplay($record).' — '.VietnameseMoney::format($record->total_amount).'. Hóa đơn điện tử được gửi đi ngay, muốn hủy phải nhờ chủ gara.')
             ->form([
                 Toggle::make('admin_override')
                     ->label('Admin: xuất dù chưa thu đủ')
@@ -334,7 +344,12 @@ class InvoiceResource extends Resource
                     ->required()
                     ->default(fn (Invoice $record): int => (int) round((float) $record->paid_amount)),
                 Textarea::make('reason')->label('Lý do')->required()->rows(2),
-                Toggle::make('restock')->label('Hoàn kho phụ tùng đã xuất')->inline(false),
+                self::methodSelect('Trả lại khách bằng'),
+                Toggle::make('restock')
+                    ->label('Hoàn kho phụ tùng đã xuất')
+                    ->inline(false)
+                    ->disabled(fn (Invoice $record): bool => CreditNoteService::restockBlockReason($record->workOrder) !== null)
+                    ->helperText(fn (Invoice $record): ?string => CreditNoteService::restockBlockReason($record->workOrder)),
                 Textarea::make('notes')->label('Ghi chú thêm')->rows(2),
             ])
             ->requiresConfirmation()
@@ -352,6 +367,7 @@ class InvoiceResource extends Resource
                         $user->id,
                         (bool) ($data['restock'] ?? false),
                         $data['notes'] ?? null,
+                        self::methodValue($data['payment_method'] ?? null),
                     );
                     Notification::make()
                         ->title('Đã lập '.$note->code)
@@ -485,9 +501,10 @@ class InvoiceResource extends Resource
                     ->label('Số tiền thu lần này')
                     ->required()
                     ->default(fn (Invoice $record): int => (int) round($record->outstandingAmount())),
+                self::methodSelect('Khách trả bằng'),
                 Checkbox::make('separate_transfer')
                     ->label('Đã đối chiếu sao kê và xác nhận đây là lần chuyển khác với khoản ngân hàng đã ghi nhận')
-                    ->visible(fn (Invoice $record): bool => $record->payment_method === PaymentMethod::BankTransfer
+                    ->visible(fn (Invoice $record, Get $get): bool => (self::methodValue($get('payment_method')) ?? $record->payment_method) === PaymentMethod::BankTransfer
                         && BankTransaction::where('invoice_id', $record->id)->where('provider', '!=', 'counter')->exists()),
                 Textarea::make('note')
                     ->label('Ghi chú')
@@ -502,6 +519,7 @@ class InvoiceResource extends Resource
                         VietnameseMoney::parse($data['amount']) ?? 0,
                         isset($data['note']) ? (string) $data['note'] : null,
                         confirmedSeparateTransfer: (bool) ($data['separate_transfer'] ?? false),
+                        method: self::methodValue($data['payment_method'] ?? null),
                     );
 
                     Notification::make()
@@ -517,6 +535,28 @@ class InvoiceResource extends Resource
                         ->send();
                 }
             });
+    }
+
+    /**
+     * Hóa đơn bảo hiểm luôn do công ty bảo hiểm chuyển nên không hỏi.
+     */
+    private static function methodSelect(string $label): Select
+    {
+        return Select::make('payment_method')
+            ->label($label)
+            ->options(collect([PaymentMethod::Cash, PaymentMethod::BankTransfer, PaymentMethod::Card])
+                ->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => $method->getLabel()])
+                ->all())
+            ->default(fn (Invoice $record): string => $record->payment_method->value)
+            ->required()
+            ->native(false)
+            ->live()
+            ->hidden(fn (Invoice $record): bool => $record->isInsurancePayer());
+    }
+
+    private static function methodValue(mixed $method): ?PaymentMethod
+    {
+        return $method instanceof PaymentMethod ? $method : PaymentMethod::tryFrom((string) $method);
     }
 
     public static function payerDisplay(Invoice $record): string

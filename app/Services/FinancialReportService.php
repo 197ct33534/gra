@@ -171,7 +171,7 @@ class FinancialReportService
             'net_profit' => round($gross - $payrollCost - $operatingExpenses, 2),
             'invoice_billed' => $billed,
             'invoice_collected' => $collected,
-            'invoice_outstanding' => round($billed - $collected, 2),
+            'invoice_outstanding' => round((float) $invoices->sum(fn (Invoice $invoice): float => $invoice->outstandingAmount()), 2),
             'cars' => $orders->count(),
         ];
     }

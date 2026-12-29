@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CreditNoteStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\StockTransactionType;
 use App\Enums\WorkOrderItemType;
 use App\Models\CreditNote;
@@ -46,6 +47,7 @@ class CreditNoteService
         int $userId,
         bool $restock = false,
         ?string $notes = null,
+        ?PaymentMethod $refundMethod = null,
     ): CreditNote {
         $value = round((float) $amount, 2);
 
@@ -57,7 +59,7 @@ class CreditNoteService
             throw new DomainException('Cần nhập lý do hoàn tiền.');
         }
 
-        return DB::transaction(function () use ($invoice, $value, $reason, $userId, $restock, $notes): CreditNote {
+        return DB::transaction(function () use ($invoice, $value, $reason, $userId, $restock, $notes, $refundMethod): CreditNote {
             /** @var Invoice $locked */
             $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->with('workOrder.items')->firstOrFail();
 
@@ -69,11 +71,24 @@ class CreditNoteService
                 throw new DomainException('Số hoàn vượt số đã thu ('.VietnameseMoney::format($locked->paid_amount).').');
             }
 
-            $paid = round((float) $locked->paid_amount - $value, 2);
-            $locked->paid_amount = $paid;
-            $locked->payment_status = Invoice::statusFor($locked->amountDue(), $paid);
-            $locked->notes = trim(($locked->notes ? $locked->notes."\n" : '').'Credit note: -'.VietnameseMoney::format($value).' — '.$reason);
+            $blocked = $restock ? self::restockBlockReason($locked->workOrder) : null;
+
+            if ($blocked !== null) {
+                throw new DomainException($blocked);
+            }
+
+            $method = $refundMethod ?? $locked->payment_method;
+
+            // Giảm cả số đã thu lẫn số phải thu: khách được hoàn tiền thì không thành còn nợ.
+            $locked->paid_amount = round((float) $locked->paid_amount - $value, 2);
+            $locked->credited_amount = round((float) $locked->credited_amount + $value, 2);
+            $locked->syncPaymentStatus();
+            $locked->notes = trim(($locked->notes ? $locked->notes."\n" : '').'Credit note: -'.VietnameseMoney::format($value).' ('.$method->getLabel().') — '.$reason);
             $locked->save();
+
+            if ($method === PaymentMethod::Cash && config('garage.cash.require_open_session_for_cash', true)) {
+                app(CashService::class)->recordInvoiceCashRefund($locked, $value, $userId);
+            }
 
             if ($restock) {
                 $this->restockFromWorkOrder($locked->workOrder, $userId);
@@ -92,6 +107,24 @@ class CreditNoteService
                 'notes' => filled($notes) ? $notes : null,
             ]);
         });
+    }
+
+    /**
+     * Vì sao không hoàn kho được cho lệnh này (null nếu được): hàng phải đã xuất, và chỉ hoàn một lần.
+     */
+    public static function restockBlockReason(?WorkOrder $order): ?string
+    {
+        if (! $order instanceof WorkOrder || $order->stock_exported_at === null) {
+            return 'Phụ tùng của lệnh này chưa xuất khỏi kho nên không có gì để hoàn kho.';
+        }
+
+        $code = CreditNote::query()
+            ->where('work_order_id', $order->id)
+            ->where('restock', true)
+            ->where('status', CreditNoteStatus::Issued)
+            ->value('code');
+
+        return $code === null ? null : 'Phụ tùng của lệnh này đã hoàn kho ở phiếu '.$code.'.';
     }
 
     private function restockFromWorkOrder(?WorkOrder $order, int $userId): void

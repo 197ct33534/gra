@@ -145,4 +145,20 @@ class CashService
             'Thu HĐ '.$invoice->invoice_number.' — '.VietnameseMoney::format($amount),
         );
     }
+
+    /**
+     * Trả lại tiền mặt cho khách: chi ra từ ca đang mở, để cuối ngày két khớp.
+     */
+    public function recordInvoiceCashRefund(Invoice $invoice, float $amount, int $userId): CashMovement
+    {
+        return $this->recordMovement(
+            $this->requireOpenSession(),
+            CashMovementDirection::Out,
+            $amount,
+            CashMovementCategory::InvoiceRefund,
+            $userId,
+            $invoice,
+            'Hoàn tiền HĐ '.$invoice->invoice_number.' — '.VietnameseMoney::format($amount),
+        );
+    }
 }

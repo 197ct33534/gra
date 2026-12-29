@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BankTransactionStatus;
 use App\Enums\InvoicePayer;
+use App\Enums\PaymentMethod;
 use App\Models\BankTransaction;
 use App\Models\Invoice;
 use App\Support\VietnameseMoney;
@@ -165,6 +166,7 @@ class BankReconciliationService
                 $applied,
                 'Chuyển khoản '.($locked->bank ?? '').' '.($locked->reference_code ?? $locked->provider_id),
                 recordBankTransaction: false,
+                method: PaymentMethod::BankTransfer,
             );
 
             $over = round((float) $locked->amount - $applied, 2);

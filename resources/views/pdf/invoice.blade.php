@@ -162,6 +162,12 @@
                             <td class="right">−{{ $loyaltyDiscount }}</td>
                         </tr>
                     @endif
+                    @if ((float) $invoice->credited_amount > 0)
+                        <tr>
+                            <td class="label">Điều chỉnh giảm / đã hoàn tiền</td>
+                            <td class="right">−{{ $creditedAmount }}</td>
+                        </tr>
+                    @endif
                     <tr>
                         <td class="label">Đã thu</td>
                         <td class="right">{{ $paidAmount }}</td>

@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Part;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Services\GarageAlertService;
 use App\Support\VietnameseMoney;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -48,13 +49,13 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
         $debt = (float) Invoice::query()
             ->forPayer(InvoicePayer::Customer)
             ->outstanding()
-            ->sum(DB::raw('total_amount - COALESCE(loyalty_discount_amount, 0) - paid_amount'));
+            ->sum(DB::raw(Invoice::OUTSTANDING_SQL));
 
         $today = now(config('garage.timezone'))->startOfDay();
         $paid = Invoice::query()->whereBetween('created_at', [$today->copy()->utc(), $today->copy()->endOfDay()->utc()])->sum('paid_amount');
-        $insurance = Invoice::query()->forPayer(InvoicePayer::Insurance)->outstanding()->sum(DB::raw('total_amount - COALESCE(loyalty_discount_amount, 0) - paid_amount'));
+        $insurance = Invoice::query()->forPayer(InvoicePayer::Insurance)->outstanding()->sum(DB::raw(Invoice::OUTSTANDING_SQL));
         $received = WorkOrder::query()->where('created_at', '>=', $today->copy()->utc())->count();
-        $late = app(\App\Services\GarageAlertService::class)->lateWorkOrdersQuery()->count();
+        $late = app(GarageAlertService::class)->lateWorkOrdersQuery()->count();
 
         return [
             Stat::make('Doanh thu hôm nay', $this->money((float) $paid))
