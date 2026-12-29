@@ -54,6 +54,25 @@ class TechnicianTimeLog extends Model
     }
 
     /**
+     * Đã dừng nhưng chưa có số phút: thợ khai lại giờ nghỉ, chờ cố vấn duyệt. Mọi bảng tính giờ đều bỏ qua phiên này.
+     */
+    public function isPendingReview(): bool
+    {
+        return $this->ended_at !== null && $this->minutes === null;
+    }
+
+    /**
+     * Chạy qua ngày khác hoặc quá lâu: nhiều khả năng thợ quên bấm dừng.
+     */
+    public function looksForgotten(): bool
+    {
+        $timezone = (string) config('garage.timezone');
+
+        return ! $this->started_at->copy()->timezone($timezone)->isSameDay(now($timezone))
+            || $this->started_at->diffInMinutes(now()) > (int) config('garage.time_clock.long_session_hours', 10) * 60;
+    }
+
+    /**
      * @param  Builder<TechnicianTimeLog>  $query
      * @return Builder<TechnicianTimeLog>
      */

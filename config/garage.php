@@ -68,6 +68,10 @@ return [
         fn (int $bay): string => 'Cầu '.$bay,
         range(1, max(1, (int) env('GARAGE_LIFT_BAYS', 6))),
     ),
+    'time_clock' => [
+        // Phiên chấm công dài hơn số giờ này (hoặc chạy qua ngày khác) coi là quên bấm dừng: thợ khai giờ nghỉ, cố vấn duyệt.
+        'long_session_hours' => (int) env('GARAGE_CLOCK_LONG_HOURS', 10),
+    ],
     'purchasing' => [
         // weighted_average = bình quân gia quyền; last_purchase = lấy giá lần nhập mới nhất.
         'cost_method' => env('GARAGE_COST_METHOD', 'weighted_average'),

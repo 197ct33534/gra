@@ -676,6 +676,7 @@ class WorkOrderService
                 $vehicle->save();
             }
 
+            app(TimeClockService::class)->stopForDelivery($locked);
             $this->syncRecommendations($locked);
             app(PayrollService::class)->snapshot($locked);
 
