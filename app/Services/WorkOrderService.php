@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\BankTransactionStatus;
+use App\Enums\EInvoiceStatus;
 use App\Enums\InvoicePayer;
 use App\Enums\PaymentMethod;
 use App\Enums\StockTransactionType;
@@ -347,7 +348,13 @@ class WorkOrderService
                 throw new DomainException('Chỉ duyệt lệnh đang tiếp nhận, chẩn đoán hoặc đã báo giá.');
             }
 
-            $warnings = $this->commitItems($locked, $this->approvedItems($locked), $userId);
+            $items = $this->approvedItems($locked);
+
+            if ($items->isEmpty()) {
+                throw new DomainException('Báo giá chưa có hạng mục nào khách đồng ý làm. Thêm hạng mục trước khi duyệt.');
+            }
+
+            $warnings = $this->commitItems($locked, $items, $userId);
 
             $this->recalculateTotals($locked);
 
@@ -401,6 +408,7 @@ class WorkOrderService
             $warnings = $this->commitItems($locked, $pending, $userId);
 
             $this->recalculateTotals($locked);
+            $this->addAddendumToInvoices($locked, $maxRevision - 1);
 
             $locked->approved_revision = $maxRevision;
             $locked->needs_restock = $locked->needs_restock || $warnings !== [];
@@ -412,6 +420,46 @@ class WorkOrderService
         $workOrder->refresh();
 
         return $warnings;
+    }
+
+    /**
+     * Khách đã có hóa đơn rồi mới làm thêm: cộng phần phát sinh vào chính hóa đơn đó để thu tiếp, vì mỗi bên chỉ có một hóa đơn.
+     * Hóa đơn điện tử đã phát hành thì không được tự đổi số tiền.
+     */
+    private function addAddendumToInvoices(WorkOrder $locked, int $addendum): void
+    {
+        $invoices = Invoice::query()->where('work_order_id', $locked->id)->lockForUpdate()->get();
+
+        foreach ($invoices as $invoice) {
+            $before = round((float) $invoice->total_amount, 2);
+            $total = $locked->amountDueFrom($invoice->payer());
+
+            if ($total <= $before) {
+                continue;
+            }
+
+            if ($invoice->einvoice_status === EInvoiceStatus::Issued) {
+                throw new DomainException('Hóa đơn '.$invoice->invoice_number.' đã phát hành hóa đơn điện tử nên không cộng thêm phát sinh được. Hủy hóa đơn điện tử ở mục Hóa đơn trước, rồi chốt lại.');
+            }
+
+            if ($invoice->payer() === InvoicePayer::Customer) {
+                $customer = $locked->loadMissing('vehicle.customer')->vehicle?->customer;
+
+                if ($customer instanceof Customer) {
+                    app(FleetService::class)->assertWithinCreditLimit($customer, round($total - $before, 2));
+                }
+            }
+
+            $vatRate = (int) $locked->vat_rate;
+            $invoice->total_amount = $total;
+            $invoice->vat_rate = $vatRate;
+            $invoice->amount_before_vat = $vatRate > 0 ? round($total / (1 + $vatRate / 100), 2) : $total;
+            $invoice->vat_amount = round($total - (float) $invoice->amount_before_vat, 2);
+            $invoice->syncPaymentStatus();
+            $line = now()->timezone((string) config('garage.timezone'))->format('d/m/Y').' — phát sinh đợt '.$addendum.': tổng '.VietnameseMoney::format($before).' → '.VietnameseMoney::format($total);
+            $invoice->notes = filled($invoice->notes) ? $invoice->notes."\n".$line : $line;
+            $invoice->save();
+        }
     }
 
     /**
@@ -493,34 +541,7 @@ class WorkOrderService
                 throw new DomainException('Chỉ hủy duyệt lệnh đã duyệt và chưa bàn giao.');
             }
 
-            foreach ($this->committedItems($locked) as $item) {
-                if (! $item->isStockPart() && ! $item->isDirectPurchasePart()) {
-                    continue;
-                }
-
-                $part = Part::query()->whereKey($item->item_id)->lockForUpdate()->firstOrFail();
-                $quantity = $this->wholeQuantity($item, $part->name);
-
-                if ($item->isStockPart() && $locked->stock_exported_at === null) {
-                    $part->reserved_quantity = max(0, $part->reserved_quantity - $quantity);
-                    $part->save();
-
-                    continue;
-                }
-
-                $part->stock_quantity += $quantity;
-                $part->save();
-
-                StockTransaction::query()->create([
-                    'part_id' => $part->id,
-                    'transaction_type' => StockTransactionType::Return,
-                    'quantity' => $quantity,
-                    'unit_price' => $item->unit_price,
-                    'reference_id' => $locked->id,
-                    'note' => $item->isDirectPurchasePart() ? 'Hủy duyệt: hàng mua ngoài nhập lại kho' : null,
-                    'created_by' => $userId,
-                ]);
-            }
+            $this->releaseCommittedStock($locked, $userId, 'Hủy duyệt');
 
             $locked->status = WorkOrderStatus::Reception;
             $locked->needs_restock = false;
@@ -530,6 +551,57 @@ class WorkOrderService
         });
 
         $workOrder->refresh();
+    }
+
+    /**
+     * Xóa lệnh đã duyệt mà chưa bàn giao thì hàng phải trở về như khi hủy duyệt. Lệnh đã bàn giao: hàng đã lắp lên xe, giữ nguyên.
+     */
+    public function releaseStockBeforeDelete(WorkOrder $workOrder): void
+    {
+        DB::transaction(function () use ($workOrder): void {
+            $locked = WorkOrder::query()->whereKey($workOrder->getKey())->lockForUpdate()->first();
+
+            if (! $locked instanceof WorkOrder || ! $locked->status->stockIsCommitted() || $locked->status === WorkOrderStatus::Delivered) {
+                return;
+            }
+
+            $this->releaseCommittedStock($locked, User::current()?->id ?? $locked->service_advisor_id, 'Xóa lệnh');
+        });
+    }
+
+    /**
+     * Nhả phần giữ chỗ; hàng đã xuất theo quy trình cũ hoặc mua ngoài đã về gara thì nhập lại kho.
+     */
+    private function releaseCommittedStock(WorkOrder $locked, int $userId, string $reason): void
+    {
+        foreach ($this->committedItems($locked) as $item) {
+            if (! $item->isStockPart() && ! $item->isDirectPurchasePart()) {
+                continue;
+            }
+
+            $part = Part::query()->whereKey($item->item_id)->lockForUpdate()->firstOrFail();
+            $quantity = $this->wholeQuantity($item, $part->name);
+
+            if ($item->isStockPart() && $locked->stock_exported_at === null) {
+                $part->reserved_quantity = max(0, $part->reserved_quantity - $quantity);
+                $part->save();
+
+                continue;
+            }
+
+            $part->stock_quantity += $quantity;
+            $part->save();
+
+            StockTransaction::query()->create([
+                'part_id' => $part->id,
+                'transaction_type' => StockTransactionType::Return,
+                'quantity' => $quantity,
+                'unit_price' => $item->unit_price,
+                'reference_id' => $locked->id,
+                'note' => $item->isDirectPurchasePart() ? $reason.': hàng mua ngoài nhập lại kho' : null,
+                'created_by' => $userId,
+            ]);
+        }
     }
 
     /**

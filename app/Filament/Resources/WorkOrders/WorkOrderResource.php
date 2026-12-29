@@ -25,6 +25,7 @@ use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
 use App\Services\CustomerPortalService;
+use App\Services\QuickReceptionService;
 use App\Services\QuoteApprovalService;
 use App\Services\WorkOrderService;
 use App\Support\BodyInspection;
@@ -190,6 +191,7 @@ class WorkOrderResource extends Resource
                 ->searchable()
                 ->preload()
                 ->required()
+                ->rule(fn (?WorkOrder $record): Closure => self::oneOpenOrderRule($record))
                 ->native(false)
                 ->live()
                 ->afterStateUpdated(function (?string $state, Set $set): void {
@@ -454,11 +456,15 @@ class WorkOrderResource extends Resource
                             MoneyInput::make('cost_price')
                                 ->label('Giá vốn / chi phí trả ngoài')
                                 ->default(0)
-                                ->helperText('Để 0 với hàng kho: lấy giá vốn trong kho khi duyệt.')
-                                ->required(fn (Get $get): bool => in_array(self::sourceValue($get('item_source')), [
-                                    WorkOrderItemSource::DirectPurchase->value,
-                                    WorkOrderItemSource::Subcontract->value,
-                                ], true))
+                                ->helperText(fn (Get $get): string => self::isPaidOutside($get('item_source'))
+                                    ? 'Số tiền gara trả cho nơi bán hoặc xưởng ngoài, dùng để tính lãi gộp.'
+                                    : 'Để 0 với hàng kho: lấy giá vốn trong kho khi duyệt.')
+                                ->required(fn (Get $get): bool => self::isPaidOutside($get('item_source')))
+                                ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                    if (self::isPaidOutside($get('item_source')) && (int) VietnameseMoney::parse($value) <= 0) {
+                                        $fail('Nhập số tiền gara trả cho nơi bán hoặc xưởng ngoài.');
+                                    }
+                                })
                                 ->hidden(fn (Get $get): bool => self::isCustomerSupplied($get('item_source'))
                                     || ! User::currentCanSeeMoney()
                                     || (! User::currentCanSeeCosts() && self::sourceValue($get('item_source')) === WorkOrderItemSource::Stock->value)),
@@ -531,6 +537,8 @@ class WorkOrderResource extends Resource
                 ->collapsible()
                 ->columnSpanFull()
                 ->addActionLabel('Thêm hạng mục')
+                ->defaultItems(0)
+                ->mutateRelationshipDataBeforeCreateUsing(fn (array $data, ?WorkOrder $record): ?array => self::assignRevision($data, $record))
                 ->reorderable(false)
                 ->addable(fn (?WorkOrder $record): bool => ! self::isCommitted($record))
                 ->deleteAction(fn (Action $action): Action => $action->visible(
@@ -1380,11 +1388,16 @@ class WorkOrderResource extends Resource
     public static function advisorLineDiscountRule(Get $get): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+            $gross = (float) $get('quantity') * (float) VietnameseMoney::parse($get('unit_price'));
+
             if (! self::priceLimitsApply()) {
+                if ((float) VietnameseMoney::parse($value) > $gross) {
+                    $fail('Giảm giá dòng không được lớn hơn tiền của dòng ('.VietnameseMoney::format($gross).').');
+                }
+
                 return;
             }
 
-            $gross = (float) $get('quantity') * (float) VietnameseMoney::parse($get('unit_price'));
             $limit = round($gross * self::advisorDiscountLimitPercent() / 100);
 
             if ((float) VietnameseMoney::parse($value) > $limit) {
@@ -1396,12 +1409,17 @@ class WorkOrderResource extends Resource
     public static function advisorOrderDiscountRule(Get $get): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+            $summary = self::summarizeQuote($get);
+            $beforeDiscount = $summary['net'] + (float) VietnameseMoney::parse($get('discount_amount'));
+
             if (! self::priceLimitsApply()) {
+                if ((float) VietnameseMoney::parse($value) > $beforeDiscount) {
+                    $fail('Giảm giá toàn đơn không được lớn hơn tiền của lệnh ('.VietnameseMoney::format($beforeDiscount).').');
+                }
+
                 return;
             }
 
-            $summary = self::summarizeQuote($get);
-            $beforeDiscount = $summary['net'] + (float) VietnameseMoney::parse($get('discount_amount'));
             $limit = round($beforeDiscount * self::advisorDiscountLimitPercent() / 100);
 
             if ((float) VietnameseMoney::parse($value) > $limit) {
@@ -1417,6 +1435,64 @@ class WorkOrderResource extends Resource
         }
 
         return is_string($source) && $source !== '' ? $source : WorkOrderItemSource::Stock->value;
+    }
+
+    /**
+     * Hàng mua ngoài hoặc gia công ngoài: gara phải trả tiền cho bên khác.
+     */
+    public static function isPaidOutside(mixed $source): bool
+    {
+        return in_array(self::sourceValue($source), [WorkOrderItemSource::DirectPurchase->value, WorkOrderItemSource::Subcontract->value], true);
+    }
+
+    /**
+     * Một xe chỉ có một lệnh chưa bàn giao (giống Tiếp nhận nhanh). Sửa lệnh mà không đổi xe thì không xét.
+     */
+    public static function oneOpenOrderRule(?WorkOrder $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+            if ($record instanceof WorkOrder && $record->exists && (int) $record->vehicle_id === (int) $value) {
+                return;
+            }
+
+            $vehicle = Vehicle::query()->find($value);
+            $open = $vehicle instanceof Vehicle ? QuickReceptionService::openOrderFor($vehicle) : null;
+
+            if ($open instanceof WorkOrder) {
+                $fail("Xe {$vehicle->license_plate} đang có lệnh {$open->code} chưa bàn giao.");
+            }
+        };
+    }
+
+    /**
+     * Dòng mới lưu vào lệnh đã duyệt (trang mở từ trước khi duyệt) phải thành phát sinh chờ khách chốt,
+     * không được lọt vào phần đã duyệt mà chưa giữ kho. Lệnh đã bàn giao thì không nhận dòng mới.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|null
+     */
+    public static function assignRevision(array $data, ?WorkOrder $record): ?array
+    {
+        $order = $record?->exists ? $record->fresh() : null;
+
+        if (! self::isCommitted($order)) {
+            return $data;
+        }
+
+        if ($order->status === WorkOrderStatus::Delivered) {
+            Notification::make()
+                ->title('Lệnh đã bàn giao, không thêm hạng mục được')
+                ->danger()
+                ->send();
+
+            return null;
+        }
+
+        if ((int) ($data['revision_no'] ?? 1) <= max(1, (int) $order->approved_revision)) {
+            $data['revision_no'] = $order->nextAddendumRevision();
+        }
+
+        return $data;
     }
 
     public static function isCustomerSupplied(mixed $source): bool

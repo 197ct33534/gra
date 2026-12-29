@@ -7,6 +7,7 @@ use App\Enums\WorkOrderStatus;
 use App\Events\WorkshopBoardChanged;
 use App\Models\WorkOrder;
 use App\Services\ActivityLogger;
+use App\Services\WorkOrderService;
 use App\Support\VietnameseMoney;
 use Illuminate\Support\Facades\DB;
 
@@ -74,6 +75,14 @@ class WorkOrderObserver
      * @var array<int, true>
      */
     private static array $pendingSignals = [];
+
+    /**
+     * Xóa lệnh đã duyệt: nhả hàng đang giữ chỗ trước, nếu không phụ tùng bị giữ mãi cho lệnh không còn tồn tại.
+     */
+    public function deleting(WorkOrder $order): void
+    {
+        app(WorkOrderService::class)->releaseStockBeforeDelete($order);
+    }
 
     public function deleted(WorkOrder $order): void
     {
