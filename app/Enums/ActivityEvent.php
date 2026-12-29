@@ -24,6 +24,7 @@ enum ActivityEvent: string implements HasColor, HasLabel
     case EInvoiceIssued = 'einvoice_issued';
     case EInvoiceCanceled = 'einvoice_canceled';
     case TimeLogReviewed = 'time_log_reviewed';
+    case BankMatchUndone = 'bank_match_undone';
 
     public function getLabel(): string
     {
@@ -45,13 +46,14 @@ enum ActivityEvent: string implements HasColor, HasLabel
             self::EInvoiceIssued => 'Xuất HĐĐT',
             self::EInvoiceCanceled => 'Hủy HĐĐT',
             self::TimeLogReviewed => 'Duyệt / sửa giờ công',
+            self::BankMatchUndone => 'Gỡ chuyển khoản khỏi hóa đơn',
         };
     }
 
     public function getColor(): string
     {
         return match ($this) {
-            self::BelowCatalog, self::ItemDeleted, self::OrderDeleted, self::InvoiceDeleted, self::StockAdjusted, self::StocktakeApplied, self::EInvoiceCanceled => 'danger',
+            self::BelowCatalog, self::ItemDeleted, self::OrderDeleted, self::InvoiceDeleted, self::StockAdjusted, self::StocktakeApplied, self::EInvoiceCanceled, self::BankMatchUndone => 'danger',
             self::PriceChanged, self::DiscountChanged, self::CatalogPriceChanged, self::TimeLogReviewed => 'warning',
             self::ItemDeclined => 'purple',
             self::InvoiceIssued, self::PaymentRecorded, self::GoodsReceived, self::EInvoiceIssued => 'success',

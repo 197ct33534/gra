@@ -44,6 +44,22 @@ class BankTransaction extends Model
         ];
     }
 
+    /**
+     * Tiền ra khỏi tài khoản gara (không đối soát với hóa đơn).
+     */
+    public function isOutgoing(): bool
+    {
+        return ($this->payload['transferType'] ?? 'in') !== 'in';
+    }
+
+    /**
+     * Số tiền có dấu: tiền ra là số âm, để cộng cột không bị dư.
+     */
+    public function signedAmount(): float
+    {
+        return $this->isOutgoing() ? -(float) $this->amount : (float) $this->amount;
+    }
+
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);

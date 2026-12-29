@@ -34,6 +34,14 @@ class WalletService
         });
     }
 
+    /**
+     * Lấy lại khoản đã cộng nhầm vào ví.
+     */
+    public function takeBack(Customer $customer, float $amount, string $reason, ?int $actorId = null, ?int $invoiceId = null): CustomerWalletTransaction
+    {
+        return $this->adjust($customer, -round($amount, 2), $reason, $actorId, $invoiceId);
+    }
+
     public function applyToInvoice(Invoice $invoice, int|float|string $amount, ?int $actorId = null): CustomerWalletTransaction
     {
         $value = round((float) $amount, 2);

@@ -164,7 +164,7 @@ class PurchaseOrderResource extends Resource
                             : '—')
                         ->color(fn (GoodsReceipt $record): ?string => ($record->bill?->outstandingAmount() ?? 0) > 0 ? 'danger' : 'success')
                         ->url(fn (GoodsReceipt $record): ?string => $record->bill
-                            ? SupplierBillResource::getUrl('index', ['tableSearch' => $record->code])
+                            ? SupplierBillResource::getUrl('index', ['search' => $record->code])
                             : null)
                         ->visible(fn (): bool => User::currentCanSeeCosts()),
                 ])->columns(['md' => 3, 'xl' => 6])->columnSpanFull(),

@@ -8,6 +8,7 @@ use App\Enums\CashSessionStatus;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\CashSessions\Pages\ListCashSessions;
 use App\Filament\Resources\CashSessions\Pages\ViewCashSession;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Models\CashSession;
 use App\Models\User;
@@ -177,14 +178,6 @@ class CashSessionResource extends Resource
         ];
     }
 
-    /**
-     * Hộp đang mở mà ca bị người khác mở / đóng thì vẫn cho bấm gửi để báo lỗi, thay vì nút bị ẩn và không có gì xảy ra.
-     */
-    private static function isFilling(Component $livewire, string $action): bool
-    {
-        return collect($livewire->mountedActions ?? [])->contains('name', $action);
-    }
-
     public static function openSessionAction(): Action
     {
         return Action::make('openSession')
@@ -192,7 +185,7 @@ class CashSessionResource extends Resource
             ->icon(Heroicon::OutlinedLockOpen)
             ->color('success')
             ->visible(fn (Component $livewire): bool => (User::current()?->isAdmin() ?? false)
-                && (app(CashService::class)->currentOpenSession() === null || self::isFilling($livewire, 'openSession')))
+                && (app(CashService::class)->currentOpenSession() === null || OpenModal::isFilling($livewire, 'openSession')))
             ->form([
                 MoneyInput::make('opening_balance')->label('Tiền trong két lúc mở')->required()->default(0),
                 Textarea::make('note')->label('Ghi chú')->rows(2),
@@ -219,7 +212,7 @@ class CashSessionResource extends Resource
             ->icon(Heroicon::OutlinedLockClosed)
             ->color('danger')
             ->visible(fn (Component $livewire): bool => (User::current()?->isAdmin() ?? false)
-                && (app(CashService::class)->currentOpenSession() !== null || self::isFilling($livewire, 'closeSession')))
+                && (app(CashService::class)->currentOpenSession() !== null || OpenModal::isFilling($livewire, 'closeSession')))
             ->form([
                 Hidden::make('session_id')->default(fn (): ?int => app(CashService::class)->currentOpenSession()?->id),
                 MoneyInput::make('closing_counted')->label('Đếm tiền thực tế trong két')->required(),
@@ -264,7 +257,7 @@ class CashSessionResource extends Resource
             ->label('Chi phí nhỏ')
             ->icon(Heroicon::OutlinedBanknotes)
             ->visible(fn (Component $livewire): bool => (User::current()?->isAdmin() ?? false)
-                && (app(CashService::class)->currentOpenSession() !== null || self::isFilling($livewire, 'pettyExpense')))
+                && (app(CashService::class)->currentOpenSession() !== null || OpenModal::isFilling($livewire, 'pettyExpense')))
             ->form([
                 MoneyInput::make('amount')->label('Số tiền chi')->required(),
                 Textarea::make('note')->label('Nội dung chi')->rows(2)->required(),

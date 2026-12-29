@@ -171,7 +171,7 @@ class GoodsReceiptResource extends Resource
                 ->badge()
                 ->placeholder('—')
                 ->url(fn (GoodsReceipt $record): ?string => $record->bill
-                    ? SupplierBillResource::getUrl('index', ['tableSearch' => $record->code])
+                    ? SupplierBillResource::getUrl('index', ['search' => $record->code])
                     : null),
             TextEntry::make('bill.due_date')
                 ->label('Hạn thanh toán')
@@ -189,7 +189,7 @@ class GoodsReceiptResource extends Resource
                     : '—')
                 ->color(fn (GoodsReceipt $record): ?string => ($record->bill?->outstandingAmount() ?? 0) > 0 ? 'danger' : 'success')
                 ->url(fn (GoodsReceipt $record): ?string => $record->bill
-                    ? SupplierBillResource::getUrl('index', ['tableSearch' => $record->code])
+                    ? SupplierBillResource::getUrl('index', ['search' => $record->code])
                     : null)
                 ->visible(fn (GoodsReceipt $record): bool => $record->bill !== null && User::currentCanSeeCosts()),
             TextEntry::make('notes')->label('Ghi chú')->placeholder('—')->columnSpanFull(),

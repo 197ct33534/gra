@@ -118,7 +118,7 @@ class SupplierResource extends Resource
                 ->state(fn (Supplier $record): string => VietnameseMoney::format(self::openDebt($record)))
                 ->color(fn (Supplier $record): string => self::openDebt($record) > 0 ? 'danger' : 'success')
                 ->url(fn (Supplier $record): ?string => self::openDebt($record) > 0
-                    ? SupplierBillResource::getUrl('index', ['tableFilters' => ['supplier_id' => ['value' => $record->id]]])
+                    ? SupplierBillResource::getUrl('index', ['filters' => ['supplier_id' => ['value' => $record->id]]])
                     : null)
                 ->visible(fn (): bool => User::currentCanSeeCosts()),
             TextEntry::make('purchase_orders_count')->label('Số đơn mua')->numeric(decimalPlaces: 0),
@@ -188,7 +188,7 @@ class SupplierResource extends Resource
                     ->state(fn (Supplier $record): string => VietnameseMoney::format(self::openDebt($record)))
                     ->color(fn (Supplier $record): ?string => self::openDebt($record) > 0 ? 'danger' : 'gray')
                     ->url(fn (Supplier $record): ?string => self::openDebt($record) > 0
-                        ? SupplierBillResource::getUrl('index', ['tableFilters' => ['supplier_id' => ['value' => $record->id]]])
+                        ? SupplierBillResource::getUrl('index', ['filters' => ['supplier_id' => ['value' => $record->id]]])
                         : null)
                     ->alignEnd()
                     ->visible(fn (): bool => User::currentCanSeeCosts()),

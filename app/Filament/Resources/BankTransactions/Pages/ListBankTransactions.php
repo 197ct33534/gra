@@ -83,7 +83,7 @@ class ListBankTransactions extends ListRecords
                 $transaction->transacted_at?->timezone($tz)->format('d/m/Y H:i') ?? '',
                 BankTransactionResource::bankReference($transaction),
                 $transaction->content ?? '',
-                (float) $transaction->amount,
+                $transaction->signedAmount(),
                 (float) $transaction->matched_amount,
                 $transaction->status?->getLabel() ?? '',
                 $transaction->invoice?->invoice_number ?? '',

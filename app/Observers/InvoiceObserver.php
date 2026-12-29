@@ -30,7 +30,7 @@ class InvoiceObserver
         ActivityLogger::log(
             ActivityEvent::PaymentRecorded,
             $invoice,
-            "Thu thêm {$invoice->invoice_number}: ".VietnameseMoney::format($received).' (đã thu '.VietnameseMoney::format($invoice->paid_amount).')',
+            ($received < 0 ? 'Giảm đã thu ' : 'Thu thêm ').$invoice->invoice_number.': '.VietnameseMoney::format(abs($received)).' (đã thu '.VietnameseMoney::format($invoice->paid_amount).')',
             ['received' => $received, 'paid' => (float) $invoice->paid_amount],
         );
     }
