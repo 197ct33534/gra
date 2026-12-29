@@ -66,7 +66,7 @@ class WorkOrderPrintService
      */
     public function jobCardData(WorkOrder $workOrder): array
     {
-        $workOrder->loadMissing(['vehicle.customer', 'serviceAdvisor', 'items.technician']);
+        $workOrder->loadMissing(['customer', 'vehicle', 'serviceAdvisor', 'items.technician']);
 
         $items = $workOrder->items
             ->filter(fn (WorkOrderItem $item): bool => $item->is_approved)
@@ -154,7 +154,7 @@ class WorkOrderPrintService
         };
         $data['payerLabel'] = $isInsurancePayer
             ? ($invoice->payer_name ?: (string) $workOrder->insurance_company)
-            : ($workOrder->vehicle?->customer?->name ?? 'Khách hàng');
+            : ($workOrder->customer?->name ?? 'Khách hàng');
         $data['split'] = [
             'deductible' => $this->money($split['deductible']),
             'outside_scope' => $this->money($split['outside_scope']),
@@ -181,7 +181,7 @@ class WorkOrderPrintService
      */
     private function baseData(WorkOrder $workOrder): array
     {
-        $workOrder->loadMissing(['vehicle.customer', 'serviceAdvisor', 'items']);
+        $workOrder->loadMissing(['customer', 'vehicle', 'serviceAdvisor', 'items']);
 
         $lines = $this->lines($workOrder);
         $partsAmount = round((float) $workOrder->total_parts_amount, 2);

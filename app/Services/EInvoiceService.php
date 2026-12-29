@@ -25,7 +25,7 @@ class EInvoiceService
     {
         return DB::transaction(function () use ($invoice, $adminOverride): Invoice {
             /** @var Invoice $locked */
-            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->with('workOrder.vehicle.customer')->firstOrFail();
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->with('workOrder.customer', 'workOrder.vehicle')->firstOrFail();
 
             if ($locked->einvoice_status === EInvoiceStatus::Issued) {
                 throw new DomainException('Hóa đơn đã xuất HĐĐT số '.$locked->einvoice_number.'.');
@@ -113,7 +113,7 @@ class EInvoiceService
 
     public function queueLookupLink(Invoice $invoice): ?CustomerMessage
     {
-        $invoice->loadMissing('workOrder.vehicle.customer');
+        $invoice->loadMissing('workOrder.customer', 'workOrder.vehicle');
 
         if ($invoice->einvoice_status !== EInvoiceStatus::Issued || blank($invoice->einvoice_lookup_url)) {
             return null;
@@ -123,7 +123,7 @@ class EInvoiceService
             return null;
         }
 
-        $customer = $invoice->workOrder?->vehicle?->customer;
+        $customer = $invoice->workOrder?->customer;
         $phone = MessagingService::normalizePhone($customer?->phone);
 
         if (! $customer instanceof Customer || $phone === null) {

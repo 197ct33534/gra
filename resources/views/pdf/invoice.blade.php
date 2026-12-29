@@ -40,9 +40,9 @@
         @endif
         <tr>
             <td>Khách hàng</td>
-            <td>{{ $workOrder->vehicle?->customer?->name ?? '—' }}</td>
+            <td>{{ $workOrder->customer?->name ?? '—' }}</td>
             <td>Số điện thoại</td>
-            <td>{{ $workOrder->vehicle?->customer?->phone ?? '—' }}</td>
+            <td>{{ $workOrder->customer?->phone ?? '—' }}</td>
         </tr>
         <tr>
             <td>Biển số xe</td>
@@ -220,7 +220,7 @@
             <td class="space"></td>
         </tr>
         <tr>
-            <td>{{ $isInsurancePayer ? $payerLabel : ($workOrder->vehicle?->customer?->name ?? '') }}</td>
+            <td>{{ $isInsurancePayer ? $payerLabel : ($workOrder->customer?->name ?? '') }}</td>
             <td>{{ $workOrder->serviceAdvisor?->name ?? '' }}</td>
             <td></td>
         </tr>

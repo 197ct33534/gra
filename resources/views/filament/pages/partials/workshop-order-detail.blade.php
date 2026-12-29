@@ -22,7 +22,7 @@
 
         <div>
             <div style="font-weight: 700;">Khách hàng</div>
-            <div>{{ $order->vehicle?->customer?->name }} · {{ $order->vehicle?->customer?->phone }}</div>
+            <div>{{ $order->customer?->name }} · {{ $order->customer?->phone }}</div>
             <div>Cố vấn: {{ $order->serviceAdvisor?->name ?? '—' }}</div>
         </div>
 

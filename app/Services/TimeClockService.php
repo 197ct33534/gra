@@ -48,7 +48,7 @@ class TimeClockService
     public function availableOrdersFor(User $technician): Collection
     {
         return WorkOrder::query()
-            ->with(['vehicle.customer', 'items'])
+            ->with(['customer', 'vehicle', 'items'])
             ->whereIn('status', self::clockableStatuses())
             ->where(function ($q) use ($technician): void {
                 // Chỉ việc khách đã đồng ý: bỏ hạng mục bị từ chối và phát sinh chưa chốt.

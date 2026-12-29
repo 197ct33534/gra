@@ -109,8 +109,8 @@ class WorkOrderService
             }
 
             if ($payer === InvoicePayer::Customer && $paid + 0.001 < $total) {
-                $locked->loadMissing('vehicle.customer');
-                $customer = $locked->vehicle?->customer;
+                $locked->loadMissing('customer', 'vehicle');
+                $customer = $locked->customer;
                 if ($customer instanceof Customer) {
                     app(FleetService::class)->assertWithinCreditLimit($customer, round($total - $paid, 2));
                 }
@@ -453,7 +453,7 @@ class WorkOrderService
             }
 
             if ($invoice->payer() === InvoicePayer::Customer) {
-                $customer = $locked->loadMissing('vehicle.customer')->vehicle?->customer;
+                $customer = $locked->loadMissing('customer')->customer;
 
                 if ($customer instanceof Customer) {
                     app(FleetService::class)->assertWithinCreditLimit($customer, round($total - $before, 2));
@@ -697,7 +697,7 @@ class WorkOrderService
             $locked->delivered_at = now();
             $locked->save();
 
-            $delivered = $locked->fresh(['items', 'vehicle.customer']) ?? $locked;
+            $delivered = $locked->fresh(['items', 'customer', 'vehicle']) ?? $locked;
             app(WarrantyService::class)->issueCardsForDelivery($delivered);
             app(CustomerPortalService::class)->ensureFeedbackToken($delivered);
             app(CustomerPortalService::class)->ensureStatusToken($delivered);

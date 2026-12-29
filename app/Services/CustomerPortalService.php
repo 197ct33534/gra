@@ -25,7 +25,7 @@ class CustomerPortalService
     public function findByStatusToken(string $token): WorkOrder
     {
         $order = WorkOrder::query()
-            ->with(['vehicle.customer', 'items'])
+            ->with(['customer', 'vehicle', 'items'])
             ->where('status_token', $token)
             ->first();
 
@@ -68,7 +68,7 @@ class CustomerPortalService
     public function findByFeedbackToken(string $token): WorkOrder
     {
         $order = WorkOrder::query()
-            ->with(['vehicle.customer'])
+            ->with(['customer', 'vehicle'])
             ->where('feedback_token', $token)
             ->first();
 

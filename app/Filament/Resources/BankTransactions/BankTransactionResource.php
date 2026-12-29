@@ -137,7 +137,7 @@ class BankTransactionResource extends Resource
                             ->label('Hóa đơn khách còn nợ')
                             ->options(fn (): array => self::invoiceOptions())
                             ->getSearchResultsUsing(fn (string $search): array => self::invoiceOptions($search))
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => ($invoice = Invoice::query()->with('workOrder.vehicle.customer')->find($value)) instanceof Invoice
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => ($invoice = Invoice::query()->with('workOrder.customer', 'workOrder.vehicle')->find($value)) instanceof Invoice
                                 ? self::invoiceLabel($invoice)
                                 : null)
                             ->searchable()
@@ -227,7 +227,7 @@ class BankTransactionResource extends Resource
             ->outstanding()
             ->forPayer(InvoicePayer::Customer)
             ->when(filled($search), fn (Builder $query): Builder => $query->matchingSearch((string) $search))
-            ->with('workOrder.vehicle.customer')
+            ->with('workOrder.customer', 'workOrder.vehicle')
             ->latest('id')
             ->limit(50)
             ->get()
@@ -242,7 +242,7 @@ class BankTransactionResource extends Resource
         return implode(' · ', array_filter([
             $invoice->invoice_number,
             $vehicle?->license_plate,
-            $vehicle?->customer?->name,
+            $invoice->workOrder?->customer?->name,
             'còn '.VietnameseMoney::format($invoice->outstandingAmount()),
         ]));
     }

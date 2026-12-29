@@ -28,6 +28,7 @@ class WorkOrder extends Model implements HasMedia
         'code',
         'branch_id',
         'vehicle_id',
+        'customer_id',
         'order_type',
         'warranty_card_id',
         'insurance_company',
@@ -121,6 +122,14 @@ class WorkOrder extends Model implements HasMedia
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class);
+    }
+
+    /**
+     * Khách tại lúc tiếp nhận: hóa đơn, công nợ, tin nhắn đi theo người này kể cả khi xe đã bán cho người khác.
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     public function warrantyCard(): BelongsTo
@@ -252,6 +261,11 @@ class WorkOrder extends Model implements HasMedia
         $catalog = Vehicle::oilChangeCatalogIds();
 
         foreach ($this->items as $item) {
+            // Khách từ chối thì xe chưa được thay nhớt.
+            if ($item->is_approved === false) {
+                continue;
+            }
+
             $itemId = (int) $item->item_id;
 
             if ($item->item_type === WorkOrderItemType::Service && in_array($itemId, $catalog['services'], true)) {
@@ -328,6 +342,13 @@ class WorkOrder extends Model implements HasMedia
         static::creating(function (WorkOrder $order): void {
             if ($order->branch_id === null) {
                 $order->branch_id = self::defaultBranchIdForCurrentUser();
+            }
+        });
+
+        static::saving(function (WorkOrder $order): void {
+            if (! $order->isDirty('customer_id') && ($order->customer_id === null || $order->isDirty('vehicle_id'))) {
+                $order->customer_id = Vehicle::query()->whereKey($order->vehicle_id)->value('customer_id');
+                $order->unsetRelation('customer');
             }
         });
 

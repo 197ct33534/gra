@@ -21,10 +21,10 @@ class GarageAlertService
      */
     public function lateWorkOrders(): Collection
     {
-        return $this->lateWorkOrdersQuery()->with(['vehicle.customer'])->orderBy('promised_at')->get();
+        return $this->lateWorkOrdersQuery()->with(['customer', 'vehicle'])->orderBy('promised_at')->get();
     }
 
-    public function lateWorkOrdersQuery(): \Illuminate\Database\Eloquent\Builder
+    public function lateWorkOrdersQuery(): Builder
     {
         return WorkOrder::query()
             ->whereNotNull('promised_at')

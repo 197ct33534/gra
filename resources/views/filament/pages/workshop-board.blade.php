@@ -321,7 +321,7 @@
                                 />
                             </div>
                             <div class="wb-model">{{ $card->name() }}</div>
-                            <div class="wb-sub">{{ $vehicle?->customer?->name ?? '—' }} <span class="wb-phone">{{ $vehicle?->customer?->phone }}</span></div>
+                            <div class="wb-sub">{{ $order->customer?->name ?? '—' }} <span class="wb-phone">{{ $order->customer?->phone }}</span></div>
 
                             @if ($card->work() !== '')
                                 <div class="wb-work" title="{{ $order->customer_request }}">{{ $card->work() }}</div>

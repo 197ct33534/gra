@@ -19,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
@@ -78,8 +79,8 @@ class VatReport extends Page implements HasForms
         [$from, $to] = $this->range();
 
         return Invoice::query()
-            ->with('workOrder.vehicle.customer')
-            ->whereBetween(\Illuminate\Support\Facades\DB::raw('COALESCE(einvoice_issued_at, created_at)'), [$from->copy()->utc(), $to->copy()->utc()])
+            ->with('workOrder.customer', 'workOrder.vehicle')
+            ->whereBetween(DB::raw('COALESCE(einvoice_issued_at, created_at)'), [$from->copy()->utc(), $to->copy()->utc()])
             ->orderByRaw('COALESCE(einvoice_issued_at, created_at)')
             ->orderBy('id')
             ->get();
@@ -169,7 +170,7 @@ class VatReport extends Page implements HasForms
         $out = $this->outputInvoices();
         $in = $this->inputBills();
         $sales = $out->map(function (Invoice $invoice): array {
-            $customer = $invoice->workOrder?->vehicle?->customer;
+            $customer = $invoice->workOrder?->customer;
             $insurance = $invoice->isInsurancePayer();
 
             return [

@@ -59,7 +59,7 @@ class CustomerFeedbackResource extends Resource
                     ->label('Biển số')
                     // Điện thoại: các cột RO / khách / nhận xét / lúc bị ẩn nên ghi gọn dưới biển số.
                     ->description(fn (WorkOrder $record): Htmlable => self::phoneSummary($record)),
-                TextColumn::make('vehicle.customer.name')->label('Khách')->visibleFrom('md'),
+                TextColumn::make('customer.name')->label('Khách')->visibleFrom('md'),
                 TextColumn::make('feedback_score')
                     ->label('Điểm')
                     ->formatStateUsing(fn (?int $state): string => $state ? str_repeat('★', $state).str_repeat('☆', 5 - $state) : '—')
@@ -77,7 +77,7 @@ class CustomerFeedbackResource extends Resource
     {
         return PhoneTable::summary([
             $record->code,
-            $record->vehicle?->customer?->name,
+            $record->customer?->name,
             $record->feedback_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
             filled($record->feedback_comment) ? '“'.Str::limit((string) $record->feedback_comment, 50).'”' : null,
         ]);
@@ -87,7 +87,7 @@ class CustomerFeedbackResource extends Resource
     {
         return parent::getEloquentQuery()
             ->whereNotNull('feedback_at')
-            ->with(['vehicle.customer']);
+            ->with(['customer', 'vehicle']);
     }
 
     public static function getPages(): array

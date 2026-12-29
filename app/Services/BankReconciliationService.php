@@ -218,7 +218,7 @@ class BankReconciliationService
             $over = round((float) $locked->amount - $applied, 2);
             $locked->note = null;
             if ($over > 0) {
-                $customer = $invoice->workOrder?->vehicle?->customer;
+                $customer = $invoice->workOrder?->customer;
                 if ($customer === null) {
                     throw new DomainException('Không xác định được khách hàng để cộng tiền thừa vào ví.');
                 }
@@ -267,7 +267,7 @@ class BankReconciliationService
                 throw new DomainException('Khoản này do quầy ghi khi thu tiền, không phải ngân hàng báo về. Muốn trả lại, dùng Điều chỉnh giảm / hoàn tiền ở hóa đơn.');
             }
 
-            $invoice = Invoice::query()->whereKey($locked->invoice_id)->lockForUpdate()->with('workOrder.vehicle.customer')->firstOrFail();
+            $invoice = Invoice::query()->whereKey($locked->invoice_id)->lockForUpdate()->with('workOrder.customer', 'workOrder.vehicle')->firstOrFail();
             $applied = (float) $locked->matched_amount;
 
             if ($invoice->einvoice_status === EInvoiceStatus::Issued) {
@@ -322,7 +322,7 @@ class BankReconciliationService
             ->where('reason', 'like', '%giao dịch ngân hàng #'.$transaction->id)
             ->latest('id')
             ->first();
-        $customer = Customer::query()->find($deposit?->customer_id ?? $invoice->workOrder?->vehicle?->customer_id);
+        $customer = Customer::query()->find($deposit?->customer_id ?? $invoice->workOrder?->customer_id);
 
         if (! $customer instanceof Customer || $over - (float) $customer->wallet_balance > 0.001) {
             throw new DomainException('Phần chuyển thừa '.VietnameseMoney::format($over).' đã cộng vào ví và khách đã dùng, nên không gỡ được.');

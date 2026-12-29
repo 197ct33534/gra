@@ -48,7 +48,7 @@ class FinancialReportService
 
         $invoices = Invoice::query()
             ->outstanding()
-            ->with(['workOrder.vehicle.customer'])
+            ->with(['workOrder.customer', 'workOrder.vehicle'])
             ->orderBy('created_at')
             ->get();
 
@@ -62,7 +62,7 @@ class FinancialReportService
             }
 
             $issued = $invoice->created_at->copy()->timezone(config('garage.timezone'));
-            $terms = $invoice->workOrder?->vehicle?->customer?->payment_terms_days;
+            $terms = $invoice->workOrder?->customer?->payment_terms_days;
             $due = $invoice->due_date ?? ($invoice->isInsurancePayer()
                 ? $invoice->workOrder?->insurance_expected_pay_at
                 : ($terms !== null ? $issued->copy()->addDays($terms) : null));
@@ -211,7 +211,7 @@ class FinancialReportService
     {
         return Invoice::query()
             ->whereIn('payment_status', [PaymentStatus::Unpaid, PaymentStatus::PartiallyPaid])
-            ->with(['workOrder.vehicle.customer'])
+            ->with(['workOrder.customer', 'workOrder.vehicle'])
             ->orderBy('created_at')
             ->get();
     }

@@ -403,6 +403,7 @@ class TestFixtureSeeder extends Seeder
             $order = WorkOrder::query()->create([
                 'code' => 'RO-20261019-001',
                 'vehicle_id' => $vios->id,
+                'customer_id' => $vios->customer_id,
                 'service_advisor_id' => $advisor->id,
                 'reception_odo' => $vios->current_odo,
                 'fuel_level' => '1/2',
@@ -433,6 +434,7 @@ class TestFixtureSeeder extends Seeder
             $order = WorkOrder::query()->create([
                 'code' => 'RO-20261019-002',
                 'vehicle_id' => $ranger->id,
+                'customer_id' => $ranger->customer_id,
                 'service_advisor_id' => $advisor->id,
                 'reception_odo' => $ranger->current_odo,
                 'fuel_level' => '1/4',
@@ -541,6 +543,7 @@ class TestFixtureSeeder extends Seeder
             $order = WorkOrder::query()->create([
                 'code' => 'RO-SHOP-0001',
                 'vehicle_id' => $cx5->id,
+                'customer_id' => $cx5->customer_id,
                 'service_advisor_id' => $advisor->id,
                 'reception_odo' => $cx5->current_odo,
                 'fuel_level' => '3/4',
@@ -574,6 +577,7 @@ class TestFixtureSeeder extends Seeder
             $order = WorkOrder::query()->create([
                 'code' => $code,
                 'vehicle_id' => $vehicle->id,
+                'customer_id' => $vehicle->customer_id,
                 'service_advisor_id' => $advisorId,
                 'reception_odo' => $receptionOdo,
                 'fuel_level' => '1/2',

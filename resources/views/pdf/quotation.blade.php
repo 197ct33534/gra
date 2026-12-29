@@ -38,9 +38,9 @@
     <table class="items">
         <tr>
             <td>Khách hàng</td>
-            <td>{{ $workOrder->vehicle?->customer?->name ?? '—' }}</td>
+            <td>{{ $workOrder->customer?->name ?? '—' }}</td>
             <td>Số điện thoại</td>
-            <td>{{ $workOrder->vehicle?->customer?->phone ?? '—' }}</td>
+            <td>{{ $workOrder->customer?->phone ?? '—' }}</td>
         </tr>
         <tr>
             <td>Biển số xe</td>
@@ -170,7 +170,7 @@
         </tr>
         <tr>
             <td>{{ $workOrder->serviceAdvisor?->name ?? '' }}</td>
-            <td>{{ $workOrder->vehicle?->customer?->name ?? '' }}</td>
+            <td>{{ $workOrder->customer?->name ?? '' }}</td>
         </tr>
     </table>
 
@@ -214,7 +214,7 @@
                 </tr>
                 <tr>
                     <td></td>
-                    <td>{{ $workOrder->vehicle?->customer?->name ?? '' }}</td>
+                    <td>{{ $workOrder->customer?->name ?? '' }}</td>
                 </tr>
             </table>
         </div>

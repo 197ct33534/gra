@@ -137,7 +137,7 @@ class Invoice extends Model
         $query->where(fn (Builder $query): Builder => $query
             ->where('invoice_number', 'like', '%'.$search.'%')
             ->orWhereHas('workOrder', fn (Builder $query): Builder => $query->where('code', 'like', '%'.$search.'%'))
-            ->orWhereHas('workOrder.vehicle', fn (Builder $query): Builder => LicensePlateHelper::applyVehicleSearch($query, $search)));
+            ->orWhereHas('workOrder', fn (Builder $query): Builder => LicensePlateHelper::applyOrderSearch($query, $search)));
     }
 
     /**

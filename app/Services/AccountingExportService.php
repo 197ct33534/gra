@@ -13,7 +13,7 @@ class AccountingExportService
         ['start' => $start, 'end' => $end] = PayrollService::monthRange($month);
 
         $invoices = Invoice::query()
-            ->with(['workOrder.vehicle.customer'])
+            ->with(['workOrder.customer', 'workOrder.vehicle'])
             ->whereBetween('created_at', [$start, $end])
             ->orderBy('id')
             ->get();
@@ -32,7 +32,7 @@ class AccountingExportService
                     $invoice->created_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
                     $invoice->invoice_number,
                     $invoice->workOrder?->code,
-                    $invoice->payer_name ?: ($invoice->workOrder?->vehicle?->customer?->name ?? ''),
+                    $invoice->payer_name ?: ($invoice->workOrder?->customer?->name ?? ''),
                     $invoice->payer()?->getLabel() ?? '',
                     (int) round((float) $invoice->amount_before_vat),
                     (int) round((float) $invoice->vat_amount),

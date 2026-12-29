@@ -156,7 +156,7 @@ class CreditNoteResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['invoice.workOrder.vehicle.customer', 'workOrder.vehicle', 'creator']);
+        return parent::getEloquentQuery()->with(['invoice.workOrder.customer', 'invoice.workOrder.vehicle', 'workOrder.vehicle', 'creator']);
     }
 
     public static function getPages(): array

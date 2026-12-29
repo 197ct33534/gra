@@ -54,7 +54,7 @@
                     <tr>
                         <td class="hide-phone">{{ $row['invoice']->invoice_number }}</td>
                         <td>
-                            {{ $row['invoice']->payer_name ?: ($row['invoice']->workOrder?->vehicle?->customer?->name ?? '—') }}
+                            {{ $row['invoice']->payer_name ?: ($row['invoice']->workOrder?->customer?->name ?? '—') }}
                             <div style="opacity:.65;font-size:12px">{{ $row['invoice']->workOrder?->vehicle?->license_plate }}</div>
                         </td>
                         <td class="num">{{ $row['days'] }} ngày</td>

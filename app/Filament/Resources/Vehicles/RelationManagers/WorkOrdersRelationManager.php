@@ -6,6 +6,7 @@ use App\Enums\WorkOrderStatus;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Filament\Support\PhoneTable;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Support\VietnameseMoney;
 use BackedEnum;
@@ -31,7 +32,7 @@ class WorkOrdersRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['serviceAdvisor', 'items.technician', 'invoices', 'issuedWarranties', 'vehicle']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['serviceAdvisor', 'items.technician', 'invoices', 'issuedWarranties', 'vehicle', 'customer']))
             ->columns([
                 TextColumn::make('code')
                     ->label('Lệnh / xe')
@@ -45,6 +46,12 @@ class WorkOrdersRelationManager extends RelationManager
                     ->dateTime('d/m/Y H:i')
                     ->visibleFrom('md')
                     ->sortable(),
+                // Xe đổi chủ: biết lần đó là khách nào, khỏi đòi nhầm người.
+                TextColumn::make('customer.name')
+                    ->label('Khách')
+                    ->visible(fn (): bool => $this->getOwnerRecord() instanceof Vehicle)
+                    ->visibleFrom('md')
+                    ->wrap(),
                 TextColumn::make('reception_odo')
                     ->label('ODO lúc vào')
                     ->numeric(decimalPlaces: 0, locale: 'vi')

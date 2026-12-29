@@ -55,7 +55,7 @@
 <main class="wrap">
     <section class="summary" aria-label="Thông tin báo giá">
         <div>
-            <span>Xin chào{{ $vehicle?->customer?->name ? ' '.$vehicle->customer->name : '' }}</span>
+            <span>Xin chào{{ $order->customer?->name ? ' '.$order->customer->name : '' }}</span>
             <strong @class(['badge', 'waiting' => $canDecide, 'declined' => $declined, 'confirmed' => $confirmed])>{{ $status }}</strong>
         </div>
         <div class="summary-amount">

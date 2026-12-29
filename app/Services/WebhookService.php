@@ -16,7 +16,7 @@ class WebhookService
             return false;
         }
 
-        $order->loadMissing(['vehicle.customer', 'branch']);
+        $order->loadMissing(['customer', 'vehicle', 'branch']);
 
         $payload = [
             'event' => 'work_order.delivered',
@@ -34,8 +34,8 @@ class WebhookService
                     'model' => $order->vehicle?->model,
                 ],
                 'customer' => [
-                    'name' => $order->vehicle?->customer?->name,
-                    'phone' => $order->vehicle?->customer?->phone,
+                    'name' => $order->customer?->name,
+                    'phone' => $order->customer?->phone,
                 ],
             ],
         ];

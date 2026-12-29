@@ -75,6 +75,7 @@ class VehicleResource extends Resource
                 ->searchable(['name', 'phone'])
                 ->preload()
                 ->required()
+                ->helperText(fn (string $operation): ?string => $operation === 'edit' ? 'Xe bán cho người khác: hóa đơn và công nợ cũ vẫn đứng tên chủ cũ.' : null)
                 ->native(false);
         }
 
@@ -140,6 +141,8 @@ class VehicleResource extends Resource
                 $plate = LicensePlateHelper::clean(is_string($value) ? $value : null);
 
                 if ($plate === '') {
+                    $fail('Biển số phải có chữ hoặc số.');
+
                     return;
                 }
 
@@ -182,14 +185,34 @@ class VehicleResource extends Resource
                     TextEntry::make('current_odo')
                         ->label('ODO hiện tại')
                         ->formatStateUsing(fn (mixed $state): string => number_format((int) $state, 0, ',', '.').' km'),
+                    TextEntry::make('vin')->label('Số khung (VIN)')->placeholder('Chưa nhập')->copyable(),
+                    self::expiryEntry('inspection_expires_at', 'Hạn đăng kiểm'),
+                    self::expiryEntry('insurance_expires_at', 'Hạn bảo hiểm'),
+                    self::expiryEntry('registration_expires_at', 'Hạn đăng ký xe'),
+                    TextEntry::make('service_cycle')
+                        ->label('Chu kỳ bảo dưỡng')
+                        ->state(fn (Vehicle $record): string => number_format($record->serviceIntervalKm(), 0, ',', '.').' km hoặc '.$record->serviceIntervalMonths().' tháng'),
                     TextEntry::make('maintenance_status')
                         ->label('Bảo dưỡng')
                         ->state(fn (Vehicle $record): string => $record->isMaintenanceDue() ? 'Đến hạn bảo dưỡng' : 'Bình thường')
                         ->badge()
                         ->color(fn (string $state): string => $state === 'Đến hạn bảo dưỡng' ? 'danger' : 'success'),
                 ])
-                ->columns(2),
+                ->columns(['default' => 1, 'sm' => 2, 'xl' => 4])
+                ->columnSpanFull(),
         ]);
+    }
+
+    /**
+     * Hạn giấy tờ: quá hạn thì tô đỏ để cố vấn nhắc khách.
+     */
+    private static function expiryEntry(string $column, string $label): TextEntry
+    {
+        return TextEntry::make($column)
+            ->label($label)
+            ->date('d/m/Y')
+            ->placeholder('Chưa nhập')
+            ->color(fn (Vehicle $record): ?string => $record->{$column}?->copy()->endOfDay()->isPast() ? 'danger' : null);
     }
 
     public static function table(Table $table): Table
@@ -250,7 +273,7 @@ class VehicleResource extends Resource
         }
 
         $columns[] = TextColumn::make('current_odo')
-                    ->toggleable(isToggledHiddenByDefault: true)
+            ->toggleable(isToggledHiddenByDefault: true)
             ->label('ODO hiện tại')
             ->numeric(decimalPlaces: 0, locale: 'vi')
             ->suffix(' km')

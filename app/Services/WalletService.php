@@ -49,8 +49,8 @@ class WalletService
             throw new DomainException('Số trừ ví phải lớn hơn 0.');
         }
 
-        $invoice->loadMissing('workOrder.vehicle.customer');
-        $customer = $invoice->workOrder?->vehicle?->customer;
+        $invoice->loadMissing('workOrder.customer', 'workOrder.vehicle');
+        $customer = $invoice->workOrder?->customer;
         if (! $customer instanceof Customer) {
             throw new DomainException('Hóa đơn không gắn khách hàng.');
         }

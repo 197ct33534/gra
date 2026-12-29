@@ -34,7 +34,7 @@ class VehicleServiceSummaryWidget extends StatsOverviewWidget
         $vehicle->loadMissing('workOrders.items');
         $lastService = $vehicle->latestOilChange();
         $lastLabel = $lastService instanceof WorkOrder
-            ? $lastService->created_at?->timezone(config('app.timezone'))->format('d/m/Y').' · '.number_format((int) $lastService->reception_odo, 0, ',', '.').' km'
+            ? $lastService->created_at?->timezone((string) config('garage.timezone'))->format('d/m/Y').' · '.number_format((int) $lastService->reception_odo, 0, ',', '.').' km'
             : 'Chưa có lần bảo dưỡng';
         $nextOdo = $vehicle->next_service_odo;
 
@@ -45,7 +45,7 @@ class VehicleServiceSummaryWidget extends StatsOverviewWidget
                 ->color('info'),
             User::currentCanSeeMoney()
                 ? Stat::make('Chi tiêu trọn đời', VietnameseMoney::format($vehicle->lifetimeSpendAmount()))
-                    ->description('Lifetime value của xe')
+                    ->description('Đã trừ khoản hoàn lại khách')
                     ->descriptionIcon(Heroicon::OutlinedBanknotes)
                     ->color('success')
                 : null,

@@ -119,7 +119,7 @@ class InvoiceResource extends Resource
                     // Khách ở quầy chỉ đọc biển số, tên hoặc số điện thoại.
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query
                         ->where('payer_name', 'like', '%'.$search.'%')
-                        ->orWhereHas('workOrder.vehicle', fn (Builder $query): Builder => LicensePlateHelper::applyVehicleSearch($query, $search)))
+                        ->orWhereHas('workOrder', fn (Builder $query): Builder => LicensePlateHelper::applyOrderSearch($query, $search)))
                     ->visibleFrom('md')
                     ->wrap(),
                 TextColumn::make('total_amount')
@@ -391,13 +391,13 @@ class InvoiceResource extends Resource
                     return false;
                 }
 
-                $wallet = (float) ($record->workOrder?->vehicle?->customer?->wallet_balance ?? 0);
+                $wallet = (float) ($record->workOrder?->customer?->wallet_balance ?? 0);
 
                 return $wallet > 0 && (User::current()?->canSeeMoney() ?? false);
             })
             ->modalHeading(fn (Invoice $record): string => 'Trừ ví — HĐ '.$record->invoice_number)
             ->modalDescription(function (Invoice $record): string {
-                $customer = $record->workOrder?->vehicle?->customer;
+                $customer = $record->workOrder?->customer;
 
                 return 'Số dư ví '.VietnameseMoney::format((float) ($customer?->wallet_balance ?? 0))
                     .' · còn nợ '.VietnameseMoney::format($record->outstandingAmount());
@@ -407,7 +407,7 @@ class InvoiceResource extends Resource
                     ->label('Số tiền trừ ví')
                     ->required()
                     ->default(function (Invoice $record): int {
-                        $wallet = (float) ($record->workOrder?->vehicle?->customer?->wallet_balance ?? 0);
+                        $wallet = (float) ($record->workOrder?->customer?->wallet_balance ?? 0);
 
                         return (int) round(min($wallet, $record->outstandingAmount()));
                     }),
@@ -442,13 +442,13 @@ class InvoiceResource extends Resource
                     return false;
                 }
 
-                $points = (int) ($record->workOrder?->vehicle?->customer?->loyalty_points ?? 0);
+                $points = (int) ($record->workOrder?->customer?->loyalty_points ?? 0);
 
                 return $points > 0 && (User::current()?->canSeeMoney() ?? false);
             })
             ->modalHeading(fn (Invoice $record): string => 'Đổi điểm — HĐ '.$record->invoice_number)
             ->modalDescription(function (Invoice $record): string {
-                $customer = $record->workOrder?->vehicle?->customer;
+                $customer = $record->workOrder?->customer;
                 $rate = app(LoyaltyService::class)->redeemVndPerPoint();
 
                 return 'Khách có '.(int) ($customer?->loyalty_points ?? 0).' điểm · 1 điểm = '
@@ -462,7 +462,7 @@ class InvoiceResource extends Resource
                     ->required()
                     ->minValue(1)
                     ->default(function (Invoice $record): int {
-                        $customerPoints = (int) ($record->workOrder?->vehicle?->customer?->loyalty_points ?? 0);
+                        $customerPoints = (int) ($record->workOrder?->customer?->loyalty_points ?? 0);
                         $rate = app(LoyaltyService::class)->redeemVndPerPoint();
                         $maxByDebt = (int) floor($record->outstandingAmount() / $rate);
 
@@ -565,7 +565,7 @@ class InvoiceResource extends Resource
             return $record->payer_name ?: ($record->workOrder?->insurance_company ?? PaymentMethod::Insurance->getLabel());
         }
 
-        return $record->workOrder?->vehicle?->customer?->name ?? 'Khách lẻ';
+        return $record->workOrder?->customer?->name ?? 'Khách lẻ';
     }
 
     /**
@@ -580,6 +580,6 @@ class InvoiceResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['workOrder.vehicle.customer', 'workOrder.branch']);
+        return parent::getEloquentQuery()->with(['workOrder.customer', 'workOrder.vehicle', 'workOrder.branch']);
     }
 }

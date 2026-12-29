@@ -601,13 +601,10 @@ class WorkOrderResource extends Resource
                     ->badge()
                     ->color('primary')
                     ->weight(FontWeight::Bold)
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas(
-                        'vehicle',
-                        fn (Builder $query): Builder => LicensePlateHelper::applyVehicleSearch($query, $search),
-                    ))
+                    ->searchable(query: fn (Builder $query, string $search): Builder => LicensePlateHelper::applyOrderSearch($query, $search))
                     // Điện thoại: cột Khách hàng / Hẹn giao bị ẩn nên ghi gọn dưới biển số (CSS ẩn dòng này từ 768px).
                     ->description(fn (WorkOrder $record): Htmlable => self::phoneSummary($record)),
-                TextColumn::make('vehicle.customer.name')
+                TextColumn::make('customer.name')
                     ->label('Khách hàng')
                     ->visibleFrom('md')
                     ->searchable(),
@@ -732,7 +729,7 @@ class WorkOrderResource extends Resource
 
         return PhoneTable::summary([
             $record->code,
-            $record->vehicle?->customer?->name ?? '—',
+            $record->customer?->name ?? '—',
             User::currentCanSeeMoney() ? new HtmlString('<b>'.e(VietnameseMoney::format($record->final_amount)).'</b>') : null,
             $promise,
         ]);
@@ -1198,7 +1195,7 @@ class WorkOrderResource extends Resource
     {
         return parent::getEloquentQuery()
             ->forCurrentBranch()
-            ->with(['vehicle.customer', 'serviceAdvisor', 'branch'])
+            ->with(['customer', 'vehicle', 'serviceAdvisor', 'branch'])
             ->withCount('invoices');
     }
 

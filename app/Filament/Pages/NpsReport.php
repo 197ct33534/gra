@@ -105,7 +105,7 @@ class NpsReport extends Page
         return WorkOrder::query()
             ->whereNotNull('feedback_at')
             ->whereBetween('feedback_at', [$start, $end])
-            ->with(['vehicle.customer', 'serviceAdvisor'])
+            ->with(['customer', 'vehicle', 'serviceAdvisor'])
             ->orderByDesc('feedback_at')
             ->get();
     }
@@ -158,7 +158,7 @@ class NpsReport extends Page
                 $order->delivered_at?->timezone($tz)->format('d/m/Y') ?? '',
                 $order->code,
                 $order->vehicle?->license_plate ?? '',
-                $order->vehicle?->customer?->name ?? '',
+                $order->customer?->name ?? '',
                 $order->serviceAdvisor?->name ?? '',
                 (int) $order->feedback_score,
                 $order->feedback_comment ?? '',

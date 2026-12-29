@@ -34,7 +34,7 @@ class QuoteApprovalService
     public function findByToken(string $token): WorkOrder
     {
         $order = WorkOrder::query()
-            ->with(['vehicle.customer', 'items'])
+            ->with(['customer', 'vehicle', 'items'])
             ->where('quote_approval_token', $token)
             ->first();
 

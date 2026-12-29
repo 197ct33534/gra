@@ -25,7 +25,7 @@ class ActiveVehiclesInWorkshopWidget extends TableWidget
             ->heading('Tiến độ xe đang sửa chữa tại xưởng')
             ->query(
                 WorkOrder::query()
-                    ->with(['vehicle.customer', 'serviceAdvisor', 'items.technician'])
+                    ->with(['customer', 'vehicle', 'serviceAdvisor', 'items.technician'])
                     ->whereNotIn('status', [WorkOrderStatus::Completed, WorkOrderStatus::Delivered]),
             )
             ->columns([
@@ -35,17 +35,17 @@ class ActiveVehiclesInWorkshopWidget extends TableWidget
                     ->color('primary')
                     // Điện thoại: các cột phụ bị ẩn nên ghi gọn dưới biển số (CSS ẩn dòng này từ 768px).
                     ->description(fn (WorkOrder $record): Htmlable => PhoneTable::summary([
-                        $record->vehicle?->customer?->name ?? '—',
-                        $record->vehicle?->customer?->phone,
+                        $record->customer?->name ?? '—',
+                        $record->customer?->phone,
                         'Thợ: '.$record->leadTechnicianName(),
                         $record->created_at !== null
                             ? 'Nhận '.$record->created_at->timezone((string) config('garage.timezone'))->format('H:i d/m/Y')
                             : null,
                     ])),
-                TextColumn::make('vehicle.customer.name')
+                TextColumn::make('customer.name')
                     ->label('Khách hàng')
                     ->visibleFrom('md')
-                    ->description(fn (WorkOrder $record): string => $record->vehicle?->customer?->phone ?? ''),
+                    ->description(fn (WorkOrder $record): string => $record->customer?->phone ?? ''),
                 TextColumn::make('serviceAdvisor.name')
                     ->label('Cố vấn phụ trách')
                     ->visibleFrom('md'),

@@ -28,7 +28,7 @@ class LateJobsAlertWidget extends TableWidget
             ->heading('RO trễ giờ hẹn trả xe')
             ->query(
                 WorkOrder::query()
-                    ->with(['vehicle.customer'])
+                    ->with(['customer', 'vehicle'])
                     ->whereIn('id', $ids->isEmpty() ? [0] : $ids->all())
                     ->orderBy('promised_at'),
             )

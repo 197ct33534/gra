@@ -117,7 +117,7 @@
                         </td>
                         <td>
                             <div style="font-weight:600">{{ $order->vehicle?->license_plate }} · {{ $order->code }}</div>
-                            <div class="nps-muted">{{ $order->vehicle?->customer?->name }}</div>
+                            <div class="nps-muted">{{ $order->customer?->name }}</div>
                         </td>
                         <td class="hide-phone">{{ $order->serviceAdvisor?->name ?? '—' }}</td>
                         <td class="num" style="font-weight:700">{{ $order->feedback_score }}★</td>

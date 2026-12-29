@@ -44,6 +44,26 @@ final class LicensePlateHelper
     }
 
     /**
+     * Tìm lệnh sửa chữa theo biển số, hoặc theo khách của chính lệnh đó (không phải chủ xe hiện tại).
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query  truy vấn trên bảng work_orders
+     * @return Builder<TModel>
+     */
+    public static function applyOrderSearch(Builder $query, string $search): Builder
+    {
+        $plate = self::clean($search);
+
+        return $query->where(fn (Builder $query): Builder => $query
+            ->whereHas('customer', fn (Builder $query): Builder => self::applyCustomerSearch($query, $search))
+            ->when($plate !== '', fn (Builder $query): Builder => $query->orWhereHas(
+                'vehicle',
+                fn (Builder $query): Builder => $query->whereRaw(self::cleanedColumnSql('license_plate').' like ?', ['%'.$plate.'%']),
+            )));
+    }
+
+    /**
      * Tìm khách theo số điện thoại (bỏ dấu cách/chấm, "+84 901..." hiểu là "0901...") hoặc theo tên.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model

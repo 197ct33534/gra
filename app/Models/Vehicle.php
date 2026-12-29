@@ -70,6 +70,19 @@ class Vehicle extends Model implements HasMedia
             ->implode(' ');
     }
 
+    protected static function booted(): void
+    {
+        // Sửa nhầm chủ xe lúc tiếp nhận: lệnh chưa giao, chưa có hóa đơn thì theo chủ mới. Lệnh đã xong giữ nguyên chủ cũ.
+        static::updated(function (Vehicle $vehicle): void {
+            if ($vehicle->wasChanged('customer_id')) {
+                $vehicle->workOrders()
+                    ->where('status', '!=', WorkOrderStatus::Delivered)
+                    ->whereDoesntHave('invoices')
+                    ->update(['customer_id' => $vehicle->customer_id]);
+            }
+        });
+    }
+
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('reception_photos')
@@ -189,7 +202,8 @@ class Vehicle extends Model implements HasMedia
     public function lifetimeSpendAmount(): float
     {
         $orderIds = $this->workOrders()->pluck('id');
-        $invoiced = (float) Invoice::query()->whereIn('work_order_id', $orderIds)->sum('total_amount');
+        // Tiền khách thật sự chịu: trừ điểm đã đổi và khoản đã hoàn lại.
+        $invoiced = (float) Invoice::query()->whereIn('work_order_id', $orderIds)->get()->sum(fn (Invoice $invoice): float => $invoice->amountDue());
         $invoicedOrderIds = Invoice::query()->whereIn('work_order_id', $orderIds)->pluck('work_order_id');
         $uninvoiced = (float) $this->workOrders()
             ->whereIn('status', [WorkOrderStatus::Completed, WorkOrderStatus::Delivered])
@@ -228,14 +242,22 @@ class Vehicle extends Model implements HasMedia
      */
     public function scopeMaintenanceDue(Builder $query): Builder
     {
-        $cutoff = now()->subMonths(3)->toDateTimeString();
+        $default = (int) config('garage.maintenance.interval_months', 3);
+        $cycles = self::query()->whereNotNull('service_interval_months')->where('service_interval_months', '>', 0)->distinct()->pluck('service_interval_months');
+        $lastVisit = '(select max(work_orders.created_at) from work_orders where work_orders.vehicle_id = vehicles.id) <= ?';
 
-        return $query->where(function (Builder $query) use ($cutoff): void {
+        // Phải cho cùng kết quả với isMaintenanceDue(): mỗi xe tính theo chu kỳ tháng của riêng nó.
+        return $query->where(function (Builder $query) use ($default, $cycles, $lastVisit): void {
             $query->whereRaw('vehicles.current_odo >= ('.$this->nextServiceOdoSql().')')
-                ->orWhereRaw(
-                    '(select max(work_orders.created_at) from work_orders where work_orders.vehicle_id = vehicles.id) <= ?',
-                    [$cutoff],
-                );
+                ->orWhere(fn (Builder $query): Builder => $query
+                    ->whereRaw('coalesce(vehicles.service_interval_months, 0) = 0')
+                    ->whereRaw($lastVisit, [now()->subMonths($default)->toDateTimeString()]));
+
+            foreach ($cycles as $months) {
+                $query->orWhere(fn (Builder $query): Builder => $query
+                    ->where('vehicles.service_interval_months', $months)
+                    ->whereRaw($lastVisit, [now()->subMonths((int) $months)->toDateTimeString()]));
+            }
         });
     }
 
@@ -269,13 +291,14 @@ class Vehicle extends Model implements HasMedia
         $category = str_replace("'", "''", self::OIL_CATEGORY_NAME);
 
         return <<<SQL
-            select wo.reception_odo + coalesce(vehicles.service_interval_km, {$interval})
+            select wo.reception_odo + coalesce(nullif(vehicles.service_interval_km, 0), {$interval})
             from work_orders as wo
             where wo.vehicle_id = vehicles.id
                 and exists (
                     select 1
                     from work_order_items as woi
                     where woi.work_order_id = wo.id
+                        and woi.is_approved <> 0
                         and (
                             (
                                 woi.item_type = 'service'

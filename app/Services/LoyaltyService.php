@@ -35,8 +35,8 @@ class LoyaltyService
             return null;
         }
 
-        $order->loadMissing('vehicle.customer');
-        $customer = $order->vehicle?->customer;
+        $order->loadMissing('customer', 'vehicle');
+        $customer = $order->customer;
         if (! $customer instanceof Customer) {
             return null;
         }
@@ -77,8 +77,8 @@ class LoyaltyService
             throw new DomainException('Số điểm đổi phải lớn hơn 0.');
         }
 
-        $invoice->loadMissing('workOrder.vehicle.customer');
-        $customer = $invoice->workOrder?->vehicle?->customer;
+        $invoice->loadMissing('workOrder.customer', 'workOrder.vehicle');
+        $customer = $invoice->workOrder?->customer;
 
         if (! $customer instanceof Customer) {
             throw new DomainException('Hóa đơn không gắn khách hàng.');

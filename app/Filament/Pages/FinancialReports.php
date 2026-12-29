@@ -226,7 +226,7 @@ class FinancialReports extends Page
                 [['Số hóa đơn', 'Khách / đơn vị trả', 'Biển số', 'Ngày tạo', 'Nhóm tuổi nợ', 'Tuổi nợ (ngày)', 'Hạn thanh toán', 'Quá hạn (ngày)', 'Còn phải thu']],
                 array_map(fn (array $row): array => [
                     $row['invoice']->invoice_number,
-                    $row['invoice']->payer_name ?: ($row['invoice']->workOrder?->vehicle?->customer?->name ?? ''),
+                    $row['invoice']->payer_name ?: ($row['invoice']->workOrder?->customer?->name ?? ''),
                     $row['invoice']->workOrder?->vehicle?->license_plate,
                     $row['invoice']->created_at?->timezone($tz)->format('d/m/Y'),
                     $aging['buckets'][$row['bucket']]['label'] ?? $row['bucket'],

@@ -19,7 +19,7 @@ class PublicQuoteController extends Controller
             abort(404, $e->getMessage());
         }
 
-        $order->loadMissing(['items', 'vehicle.customer']);
+        $order->loadMissing(['items', 'customer', 'vehicle']);
 
         return view('public.quote', [
             'order' => $order,

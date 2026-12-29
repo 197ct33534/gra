@@ -6,7 +6,6 @@ use App\Enums\CustomerType;
 use App\Enums\LoyaltyTier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Customer extends Model
 {
@@ -49,9 +48,9 @@ class Customer extends Model
         ];
     }
 
-    public function workOrders(): HasManyThrough
+    public function workOrders(): HasMany
     {
-        return $this->hasManyThrough(WorkOrder::class, Vehicle::class);
+        return $this->hasMany(WorkOrder::class);
     }
 
     public function vehicles(): HasMany
@@ -82,7 +81,7 @@ class Customer extends Model
     public function outstandingReceivable(): float
     {
         return (float) Invoice::query()
-            ->whereHas('workOrder.vehicle', fn ($q) => $q->where('customer_id', $this->id))
+            ->whereHas('workOrder', fn ($q) => $q->where('customer_id', $this->id))
             ->outstanding()
             ->get()
             ->sum(fn (Invoice $invoice): float => $invoice->outstandingAmount());

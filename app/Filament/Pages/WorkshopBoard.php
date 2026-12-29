@@ -155,7 +155,7 @@ class WorkshopBoard extends Page
             ->modalWidth(Width::Large)
             ->modalHeading(fn (array $arguments): string => 'Lệnh '.($this->findOrder($arguments)?->code ?? ''))
             ->modalContent(fn (array $arguments): View => view('filament.pages.partials.workshop-order-detail', [
-                'order' => $this->findOrder($arguments)?->load(['vehicle.customer', 'serviceAdvisor', 'items.technician']),
+                'order' => $this->findOrder($arguments)?->load(['customer', 'vehicle', 'serviceAdvisor', 'items.technician']),
                 'lines' => $this->findOrder($arguments)?->jobLines() ?? [],
             ]))
             ->modalSubmitAction(false)

@@ -204,7 +204,7 @@ class AppointmentService
 
             $locked->work_order_id = $order->id;
             $locked->status = AppointmentStatus::CheckedIn;
-            $locked->customer_id ??= $order->vehicle?->customer_id;
+            $locked->customer_id ??= $order->customer_id;
             $locked->vehicle_id ??= $order->vehicle_id;
             $locked->save();
 

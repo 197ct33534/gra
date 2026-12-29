@@ -59,7 +59,7 @@ class WorkshopBoardService
     {
         $orders = WorkOrder::query()
             ->where('status', '!=', WorkOrderStatus::Delivered)
-            ->with(['vehicle.customer', 'serviceAdvisor', 'items.service', 'items.technician', 'openTimeLogs.technician'])
+            ->with(['customer', 'vehicle', 'serviceAdvisor', 'items.service', 'items.technician', 'openTimeLogs.technician'])
             ->withCount(['items as approved_items_count' => fn ($query) => $query->where('is_approved', true)])
             ->orderByRaw('promised_at is null')
             ->orderBy('promised_at')

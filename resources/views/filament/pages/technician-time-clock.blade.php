@@ -133,7 +133,7 @@
                             @if ($order->promised_at)
                                 · hẹn {{ $order->promised_at->timezone($tz)->format('H:i d/m/Y') }}
                             @endif
-                            · {{ $order->vehicle?->customer?->name }}
+                            · {{ $order->customer?->name }}
                         </div>
                     </div>
                     @if (! $open)

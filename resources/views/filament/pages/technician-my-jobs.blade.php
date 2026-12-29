@@ -44,7 +44,7 @@
                             </span>
                         @endif
                     </div>
-                    <div class="mj-muted">{{ $order->vehicle?->customer?->name }} · {{ \Illuminate\Support\Str::limit($order->customer_request, 80) }}</div>
+                    <div class="mj-muted">{{ $order->customer?->name }} · {{ \Illuminate\Support\Str::limit($order->customer_request, 80) }}</div>
                 </div>
                 <x-filament::button tag="a" :href="$this->orderUrl($order)" size="sm">
                     Mở lệnh

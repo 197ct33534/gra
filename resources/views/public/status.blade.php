@@ -48,7 +48,7 @@
                 <span class="plate" aria-label="Biển số {{ $vehicle->license_plate }}">{{ $vehicle->license_plate }}</span>
             @endif
             <p>
-                {{ $vehicle?->customer?->name }}
+                {{ $order->customer?->name }}
                 @if ($vehicleName)<small>{{ $vehicleName }}</small>@endif
             </p>
         </div>

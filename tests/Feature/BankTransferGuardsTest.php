@@ -128,7 +128,7 @@ class BankTransferGuardsTest extends TestCase
     private function secondInvoiceOf(Invoice $invoice): Invoice
     {
         $second = $this->invoice(4);
-        $second->workOrder->vehicle->update(['customer_id' => $invoice->workOrder->vehicle->customer_id]);
+        $second->workOrder->update(['customer_id' => $invoice->workOrder->customer_id]);
 
         return $second->refresh();
     }

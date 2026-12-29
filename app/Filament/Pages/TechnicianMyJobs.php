@@ -50,7 +50,7 @@ class TechnicianMyJobs extends Page
         }
 
         $query = WorkOrder::query()
-            ->with(['vehicle.customer', 'items.part', 'items.service'])
+            ->with(['customer', 'vehicle', 'items.part', 'items.service'])
             ->whereNotIn('status', [WorkOrderStatus::Delivered])
             ->orderByRaw("case status
                 when 'in_progress' then 1

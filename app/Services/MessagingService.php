@@ -130,8 +130,8 @@ class MessagingService
             return null;
         }
 
-        $order->loadMissing('vehicle.customer');
-        $customer = $order->vehicle?->customer;
+        $order->loadMissing('customer', 'vehicle');
+        $customer = $order->customer;
         $phone = self::normalizePhone($customer?->phone);
 
         if (! $customer instanceof Customer || $phone === null || ! $customer->messaging_opt_in) {
@@ -176,8 +176,8 @@ class MessagingService
 
     public function queueFeedbackRequest(WorkOrder $order): ?CustomerMessage
     {
-        $order->loadMissing('vehicle.customer');
-        $customer = $order->vehicle?->customer;
+        $order->loadMissing('customer', 'vehicle');
+        $customer = $order->customer;
         $phone = self::normalizePhone($customer?->phone);
 
         if (! $customer instanceof Customer || $phone === null || ! $customer->messaging_opt_in) {
@@ -217,8 +217,8 @@ class MessagingService
 
     public function queuePaymentReceipt(Invoice $invoice, float $received): ?CustomerMessage
     {
-        $invoice->loadMissing('workOrder.vehicle.customer');
-        $customer = $invoice->workOrder?->vehicle?->customer;
+        $invoice->loadMissing('workOrder.customer', 'workOrder.vehicle');
+        $customer = $invoice->workOrder?->customer;
         $phone = self::normalizePhone($customer?->phone);
 
         if (! $customer instanceof Customer || $phone === null || $invoice->payer_type === InvoicePayer::Insurance) {

@@ -53,14 +53,14 @@ class WarrantyService
      */
     public function issueCardsForDelivery(WorkOrder $workOrder): Collection
     {
-        $workOrder->loadMissing(['items', 'vehicle.customer']);
+        $workOrder->loadMissing(['items', 'customer', 'vehicle']);
 
         if ($workOrder->order_type === WorkOrderType::WarrantyRedo) {
             return collect();
         }
 
         $vehicle = $workOrder->vehicle;
-        $customer = $vehicle?->customer;
+        $customer = $workOrder->customer;
 
         if (! $vehicle instanceof Vehicle || ! $customer instanceof Customer) {
             return collect();
