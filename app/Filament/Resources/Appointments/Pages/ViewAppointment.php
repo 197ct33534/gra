@@ -17,6 +17,7 @@ class ViewAppointment extends ViewRecord
             AppointmentResource::checkInAction(),
             AppointmentResource::cancelAction(),
             AppointmentResource::noShowAction(),
+            AppointmentResource::reopenAction(),
             EditAction::make()
                 ->visible(fn (): bool => $this->getRecord()->status === AppointmentStatus::Scheduled),
         ];

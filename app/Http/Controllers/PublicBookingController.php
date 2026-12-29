@@ -76,7 +76,7 @@ class PublicBookingController extends Controller
                 'scheduled_start' => $start,
                 'lift_bay' => null,
                 'customer_request' => config('garage.preview') ? 'Website · '.$requestText : $requestText,
-                'service_advisor_id' => $actorId,
+                'service_advisor_id' => null,
             ], $actorId);
         } catch (DomainException $e) {
             return back()->withInput()->with('error', $e->getMessage());

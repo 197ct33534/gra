@@ -187,9 +187,10 @@ class DatabaseSeeder extends Seeder
                 'customer_id' => $vehicle->customer_id,
                 'scheduled_start' => $slot->utc(),
                 // Lịch đầu tiên đã nhận xe, chưa lên cầu; các lịch sau giữ cầu theo khung giờ.
-                'lift_bay' => $i === 0 ? null : $bays[($i + 3) % count($bays)],
                 'customer_request' => 'Website · '.['Kiểm tra phanh', 'Thay dầu máy', 'Đèn báo động cơ', 'Kiểm tra điều hòa', 'Kiểm tra ắc quy'][$i],
             ], $advisor);
+            // Xếp cầu sau khi tạo: dữ liệu mẫu có xe đang nằm trên cầu.
+            $appointment->update(['lift_bay' => $i === 0 ? null : $bays[($i + 3) % count($bays)]]);
             if ($i === 0) {
                 $appointments->checkIn($appointment, $advisor)->update(['promised_at' => $this->workshopTime(240)->utc(), 'lift_bay' => null]);
             } elseif ($i === 4) {

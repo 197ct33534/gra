@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AppointmentStatus;
 use App\Enums\CustomerMessageStatus;
 use App\Enums\CustomerMessageType;
+use App\Enums\WorkOrderStatus;
 use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\CustomerMessage;
@@ -48,39 +49,89 @@ class AppointmentService
      */
     public function create(array $data, int $userId): Appointment
     {
-        return DB::transaction(function () use ($data, $userId): Appointment {
-            $start = Carbon::parse($data['scheduled_start']);
-            $end = isset($data['scheduled_end'])
-                ? Carbon::parse($data['scheduled_end'])
-                : $start->copy()->addMinutes((int) config('garage.appointments.default_duration_minutes', 60));
+        return DB::transaction(fn (): Appointment => Appointment::query()->create([
+            ...$this->attributes($data, $userId),
+            'code' => $this->nextCode(),
+            'branch_id' => $data['branch_id'] ?? Appointment::defaultBranchIdForCurrentUser(),
+            'estimated_services' => $data['estimated_services'] ?? null,
+            'status' => AppointmentStatus::Scheduled,
+            'created_by' => $userId,
+        ]));
+    }
 
-            if ($end->lte($start)) {
-                throw new DomainException('Giờ kết thúc phải sau giờ bắt đầu.');
+    /**
+     * Sửa hoặc dời lịch. Đổi giờ thì bỏ tin nhắc giờ cũ và cho nhắc lại theo giờ mới.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function update(Appointment $appointment, array $data, int $userId): Appointment
+    {
+        return DB::transaction(function () use ($appointment, $data, $userId): Appointment {
+            /** @var Appointment $locked */
+            $locked = Appointment::query()->whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== AppointmentStatus::Scheduled) {
+                throw new DomainException('Lịch không còn ở trạng thái Đã hẹn.');
             }
 
-            $bay = filled($data['lift_bay'] ?? null) ? (string) $data['lift_bay'] : null;
-            $this->assertBayAvailable($bay, $start, $end);
+            $attributes = $this->attributes($data, $userId, $locked->id);
 
-            return Appointment::query()->create([
-                'code' => $this->nextCode(),
-                'branch_id' => $data['branch_id'] ?? Appointment::defaultBranchIdForCurrentUser(),
-                'customer_id' => $data['customer_id'] ?? null,
-                'vehicle_id' => $data['vehicle_id'] ?? null,
-                'walk_in_name' => filled($data['walk_in_name'] ?? null) ? trim((string) $data['walk_in_name']) : null,
-                'walk_in_phone' => filled($data['walk_in_phone'] ?? null) ? trim((string) $data['walk_in_phone']) : null,
-                'walk_in_plate' => filled($data['walk_in_plate'] ?? null)
-                    ? trim((string) $data['walk_in_plate'])
-                    : null,
-                'scheduled_start' => $start,
-                'scheduled_end' => $end,
-                'lift_bay' => $bay,
-                'service_advisor_id' => $data['service_advisor_id'] ?? $userId,
-                'estimated_services' => $data['estimated_services'] ?? null,
-                'customer_request' => filled($data['customer_request'] ?? null) ? trim((string) $data['customer_request']) : null,
-                'status' => AppointmentStatus::Scheduled,
-                'created_by' => $userId,
-            ]);
+            if (! $attributes['scheduled_start']->equalTo($locked->scheduled_start)) {
+                $this->dropPendingReminder($locked);
+                $locked->reminder_sent_at = null;
+            }
+
+            $locked->fill($attributes)->save();
+
+            return $locked;
         });
+    }
+
+    /**
+     * Kiểm tra và chuẩn hóa dữ liệu nhập, dùng chung cho đặt mới và sửa.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function attributes(array $data, int $userId, ?int $ignoreId = null): array
+    {
+        $text = fn (string $key): ?string => filled($data[$key] ?? null) ? trim((string) $data[$key]) : null;
+        $start = Carbon::parse($data['scheduled_start']);
+        $end = filled($data['scheduled_end'] ?? null)
+            ? Carbon::parse($data['scheduled_end'])
+            : $start->copy()->addMinutes((int) config('garage.appointments.default_duration_minutes', 60));
+
+        if ($end->lte($start)) {
+            throw new DomainException('Giờ kết thúc phải sau giờ bắt đầu.');
+        }
+
+        $bay = $text('lift_bay');
+        $this->assertBayAvailable($bay, $start, $end, $ignoreId);
+
+        $customerId = $data['customer_id'] ?? null;
+        $vehicle = filled($data['vehicle_id'] ?? null) ? Vehicle::query()->with('customer')->find($data['vehicle_id']) : null;
+
+        if ($vehicle instanceof Vehicle) {
+            if (filled($customerId) && (int) $customerId !== (int) $vehicle->customer_id) {
+                throw new DomainException('Xe '.$vehicle->license_plate.' là của khách '.$vehicle->customer?->name.'. Chọn lại khách hoặc xe; xe đã đổi chủ thì sửa ở hồ sơ xe trước.');
+            }
+
+            $customerId = $vehicle->customer_id;
+        }
+
+        return [
+            'customer_id' => $customerId,
+            'vehicle_id' => $vehicle?->id,
+            'walk_in_name' => $text('walk_in_name'),
+            'walk_in_phone' => $text('walk_in_phone'),
+            'walk_in_plate' => $text('walk_in_plate'),
+            'scheduled_start' => $start,
+            'scheduled_end' => $end,
+            'lift_bay' => $bay,
+            // Để trống có chủ ý (khách đặt trên website): ai tiếp nhận thì người đó phụ trách.
+            'service_advisor_id' => array_key_exists('service_advisor_id', $data) ? $data['service_advisor_id'] : $userId,
+            'customer_request' => $text('customer_request'),
+        ];
     }
 
     public function assertBayAvailable(?string $bay, Carbon $start, Carbon $end, ?int $ignoreId = null): void
@@ -112,6 +163,41 @@ class AppointmentService
                 .'–'.$conflict->endsAt()->timezone((string) config('garage.timezone'))->format('H:i').').'
             );
         }
+
+        // Xe đang nằm trên cầu: giữ cầu tới giờ hẹn giao, quá hẹn thì coi như còn bận tới lúc này.
+        $parked = WorkOrder::query()
+            ->with('vehicle')
+            ->where('lift_bay', $bay)
+            ->where('status', '!=', WorkOrderStatus::Delivered)
+            ->get()
+            ->first(fn (WorkOrder $order): bool => $order->created_at?->lt($windowEnd)
+                && now()->max($order->promised_at ?? now())->gt($windowStart));
+
+        if ($parked instanceof WorkOrder) {
+            throw new DomainException(
+                "Cầu \"{$bay}\" đang có xe {$parked->vehicle?->license_plate} (lệnh {$parked->code}"
+                .($parked->promised_at?->isFuture() ? ', hẹn giao '.$parked->promised_at->timezone((string) config('garage.timezone'))->format('H:i d/m') : '').').'
+            );
+        }
+    }
+
+    /**
+     * Tin nhắc đã xếp hàng mà chưa gửi thì bỏ, để khách không nhận giờ cũ hoặc lịch đã hủy.
+     */
+    private function dropPendingReminder(Appointment $appointment): void
+    {
+        $customerId = $appointment->customer_id ?? $appointment->vehicle?->customer_id;
+
+        if ($customerId === null || $appointment->reminder_sent_at === null) {
+            return;
+        }
+
+        CustomerMessage::query()
+            ->where('type', CustomerMessageType::AppointmentReminder)
+            ->where('status', CustomerMessageStatus::Pending)
+            ->where('customer_id', $customerId)
+            ->where('body', 'like', '%'.$appointment->scheduled_start->timezone((string) config('garage.timezone'))->format('d/m/Y H:i').'%')
+            ->update(['status' => CustomerMessageStatus::Skipped, 'error' => 'Lịch hẹn đã dời, đã hủy hoặc xe đã tới.']);
     }
 
     public function cancel(Appointment $appointment, ?string $reason = null): Appointment
@@ -124,6 +210,7 @@ class AppointmentService
                 throw new DomainException('Chỉ hủy được lịch đang ở trạng thái Đã hẹn.');
             }
 
+            $this->dropPendingReminder($locked);
             $locked->status = AppointmentStatus::Canceled;
             $locked->canceled_reason = filled($reason) ? trim($reason) : null;
             $locked->save();
@@ -142,7 +229,41 @@ class AppointmentService
                 throw new DomainException('Chỉ đánh dấu không đến với lịch Đã hẹn.');
             }
 
+            if ($locked->scheduled_start->isFuture()) {
+                throw new DomainException('Chưa tới giờ hẹn nên chưa thể ghi là khách không đến.');
+            }
+
+            $this->dropPendingReminder($locked);
             $locked->status = AppointmentStatus::NoShow;
+            $locked->save();
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Mở lại lịch bấm nhầm "Không đến" / "Hủy lịch", hoặc khách tới trễ sau khi đã ghi không đến.
+     * Cầu đã có người khác đặt thì vẫn mở lại, nhưng bỏ cầu để chọn lại sau.
+     */
+    public function reopen(Appointment $appointment): Appointment
+    {
+        return DB::transaction(function () use ($appointment): Appointment {
+            /** @var Appointment $locked */
+            $locked = Appointment::query()->whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, [AppointmentStatus::NoShow, AppointmentStatus::Canceled], true)) {
+                throw new DomainException('Chỉ mở lại được lịch đã hủy hoặc không đến.');
+            }
+
+            try {
+                $this->assertBayAvailable($locked->lift_bay, $locked->scheduled_start, $locked->endsAt(), $locked->id);
+            } catch (DomainException) {
+                $locked->lift_bay = null;
+            }
+
+            $locked->status = AppointmentStatus::Scheduled;
+            $locked->canceled_reason = null;
+            $locked->reminder_sent_at = null;
             $locked->save();
 
             return $locked;
@@ -193,15 +314,16 @@ class AppointmentService
                 'model' => $vehicle?->model,
                 'reception_odo' => $odo,
                 'customer_request' => $locked->customer_request,
-                'promised_at' => $locked->endsAt(),
+                'promised_at' => $this->promisedAt($locked),
                 'lift_bay' => $locked->lift_bay,
                 'package_ids' => collect($locked->estimated_services ?? [])
                     ->pluck('service_package_id')
                     ->filter()
                     ->values()
                     ->all(),
-            ], $userId);
+            ], $locked->service_advisor_id ?? $userId);
 
+            $this->dropPendingReminder($locked);
             $locked->work_order_id = $order->id;
             $locked->status = AppointmentStatus::CheckedIn;
             $locked->customer_id ??= $order->customer_id;
@@ -210,6 +332,16 @@ class AppointmentService
 
             return $order;
         });
+    }
+
+    /**
+     * Khách tới trễ hơn giờ dự kiến xong thì tính lại từ lúc xe vào, giữ nguyên thời lượng đã hẹn.
+     */
+    private function promisedAt(Appointment $appointment): Carbon
+    {
+        $end = $appointment->endsAt();
+
+        return $end->isFuture() ? $end : now()->addMinutes((int) $appointment->scheduled_start->diffInMinutes($end));
     }
 
     /**

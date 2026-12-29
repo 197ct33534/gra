@@ -10,7 +10,6 @@ use DomainException;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 class EditAppointment extends EditRecord
 {
@@ -36,25 +35,11 @@ class EditAppointment extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Appointment $record */
-        $start = Carbon::parse($data['scheduled_start']);
-        $end = isset($data['scheduled_end']) && filled($data['scheduled_end'])
-            ? Carbon::parse($data['scheduled_end'])
-            : $start->copy()->addMinutes((int) config('garage.appointments.default_duration_minutes', 60));
-
         try {
-            app(AppointmentService::class)->assertBayAvailable(
-                $data['lift_bay'] ?? null,
-                $start,
-                $end,
-                $record->id,
-            );
+            return app(AppointmentService::class)->update($record, $data, (int) auth()->id());
         } catch (DomainException $e) {
             Notification::make()->title($e->getMessage())->danger()->send();
             $this->halt();
         }
-
-        $data['scheduled_end'] = $end;
-
-        return parent::handleRecordUpdate($record, $data);
     }
 }

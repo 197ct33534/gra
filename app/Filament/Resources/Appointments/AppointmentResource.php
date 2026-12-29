@@ -8,12 +8,17 @@ use App\Filament\Resources\Appointments\Pages\EditAppointment;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\Resources\Appointments\Pages\ViewAppointment;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\Appointment;
+use App\Models\Customer;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Services\AppointmentService;
+use App\Services\QuickReceptionService;
 use BackedEnum;
+use Closure;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -25,6 +30,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -33,6 +40,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Livewire\Component;
 use UnitEnum;
 
 class AppointmentResource extends Resource
@@ -63,22 +72,51 @@ class AppointmentResource extends Resource
             Select::make('customer_id')
                 ->label('Khách hàng')
                 ->relationship('customer', 'name')
+                ->getOptionLabelFromRecordUsing(fn (Customer $record): string => "{$record->name} — {$record->phone}")
+                ->getSearchResultsUsing(fn (string $search): array => LicensePlateHelper::applyCustomerSearch(Customer::query(), $search)
+                    ->orderBy('name')->limit(50)->get()
+                    ->mapWithKeys(fn (Customer $customer): array => [$customer->id => "{$customer->name} — {$customer->phone}"])->all())
                 ->searchable()
                 ->preload()
+                ->live()
+                ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                    // Xe đang chọn không phải của khách này thì chọn lại xe.
+                    if (filled($get('vehicle_id')) && Vehicle::query()->whereKey($get('vehicle_id'))->where('customer_id', $state)->doesntExist()) {
+                        $set('vehicle_id', null);
+                    }
+                })
                 ->native(false),
             Select::make('vehicle_id')
                 ->label('Xe')
-                ->relationship('vehicle', 'license_plate')
+                ->relationship('vehicle', 'license_plate', fn (Builder $query, Get $get): Builder => $query->with('customer')
+                    ->when(filled($get('customer_id')), fn (Builder $query): Builder => $query->where('customer_id', $get('customer_id'))))
+                ->getOptionLabelFromRecordUsing(fn (Vehicle $record): string => WorkOrderResource::vehicleLabel($record))
+                ->getSearchResultsUsing(fn (string $search): array => LicensePlateHelper::applyVehicleSearch(Vehicle::query()->with('customer'), $search)
+                    ->orderBy('license_plate')->limit(50)->get()
+                    ->mapWithKeys(fn (Vehicle $vehicle): array => [$vehicle->id => WorkOrderResource::vehicleLabel($vehicle)])->all())
                 ->searchable()
                 ->preload()
+                ->live()
+                ->afterStateUpdated(function (mixed $state, Set $set): void {
+                    if (filled($state)) {
+                        $set('customer_id', Vehicle::query()->whereKey($state)->value('customer_id'));
+                    }
+                })
+                ->helperText('Chọn xe thì khách tự điền theo chủ xe.')
                 ->native(false),
             TextInput::make('walk_in_name')
                 ->label('Tên khách (chưa có hồ sơ)')
+                ->required(fn (Get $get): bool => self::isGuest($get))
                 ->maxLength(255),
             TextInput::make('walk_in_phone')
                 ->label('SĐT (chưa có hồ sơ)')
                 ->tel()
-                ->maxLength(20),
+                ->maxLength(20)
+                ->required(fn (Get $get): bool => self::isGuest($get))
+                ->mutateStateForValidationUsing(fn (?string $state): ?string => filled($state) ? QuickReceptionService::cleanPhone($state) : null)
+                ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? QuickReceptionService::cleanPhone($state) : null)
+                ->regex('/^0(3|5|7|8|9)\d{8}$/')
+                ->validationMessages(['regex' => 'Số điện thoại phải là số di động Việt Nam, ví dụ 0901234567.']),
             TextInput::make('walk_in_plate')
                 ->label('Biển số (chưa có hồ sơ)')
                 ->maxLength(20),
@@ -87,6 +125,14 @@ class AppointmentResource extends Resource
                 ->required()
                 ->seconds(false)
                 ->native(false)
+                ->rule(fn (?Appointment $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                    // Ô chọn giờ đưa vào đây giờ Việt Nam. Sửa lịch cũ mà không đổi giờ thì cho qua.
+                    $start = Carbon::parse((string) $value, (string) config('garage.timezone'));
+
+                    if ($start->lt(now()->startOfMinute()) && ! $record?->scheduled_start?->equalTo($start)) {
+                        $fail('Giờ hẹn phải ở tương lai.');
+                    }
+                })
                 ->default(now()->addHour()->startOfHour()),
             DateTimePicker::make('scheduled_end')
                 ->label('Dự kiến xong')
@@ -136,8 +182,22 @@ class AppointmentResource extends Resource
                         ? WorkOrderResource::getUrl('view', ['record' => $order])
                         : null;
                 }),
+            TextEntry::make('advisor.name')->label('Cố vấn')->placeholder('Chưa phân công'),
+            TextEntry::make('reminder_sent_at')->label('Đã xếp tin nhắc lúc')->dateTime('d/m/Y H:i')->placeholder('Chưa nhắc'),
+            TextEntry::make('canceled_reason')
+                ->label('Lý do hủy')
+                ->placeholder('Không ghi lý do')
+                ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::Canceled),
             TextEntry::make('customer_request')->label('Yêu cầu')->placeholder('—')->columnSpanFull(),
         ]);
+    }
+
+    /**
+     * Chưa chọn khách hay xe có hồ sơ thì phải có tên và số điện thoại để gọi.
+     */
+    private static function isGuest(Get $get): bool
+    {
+        return blank($get('customer_id')) && blank($get('vehicle_id'));
     }
 
     public static function table(Table $table): Table
@@ -160,7 +220,11 @@ class AppointmentResource extends Resource
                                 $q->whereRaw(LicensePlateHelper::cleanedColumnSql('appointments.walk_in_plate').' like ?', ['%'.$plate.'%']);
                             }
 
-                            $q->orWhereHas('vehicle', fn (Builder $v): Builder => LicensePlateHelper::applyVehicleSearch($v, $search));
+                            $phone = QuickReceptionService::cleanPhone($search);
+                            $q->orWhere('appointments.walk_in_name', 'like', '%'.$search.'%')
+                                ->when(strlen($phone) >= 3, fn (Builder $q): Builder => $q->orWhere('appointments.walk_in_phone', 'like', '%'.$phone.'%'))
+                                ->orWhereHas('customer', fn (Builder $c): Builder => LicensePlateHelper::applyCustomerSearch($c, $search))
+                                ->orWhereHas('vehicle', fn (Builder $v): Builder => LicensePlateHelper::applyVehicleSearch($v, $search));
                         });
                     }),
                 TextColumn::make('guest')
@@ -189,7 +253,15 @@ class AppointmentResource extends Resource
                 EditAction::make()
                     ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::Scheduled),
             ]))
-            ->defaultSort('scheduled_start');
+            // Hôm nay và sắp tới lên trước, gần nhất trước; lịch đã qua xuống dưới, mới nhất trước.
+            ->defaultSort(function (Builder $query): Builder {
+                $today = now((string) config('garage.timezone'))->startOfDay()->utc()->toDateTimeString();
+
+                return $query
+                    ->orderByRaw('case when scheduled_start >= ? then 0 else 1 end', [$today])
+                    ->orderByRaw('case when scheduled_start >= ? then scheduled_start end', [$today])
+                    ->orderByDesc('scheduled_start');
+            });
     }
 
     /**
@@ -201,7 +273,7 @@ class AppointmentResource extends Resource
             $record->scheduled_start?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
             $record->displayName(),
             $record->code,
-            filled($record->lift_bay) ? 'Cầu '.$record->lift_bay : null,
+            $record->lift_bay,
             $record->workOrder?->code !== null ? 'RO '.$record->workOrder->code : null,
         ]);
     }
@@ -227,7 +299,7 @@ class AppointmentResource extends Resource
             ->label('Xe đã tới')
             ->icon(Heroicon::OutlinedCheckBadge)
             ->color('success')
-            ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::Scheduled)
+            ->visible(fn (Appointment $record, Component $livewire): bool => $record->status === AppointmentStatus::Scheduled || OpenModal::isFilling($livewire, 'checkIn'))
             ->form([
                 TextInput::make('reception_odo')
                     ->label('ODO tiếp nhận')
@@ -270,13 +342,39 @@ class AppointmentResource extends Resource
             ->icon(Heroicon::OutlinedXMark)
             ->requiresConfirmation()
             ->form([
-                Textarea::make('canceled_reason')->label('Lý do hủy')->rows(2),
+                Textarea::make('canceled_reason')->label('Lý do hủy')->rows(2)->maxLength(255),
             ])
-            ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::Scheduled)
+            ->visible(fn (Appointment $record, Component $livewire): bool => $record->status === AppointmentStatus::Scheduled || OpenModal::isFilling($livewire, 'cancelAppointment'))
             ->action(function (Appointment $record, array $data): void {
                 try {
                     app(AppointmentService::class)->cancel($record, $data['canceled_reason'] ?? null);
+                    $record->refresh();
                     Notification::make()->title('Đã hủy lịch hẹn.')->success()->send();
+                } catch (DomainException $e) {
+                    Notification::make()->title($e->getMessage())->danger()->send();
+                }
+            });
+    }
+
+    public static function reopenAction(): Action
+    {
+        return Action::make('reopen')
+            ->label('Mở lại lịch')
+            ->color('gray')
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->requiresConfirmation()
+            ->modalDescription('Dùng khi bấm nhầm, hoặc khách tới trễ sau khi đã ghi là không đến.')
+            ->visible(fn (Appointment $record): bool => in_array($record->status, [AppointmentStatus::NoShow, AppointmentStatus::Canceled], true))
+            ->action(function (Appointment $record): void {
+                try {
+                    $bay = $record->lift_bay;
+                    $opened = app(AppointmentService::class)->reopen($record);
+                    $record->refresh();
+                    Notification::make()
+                        ->title('Đã mở lại lịch hẹn.')
+                        ->body($bay !== null && $opened->lift_bay === null ? $bay.' đã có người khác đặt, chọn lại cầu khi sửa lịch.' : null)
+                        ->success()
+                        ->send();
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();
                 }
@@ -290,10 +388,12 @@ class AppointmentResource extends Resource
             ->color('warning')
             ->icon(Heroicon::OutlinedUserMinus)
             ->requiresConfirmation()
-            ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::Scheduled)
+            ->visible(fn (Appointment $record, Component $livewire): bool => ($record->status === AppointmentStatus::Scheduled && $record->scheduled_start->isPast())
+                || OpenModal::isFilling($livewire, 'noShow'))
             ->action(function (Appointment $record): void {
                 try {
                     app(AppointmentService::class)->markNoShow($record);
+                    $record->refresh();
                     Notification::make()->title('Đã đánh dấu không đến.')->success()->send();
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();
