@@ -121,7 +121,18 @@ class WorkshopBoard extends Page
 
         try {
             $bay = $liftBay !== '' ? $liftBay : null;
-            app(WorkshopBoardService::class)->assignLift($order, $bay);
+            $others = app(WorkshopBoardService::class)->assignLift($order, $bay);
+
+            if ($others !== []) {
+                Notification::make()
+                    ->title($bay.' đang có '.implode(', ', $others))
+                    ->body('Đã xếp thêm '.($order->vehicle?->license_plate ?? $order->code).' vào '.$bay.'. Dời một xe sang cầu khác nếu xếp nhầm.')
+                    ->warning()
+                    ->seconds(10)
+                    ->send();
+
+                return;
+            }
 
             Notification::make()
                 ->title($order->code.' → '.($bay ?? 'Chưa xếp cầu'))

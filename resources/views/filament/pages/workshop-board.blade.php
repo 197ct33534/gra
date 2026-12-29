@@ -69,11 +69,12 @@
         .dark .wb-tyre { fill: #05080f; stroke: var(--gv-line-strong); stroke-width: 1.5; }
         .wb-lift-info { min-height: 58px; margin-top: 6px; font-size: 12.5px; line-height: 1.4; color: var(--gv-muted); }
         .wb-lift-info b { display: block; color: var(--gv-ink); font: 750 15px/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .02em; }
+        .wb-lift-info b.wb-lift-also { color: var(--gv-danger); }
         .wb-who { display: inline-flex; align-items: center; gap: 6px; color: var(--gv-ok); font-weight: 650; }
         .wb-who::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: wb-pulse 1.8s infinite; }
 
         /* ---------- Cột ---------- */
-        .wb-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: start; }
+        .wb-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
         .wb-board * { min-width: 0; overflow-wrap: anywhere; }
         .wb-col { background: var(--gv-sunken); border-top: 3px solid var(--st); border-radius: 12px; padding: 10px; min-height: 220px; display: flex; flex-direction: column; gap: 10px; transition: background-color .15s, outline-color .15s; outline: 2px dashed transparent; }
         .wb-col.wb-over { background: var(--gv-pick-soft); outline-color: var(--gv-pick); }
@@ -169,6 +170,8 @@
             over: null,
             col: '{{ $defaultColumn }}',
             clock: '',
+            {{-- Chỉ nhận thẻ xe của bảng này: chữ, ảnh hay tệp kéo từ nơi khác không có dấu riêng nên bị bỏ qua. --}}
+            dropped(event) { this.over = null; return parseInt(event.dataTransfer.getData('application/x-gara-order')) || null },
             tick() { this.clock = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: '{{ $timezone }}' }) },
             tv(on) { document.documentElement.classList.toggle('wb-tv', on) },
             screen() {
@@ -215,10 +218,10 @@
                         x-bind:class="{ 'wb-over': over === 'lift-{{ $loop->index }}' }"
                         x-on:dragover.prevent="over = 'lift-{{ $loop->index }}'"
                         x-on:dragleave="if (! $el.contains($event.relatedTarget)) over = null"
-                        x-on:drop.prevent="over = null; $wire.assignLift(parseInt($event.dataTransfer.getData('text/plain')), @js($bay))"
+                        x-on:drop.prevent="const id = dropped($event); if (id) $wire.assignLift(id, @js($bay))"
                         @if ($order)
                             wire:click="mountAction('viewOrder', { order: {{ $order->id }} })"
-                            aria-label="{{ $bay }}: {{ $card->plate() }}, {{ $columnLabels[$stage] }}. Xem chi tiết"
+                            aria-label="{{ $bay }}: {{ $cars->map(fn ($car): string => (new \App\Support\WorkshopCard($car))->plate())->implode(' và ') }}, {{ $columnLabels[$stage] }}. Xem chi tiết"
                         @else
                             aria-label="{{ $bay }}: trống"
                         @endif
@@ -237,6 +240,9 @@
                         <span class="wb-lift-info">
                             @if ($card)
                                 <b>{{ $card->plate() }}</b>
+                                @if ($cars->count() > 1)
+                                    <b class="wb-lift-also">+ {{ $cars->skip(1)->map(fn ($other): string => (new \App\Support\WorkshopCard($other))->plate())->implode(', ') }}</b>
+                                @endif
                                 <span class="wb-lift-due is-{{ $card->tone() }}">{{ $card->dueLabel() }}</span><br>
                                 @if ($card->workingNames() !== [])
                                     <span class="wb-who">{{ collect($card->workingNames())->map(fn (string $name): string => \App\Support\WorkshopCard::shortName($name))->implode(', ') }} đang làm</span>
@@ -282,7 +288,7 @@
                     x-bind:class="{ 'wb-over': over === '{{ $key }}', 'wb-active': col === '{{ $key }}' }"
                     x-on:dragover.prevent="over = '{{ $key }}'"
                     x-on:dragleave="if (! $el.contains($event.relatedTarget)) over = null"
-                    x-on:drop.prevent="over = null; $wire.moveOrder(parseInt($event.dataTransfer.getData('text/plain')), '{{ $key }}')"
+                    x-on:drop.prevent="const id = dropped($event); if (id) $wire.moveOrder(id, '{{ $key }}')"
                     data-column="{{ $key }}"
                 >
                     <header class="wb-col-head">
@@ -301,7 +307,7 @@
                             wire:key="order-{{ $order->id }}"
                             class="wb-card is-{{ $card->tone() }} {{ $card->isLate() ? 'wb-late' : '' }}"
                             draggable="true"
-                            x-on:dragstart="$event.dataTransfer.setData('text/plain', '{{ $order->id }}'); $event.dataTransfer.effectAllowed = 'move'"
+                            x-on:dragstart="$event.dataTransfer.setData('application/x-gara-order', '{{ $order->id }}'); $event.dataTransfer.effectAllowed = 'move'"
                             x-on:dblclick="$wire.mountAction('viewOrder', { order: {{ $order->id }} })"
                             data-order="{{ $order->code }}"
                         >

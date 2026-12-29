@@ -10,9 +10,11 @@ use App\Models\WorkOrder;
 use App\Services\TimeClockService;
 use App\Services\WorkshopBoardService;
 use App\Support\WorkshopCard;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -69,6 +71,34 @@ class WorkshopBoardOverviewTest extends TestCase
             ->assertSee('Trùng cầu')
             ->assertSee('Trống')
             ->assertSee('1/'.count(config('garage.lift_bays')));
+    }
+
+    public function test_putting_a_car_on_a_busy_lift_warns_and_names_both_cars(): void
+    {
+        WorkOrder::query()->update(['lift_bay' => null]);
+        [$first, $second] = WorkOrder::query()->with('vehicle')->where('status', '!=', WorkOrderStatus::Delivered)->take(2)->get()->all();
+        $first->update(['lift_bay' => 'Cầu 2']);
+
+        $page = Livewire::actingAs($this->admin)->test(WorkshopBoard::class)->call('assignLift', $second->id, 'Cầu 2');
+
+        Notification::assertNotified('Cầu 2 đang có '.$first->vehicle->license_plate);
+        $this->assertSame('Cầu 2', $second->refresh()->lift_bay);
+        $lift = Str::between(html_entity_decode($page->html()), 'wire:key="lift-Cầu 2"', '</button>');
+        $this->assertStringContainsString($first->vehicle->license_plate, $lift);
+        $this->assertStringContainsString($second->vehicle->license_plate, $lift);
+
+        // Cầu trống, hoặc xếp lại đúng cầu đang đứng, thì chỉ báo như thường.
+        $page->call('assignLift', $second->id, 'Cầu 3');
+        Notification::assertNotified($second->code.' → Cầu 3');
+    }
+
+    public function test_only_car_cards_can_be_dropped_on_the_board(): void
+    {
+        $html = Livewire::actingAs($this->admin)->test(WorkshopBoard::class)->html();
+
+        // Chữ, ảnh, tệp kéo từ nơi khác không mang dấu riêng của thẻ xe nên không được coi là số lệnh.
+        $this->assertStringNotContainsString("getData('text/plain')", html_entity_decode($html));
+        $this->assertStringContainsString('application/x-gara-order', $html);
     }
 
     public function test_card_names_the_technician_on_the_clock(): void

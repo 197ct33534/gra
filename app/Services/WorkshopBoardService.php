@@ -156,7 +156,32 @@ class WorkshopBoardService
         return $warnings;
     }
 
-    public function assignLift(WorkOrder $workOrder, ?string $liftBay): void
+    /**
+     * Bắt đầu làm lệnh khách vừa duyệt. Trên bảng hai trạng thái này chung một cột nên move() không đổi gì.
+     */
+    public function start(WorkOrder $workOrder, int $userId): void
+    {
+        DB::transaction(function () use ($workOrder, $userId): void {
+            $locked = WorkOrder::query()->whereKey($workOrder->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== WorkOrderStatus::CustomerApproved) {
+                throw new DomainException('Chỉ bắt đầu sửa lệnh khách vừa duyệt.');
+            }
+
+            $this->assertCanMove(User::query()->find($userId), $locked, self::IN_PROGRESS);
+            $this->toInProgress($locked, false);
+            $locked->save();
+        });
+
+        $workOrder->refresh();
+    }
+
+    /**
+     * Cầu đang có xe vẫn xếp được (thực tế có lúc đang đổi xe), nhưng trả về biển số các xe đó để cảnh báo.
+     *
+     * @return list<string>
+     */
+    public function assignLift(WorkOrder $workOrder, ?string $liftBay): array
     {
         $bay = filled($liftBay) ? trim((string) $liftBay) : null;
         $validBays = config('garage.lift_bays', []);
@@ -165,7 +190,7 @@ class WorkshopBoardService
             throw new DomainException('Cầu nâng không hợp lệ.');
         }
 
-        DB::transaction(function () use ($workOrder, $bay): void {
+        $others = DB::transaction(function () use ($workOrder, $bay): array {
             $locked = WorkOrder::query()->whereKey($workOrder->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status === WorkOrderStatus::Delivered) {
@@ -174,9 +199,21 @@ class WorkshopBoardService
 
             $locked->lift_bay = $bay;
             $locked->save();
+
+            return $bay === null ? [] : WorkOrder::query()
+                ->with('vehicle')
+                ->where('lift_bay', $bay)
+                ->where('status', '!=', WorkOrderStatus::Delivered)
+                ->whereKeyNot($locked->getKey())
+                ->get()
+                ->map(fn (WorkOrder $order): string => $order->vehicle?->license_plate ?? $order->code)
+                ->values()
+                ->all();
         });
 
         $workOrder->refresh();
+
+        return $others;
     }
 
     /**
