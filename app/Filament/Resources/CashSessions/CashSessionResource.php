@@ -17,6 +17,7 @@ use BackedEnum;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -30,6 +31,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Component;
 use UnitEnum;
 
 class CashSessionResource extends Resource
@@ -86,11 +88,19 @@ class CashSessionResource extends Resource
                 )),
             TextEntry::make('closing_counted')
                 ->label('Đếm thực tế')
-                ->formatStateUsing(fn (mixed $state): string => $state === null ? '—' : VietnameseMoney::format($state)),
+                ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
+                ->placeholder('—'),
             TextEntry::make('difference')
                 ->label('Lệch')
-                ->formatStateUsing(fn (mixed $state): string => $state === null ? '—' : VietnameseMoney::format($state)),
+                ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
+                ->placeholder('—'),
             TextEntry::make('closed_at')->label('Đóng lúc')->dateTime('d/m/Y H:i')->placeholder('—'),
+            TextEntry::make('closer.name')->label('Người đóng')->placeholder('—'),
+            TextEntry::make('note')
+                ->label('Ghi chú mở ca, đóng ca')
+                ->placeholder('—')
+                ->separator("\n")
+                ->listWithLineBreaks(),
             RepeatableEntry::make('movements')
                 ->label('Biến động')
                 ->schema([
@@ -98,9 +108,10 @@ class CashSessionResource extends Resource
                     TextEntry::make('direction')->label('Chiều')->badge(),
                     TextEntry::make('category')->label('Loại')->badge(),
                     TextEntry::make('amount')->label('Số tiền')->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state)),
+                    TextEntry::make('creator.name')->label('Người ghi')->placeholder('—'),
                     TextEntry::make('note')->label('Ghi chú')->placeholder('—'),
                 ])
-                ->columns(5)
+                ->columns(['md' => 3, 'xl' => 6])
                 ->columnSpanFull(),
         ]);
     }
@@ -137,7 +148,7 @@ class CashSessionResource extends Resource
                     ->visibleFrom('md'),
             ])
             ->filters([
-                SelectFilter::make('status')->options(CashSessionStatus::class),
+                SelectFilter::make('status')->label('Trạng thái')->options(CashSessionStatus::class),
             ])
             ->recordActions([
                 ViewAction::make(),
@@ -155,7 +166,7 @@ class CashSessionResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['opener', 'closer', 'movements']);
+        return parent::getEloquentQuery()->with(['opener', 'closer', 'movements.creator']);
     }
 
     public static function getPages(): array
@@ -166,14 +177,22 @@ class CashSessionResource extends Resource
         ];
     }
 
+    /**
+     * Hộp đang mở mà ca bị người khác mở / đóng thì vẫn cho bấm gửi để báo lỗi, thay vì nút bị ẩn và không có gì xảy ra.
+     */
+    private static function isFilling(Component $livewire, string $action): bool
+    {
+        return collect($livewire->mountedActions ?? [])->contains('name', $action);
+    }
+
     public static function openSessionAction(): Action
     {
         return Action::make('openSession')
             ->label('Mở ca quỹ')
             ->icon(Heroicon::OutlinedLockOpen)
             ->color('success')
-            ->visible(fn (): bool => (User::current()?->isAdmin() ?? false)
-                && app(CashService::class)->currentOpenSession() === null)
+            ->visible(fn (Component $livewire): bool => (User::current()?->isAdmin() ?? false)
+                && (app(CashService::class)->currentOpenSession() === null || self::isFilling($livewire, 'openSession')))
             ->form([
                 MoneyInput::make('opening_balance')->label('Tiền trong két lúc mở')->required()->default(0),
                 Textarea::make('note')->label('Ghi chú')->rows(2),
@@ -199,9 +218,10 @@ class CashSessionResource extends Resource
             ->label('Đóng ca')
             ->icon(Heroicon::OutlinedLockClosed)
             ->color('danger')
-            ->visible(fn (): bool => (User::current()?->isAdmin() ?? false)
-                && app(CashService::class)->currentOpenSession() !== null)
+            ->visible(fn (Component $livewire): bool => (User::current()?->isAdmin() ?? false)
+                && (app(CashService::class)->currentOpenSession() !== null || self::isFilling($livewire, 'closeSession')))
             ->form([
+                Hidden::make('session_id')->default(fn (): ?int => app(CashService::class)->currentOpenSession()?->id),
                 MoneyInput::make('closing_counted')->label('Đếm tiền thực tế trong két')->required(),
                 Textarea::make('note')->label('Ghi chú đóng ca')->rows(2),
             ])
@@ -209,7 +229,14 @@ class CashSessionResource extends Resource
             ->action(function (array $data): void {
                 $user = User::current();
                 $session = app(CashService::class)->currentOpenSession();
-                if ($user === null || $session === null) {
+                if ($user === null) {
+                    return;
+                }
+
+                // Ca đã đóng ở tab khác, có khi còn mở ca mới: không đóng nhầm ca mới bằng số đếm của ca cũ.
+                if ($session === null || $session->id !== (int) ($data['session_id'] ?? 0)) {
+                    Notification::make()->title('Ca quỹ này đã được đóng ở nơi khác.')->danger()->send();
+
                     return;
                 }
 
@@ -236,8 +263,8 @@ class CashSessionResource extends Resource
         return Action::make('pettyExpense')
             ->label('Chi phí nhỏ')
             ->icon(Heroicon::OutlinedBanknotes)
-            ->visible(fn (): bool => (User::current()?->isAdmin() ?? false)
-                && app(CashService::class)->currentOpenSession() !== null)
+            ->visible(fn (Component $livewire): bool => (User::current()?->isAdmin() ?? false)
+                && (app(CashService::class)->currentOpenSession() !== null || self::isFilling($livewire, 'pettyExpense')))
             ->form([
                 MoneyInput::make('amount')->label('Số tiền chi')->required(),
                 Textarea::make('note')->label('Nội dung chi')->rows(2)->required(),
@@ -245,7 +272,13 @@ class CashSessionResource extends Resource
             ->action(function (array $data): void {
                 $user = User::current();
                 $session = app(CashService::class)->currentOpenSession();
-                if ($user === null || $session === null) {
+                if ($user === null) {
+                    return;
+                }
+
+                if ($session === null) {
+                    Notification::make()->title('Ca quỹ vừa được đóng ở nơi khác. Khoản chi này chưa được ghi.')->danger()->send();
+
                     return;
                 }
 

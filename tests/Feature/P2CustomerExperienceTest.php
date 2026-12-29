@@ -82,12 +82,12 @@ class P2CustomerExperienceTest extends TestCase
         $customer->update(['wallet_balance' => 0]);
         Livewire::test(EditCustomer::class, ['record' => $customer->id])
             ->set('data.name', 'Tên chưa lưu')
-            ->callAction('depositWallet', data: ['amount' => 1500000, 'reason' => 'Nạp thử'])
+            ->callAction('depositWallet', data: ['amount' => 1500000, 'payment_method' => 'bank_transfer', 'reason' => 'Nạp thử'])
             ->assertHasNoActionErrors()
             ->assertSet('data.wallet_balance', '1.500.000 đ')
             ->assertSet('data.name', 'Tên chưa lưu');
         Livewire::test(ViewCustomer::class, ['record' => $customer->id])
-            ->callAction('depositWallet', data: ['amount' => 500000, 'reason' => 'Nạp thêm'])
+            ->callAction('depositWallet', data: ['amount' => 500000, 'payment_method' => 'bank_transfer', 'reason' => 'Nạp thêm'])
             ->assertHasNoActionErrors()
             ->assertSet('data.wallet_balance', '2.000.000 đ');
     }

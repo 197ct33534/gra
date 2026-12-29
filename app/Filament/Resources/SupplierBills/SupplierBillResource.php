@@ -8,6 +8,7 @@ use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\GoodsReceipts\GoodsReceiptResource;
 use App\Filament\Resources\SupplierBills\Pages\ListSupplierBills;
 use App\Filament\Support\PhoneTable;
+use App\Models\CashMovement;
 use App\Models\SupplierBill;
 use App\Models\User;
 use App\Services\PurchasingService;
@@ -214,6 +215,7 @@ class SupplierBillResource extends Resource
                 Select::make('method')
                     ->label('Hình thức')
                     ->options(SupplierPaymentMethod::class)
+                    ->helperText('Tiền mặt được trừ vào ca quỹ đang mở.')
                     ->required()
                     ->native(false)
                     ->default(SupplierPaymentMethod::BankTransfer),
@@ -236,7 +238,7 @@ class SupplierBillResource extends Resource
                 }
 
                 try {
-                    app(PurchasingService::class)->recordSupplierPayment(
+                    $payment = app(PurchasingService::class)->recordSupplierPayment(
                         $record,
                         $data['amount'],
                         $data['method'] instanceof SupplierPaymentMethod
@@ -247,7 +249,13 @@ class SupplierBillResource extends Resource
                         $data['notes'] ?? null,
                         isset($data['paid_at']) ? Carbon::parse($data['paid_at']) : null,
                     );
-                    Notification::make()->title('Đã ghi nhận thanh toán NCC.')->success()->send();
+                    $outsideDrawer = $payment->method === SupplierPaymentMethod::Cash
+                        && ! CashMovement::query()->whereMorphedTo('reference', $payment)->exists();
+                    Notification::make()
+                        ->title('Đã ghi nhận thanh toán NCC.')
+                        ->body($outsideDrawer ? 'Không trừ vào ca quỹ đang mở, vì khoản này trả từ trước lúc mở ca.' : null)
+                        ->success()
+                        ->send();
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();
                 }

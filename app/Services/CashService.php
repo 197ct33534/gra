@@ -7,7 +7,10 @@ use App\Enums\CashMovementDirection;
 use App\Enums\CashSessionStatus;
 use App\Models\CashMovement;
 use App\Models\CashSession;
+use App\Models\Customer;
+use App\Models\CustomerWalletTransaction;
 use App\Models\Invoice;
+use App\Models\SupplierPayment;
 use App\Support\VietnameseMoney;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
@@ -82,7 +85,7 @@ class CashService
             $locked->status = CashSessionStatus::Closed;
 
             if (filled($note)) {
-                $locked->note = trim(($locked->note ? $locked->note."\n" : '').$note);
+                $locked->note = trim(($locked->note ? $locked->note."\n" : '').'Đóng ca: '.$note);
             }
 
             $locked->save();
@@ -112,6 +115,11 @@ class CashService
 
             if ($locked->status !== CashSessionStatus::Open) {
                 throw new DomainException('Không ghi quỹ trên ca đã đóng.');
+            }
+
+            // Khoản đã ghi không sửa được, nên chặn từ đầu nếu gõ quá số tiền đang có.
+            if ($direction === CashMovementDirection::Out && $value - $locked->computedExpectedBalance() > 0.001) {
+                throw new DomainException('Trong két chỉ còn '.VietnameseMoney::format($locked->computedExpectedBalance()).', không chi được '.VietnameseMoney::format($value).'.');
             }
 
             return CashMovement::query()->create([
@@ -159,6 +167,53 @@ class CashService
             $userId,
             $invoice,
             'Hoàn tiền HĐ '.$invoice->invoice_number.' — '.VietnameseMoney::format($amount),
+        );
+    }
+
+    /**
+     * Khách đưa tiền mặt nạp ví: thu vào ca đang mở.
+     */
+    public function recordWalletCashDeposit(CustomerWalletTransaction $deposit, Customer $customer, int $userId): ?CashMovement
+    {
+        if (! config('garage.cash.require_open_session_for_cash', true)) {
+            return null;
+        }
+
+        return $this->recordMovement(
+            $this->requireOpenSession(),
+            CashMovementDirection::In,
+            (float) $deposit->amount,
+            CashMovementCategory::WalletDeposit,
+            $userId,
+            $deposit,
+            'Nạp ví khách '.$customer->name,
+        );
+    }
+
+    /**
+     * Trả nhà cung cấp bằng tiền mặt: chi ra từ ca đang mở.
+     * Khoản đã trả từ trước lúc mở ca (ghi bổ sung) không nằm trong két hiện tại nên không trừ, trả về null.
+     */
+    public function recordSupplierCashPayment(SupplierPayment $payment, int $userId): ?CashMovement
+    {
+        if (! config('garage.cash.require_open_session_for_cash', true)) {
+            return null;
+        }
+
+        $session = $this->requireOpenSession();
+
+        if ($payment->paid_at?->lt($session->opened_at->copy()->startOfMinute())) {
+            return null;
+        }
+
+        return $this->recordMovement(
+            $session,
+            CashMovementDirection::Out,
+            (float) $payment->amount,
+            CashMovementCategory::SupplierPayment,
+            $userId,
+            $payment,
+            trim('Trả NCC '.$payment->bill?->supplier?->name.' — HĐ '.$payment->bill?->bill_number),
         );
     }
 }

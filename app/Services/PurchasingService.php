@@ -327,6 +327,10 @@ class PurchasingService
             $locked->status = SupplierBillStatus::for((float) $locked->total_amount, (float) $locked->paid_amount);
             $locked->save();
 
+            if ($method === SupplierPaymentMethod::Cash) {
+                app(CashService::class)->recordSupplierCashPayment($payment, $userId);
+            }
+
             return $payment;
         });
     }

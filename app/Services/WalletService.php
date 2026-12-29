@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PaymentMethod;
 use App\Models\Customer;
 use App\Models\CustomerWalletTransaction;
 use App\Models\Invoice;
@@ -11,14 +12,26 @@ use Illuminate\Support\Facades\DB;
 
 class WalletService
 {
-    public function deposit(Customer $customer, int|float|string $amount, string $reason, ?int $actorId = null, ?int $invoiceId = null): CustomerWalletTransaction
+    public function deposit(Customer $customer, int|float|string $amount, string $reason, ?int $actorId = null, ?int $invoiceId = null, ?PaymentMethod $method = null): CustomerWalletTransaction
     {
         $value = round((float) $amount, 2);
         if ($value <= 0) {
             throw new DomainException('Số nạp ví phải lớn hơn 0.');
         }
 
-        return $this->adjust($customer, $value, $reason, $actorId, $invoiceId);
+        if ($method === null) {
+            return $this->adjust($customer, $value, $reason, $actorId, $invoiceId);
+        }
+
+        return DB::transaction(function () use ($customer, $value, $reason, $actorId, $invoiceId, $method): CustomerWalletTransaction {
+            $deposit = $this->adjust($customer, $value, filled($reason) ? $reason.' ('.$method->getLabel().')' : $reason, $actorId, $invoiceId);
+
+            if ($method === PaymentMethod::Cash && $actorId !== null) {
+                app(CashService::class)->recordWalletCashDeposit($deposit, $customer, $actorId);
+            }
+
+            return $deposit;
+        });
     }
 
     public function applyToInvoice(Invoice $invoice, int|float|string $amount, ?int $actorId = null): CustomerWalletTransaction

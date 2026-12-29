@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Customers;
 
 use App\Enums\CustomerType;
 use App\Enums\LoyaltyTier;
+use App\Enums\PaymentMethod;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Customers\Pages\CreateCustomer;
 use App\Filament\Resources\Customers\Pages\EditCustomer;
@@ -250,6 +251,14 @@ class CustomerResource extends Resource
                 MoneyInput::make('amount')
                     ->label('Số tiền nạp')
                     ->required(),
+                Select::make('payment_method')
+                    ->label('Khách trả bằng')
+                    ->options(collect([PaymentMethod::Cash, PaymentMethod::BankTransfer, PaymentMethod::Card])
+                        ->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => $method->getLabel()])
+                        ->all())
+                    ->helperText('Tiền mặt được cộng vào ca quỹ đang mở.')
+                    ->required()
+                    ->native(false),
                 Textarea::make('reason')
                     ->label('Lý do / ghi chú')
                     ->required()
@@ -263,6 +272,7 @@ class CustomerResource extends Resource
                         VietnameseMoney::parse($data['amount']) ?? 0,
                         (string) $data['reason'],
                         User::current()?->id,
+                        method: PaymentMethod::from((string) $data['payment_method']),
                     );
                     if ($livewire instanceof EditCustomer || $livewire instanceof ViewCustomer) {
                         $livewire->getRecord()->refresh();
