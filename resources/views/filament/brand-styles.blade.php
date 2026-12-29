@@ -36,7 +36,7 @@
     .fi-body { -webkit-font-smoothing: antialiased; background: var(--gv-canvas); color: var(--gv-ink); }
     .fi-header-heading { letter-spacing: -.03em; }
     .fi-header-subheading { font-variant-numeric: tabular-nums; }
-    .fi-btn.fi-color-primary:not(.fi-outlined):hover { background-color: var(--primary-700); color: #fff; }
+    .fi-btn.fi-color-primary:not(.fi-outlined, [aria-pressed="false"]):hover { background-color: var(--primary-700); color: #fff; }
     :root:not(.dark) :is(.fi-section:not(.fi-section-not-contained):not(.fi-aside), .fi-ta-ctn, .fi-wi-stats-overview-stat, .fi-modal-window, .fi-dropdown-panel, .fi-input-wrp:not(.fi-disabled), .fi-topbar, .fi-sidebar-header) { background-color: var(--gv-panel); }
     :root:not(.dark) .fi-input-wrp:not(.fi-disabled):not(.fi-invalid):not(:focus-within) { box-shadow: 0 0 0 1px var(--gv-line-strong); }
     /* Chữ gợi ý, dấu gạch "không có", đơn vị: đủ tương phản */

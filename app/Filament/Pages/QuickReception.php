@@ -3,6 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Helpers\LicensePlateHelper;
+use App\Models\Customer;
 use App\Models\ServicePackage;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -12,6 +14,7 @@ use App\Services\QuickReceptionService;
 use App\Support\BodyInspection;
 use App\Support\VietnameseMoney;
 use BackedEnum;
+use Closure;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -92,20 +95,32 @@ class QuickReception extends Page
                             ->helperText('Gõ liền, không cần dấu chấm hay gạch ngang.')
                             ->required()
                             ->maxLength(20)
+                            ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                if (LicensePlateHelper::clean((string) $value) === '') {
+                                    $fail('Biển số phải có chữ hoặc số.');
+                                }
+                            })
                             ->autofocus()
                             ->extraInputAttributes(['style' => 'font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;', 'autocomplete' => 'off'])
                             ->live(onBlur: true)
                             ->afterStateUpdated(fn (?string $state, Set $set): mixed => self::fillFromHistory($state, $set)),
                         Text::make(fn (Get $get): Htmlable => self::vehicleSummary($get('license_plate'))),
                         Grid::make(['default' => 1, 'sm' => 2])
-                            ->visible(fn (Get $get): bool => filled($get('license_plate')) && ! QuickReceptionService::findVehicle($get('license_plate')) instanceof Vehicle)
+                            ->visible(fn (Get $get): bool => LicensePlateHelper::clean($get('license_plate')) !== '' && ! QuickReceptionService::findVehicle($get('license_plate')) instanceof Vehicle)
                             ->schema([
                                 TextInput::make('phone')
                                     ->label('SĐT khách')
                                     ->tel()
                                     ->required()
                                     ->minLength(9)
-                                    ->maxLength(15),
+                                    ->maxLength(15)
+                                    ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                        // Khách đã có hồ sơ thì nhận cả số bàn; khách mới theo đúng quy tắc của màn Khách hàng.
+                                        if (preg_match('/^0(3|5|7|8|9)\d{8}$/', QuickReceptionService::cleanPhone((string) $value)) !== 1
+                                            && ! QuickReceptionService::findCustomer((string) $value) instanceof Customer) {
+                                            $fail('Số điện thoại phải là số di động Việt Nam, ví dụ 0901234567.');
+                                        }
+                                    }),
                                 TextInput::make('customer_name')
                                     ->label('Tên khách (bổ sung sau cũng được)')
                                     ->maxLength(255),
@@ -187,7 +202,7 @@ class QuickReception extends Page
                             ->inline()
                             ->dehydrated(false)
                             ->live()
-                            ->afterStateUpdated(fn (?string $state, Set $set): mixed => $set('promised_at', self::presetTime($state))),
+                            ->afterStateUpdated(fn (?string $state, Set $set) => self::applyPreset($state, $set)),
                         DateTimePicker::make('promised_at')
                             ->label('Hoặc chọn giờ cụ thể')
                             ->seconds(false)
@@ -248,6 +263,25 @@ class QuickReception extends Page
         return $this->lastOrderId === null ? null : WorkOrder::query()->with('vehicle')->find($this->lastOrderId);
     }
 
+    private static function applyPreset(?string $preset, Set $set): void
+    {
+        $time = self::presetTime($preset);
+        $set('promised_at', $time);
+
+        if ($preset === 'today17' && $time === null) {
+            $set('promise_preset', null);
+
+            Notification::make()
+                ->title('Đã quá 17:00 hôm nay')
+                ->body('Chọn +1 giờ, +2 giờ, 9:00 sáng mai hoặc giờ cụ thể.')
+                ->warning()
+                ->send();
+        }
+    }
+
+    /**
+     * Giờ hẹn của nút chọn nhanh; null nếu chưa chọn hoặc giờ đó đã qua.
+     */
     public static function presetTime(?string $preset): ?string
     {
         $now = Carbon::now((string) config('garage.timezone'));
@@ -255,7 +289,7 @@ class QuickReception extends Page
         $time = match ($preset) {
             'plus1' => $now->copy()->addHour(),
             'plus2' => $now->copy()->addHours(2),
-            'today17' => $now->copy()->setTime(17, 0),
+            'today17' => $now->lt($now->copy()->setTime(17, 0)) ? $now->copy()->setTime(17, 0) : null,
             'tomorrow9' => $now->copy()->addDay()->setTime(9, 0),
             default => null,
         };
@@ -275,7 +309,7 @@ class QuickReception extends Page
 
     public static function vehicleSummary(?string $plate): Htmlable
     {
-        if (blank($plate)) {
+        if (LicensePlateHelper::clean($plate) === '') {
             return new HtmlString('<span style="color:var(--gv-muted)">Gõ biển số để tra xe cũ. Xe mới chỉ cần thêm SĐT khách.</span>');
         }
 

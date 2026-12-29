@@ -17,7 +17,8 @@
 .fi-body .fi-sidebar-item-label { font-weight:550 }
 .fi-body .fi-topbar { box-shadow:0 1px 0 var(--gv-line) }
 .fi-body .fi-btn { border-radius:.65rem; font-weight:650 }
-.fi-body .fi-btn.fi-color-primary:not(.fi-outlined) {
+/* Nút trong nhóm chọn (aria-pressed): chỉ nút đang chọn mới tô xanh. */
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined, [aria-pressed="false"]) {
     background-image:linear-gradient(115deg,var(--primary-600),var(--primary-700));
     color:white; box-shadow:0 4px 12px color-mix(in srgb,var(--primary-700) 18%,transparent);
 }

@@ -19,6 +19,7 @@ use App\Services\WorkOrderService;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -38,6 +39,7 @@ class QuickReceptionTest extends TestCase
     {
         $this->seed();
         Storage::fake('public');
+        $this->travelTo(Carbon::parse('2026-12-29 10:00', config('garage.timezone')));
 
         $advisor = $this->user('sa@gara.vn');
         $package = ServicePackage::query()->where('code', 'GOI-BD5K-VIOS')->firstOrFail();
@@ -156,6 +158,97 @@ class QuickReceptionTest extends TestCase
             ->assertHasFormErrors(['phone' => 'required']);
 
         $this->assertNull(QuickReceptionService::findVehicle('99A00001'));
+    }
+
+    public function test_phone_typed_with_country_code_belongs_to_the_same_customer(): void
+    {
+        $this->seed();
+
+        $advisor = $this->user('sa@gara.vn');
+        $service = app(QuickReceptionService::class);
+        $local = Customer::query()->create(['name' => 'Khách quen', 'phone' => '0912990002', 'customer_type' => 'individual']);
+        // Màn Khách hàng cho lưu số dạng +84.
+        $international = Customer::query()->create(['name' => 'Khách số +84', 'phone' => '+84912990003', 'customer_type' => 'individual']);
+        $customers = Customer::query()->count();
+
+        $first = $service->receive(['license_plate' => '99P-001.01', 'phone' => '+84 912 990 002', 'reception_odo' => 10], $advisor->id);
+        $second = $service->receive(['license_plate' => '99P-001.02', 'phone' => '0912 990 003', 'reception_odo' => 10], $advisor->id);
+
+        $this->assertSame($local->id, $first->vehicle->customer_id);
+        $this->assertSame($international->id, $second->vehicle->customer_id);
+        $this->assertSame($customers, Customer::query()->count());
+
+        $new = $service->receive(['license_plate' => '99P-001.03', 'phone' => '84912990004', 'reception_odo' => 10], $advisor->id);
+        $this->assertSame('0912990004', $new->vehicle->customer->phone);
+    }
+
+    public function test_new_customer_phone_must_be_a_vietnamese_mobile_number(): void
+    {
+        $this->seed();
+        $this->actingAs($this->user('sa@gara.vn'));
+
+        foreach (['123456789', '0912 99 00', '0112345678'] as $phone) {
+            Livewire::test(QuickReception::class)
+                ->fillForm(['license_plate' => '99P-001.04', 'reception_odo' => 500])
+                ->fillForm(['phone' => $phone])
+                ->call('receive')
+                ->assertHasFormErrors(['phone']);
+        }
+
+        $this->assertNull(QuickReceptionService::findVehicle('99P-001.04'));
+
+        // Khách đã có hồ sơ bằng số bàn (công ty) vẫn tiếp nhận được xe mới.
+        $company = Customer::query()->create(['name' => 'Công ty số bàn', 'phone' => '02838990000', 'customer_type' => 'company']);
+
+        Livewire::test(QuickReception::class)
+            ->fillForm(['license_plate' => '99P-001.05', 'reception_odo' => 500])
+            ->fillForm(['phone' => '028 3899 0000'])
+            ->call('receive')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($company->id, QuickReceptionService::findVehicle('99P-001.05')?->customer_id);
+    }
+
+    public function test_plate_without_letters_or_digits_is_rejected(): void
+    {
+        $this->seed();
+
+        $advisor = $this->user('sa@gara.vn');
+        $vehicles = Vehicle::query()->count();
+
+        Livewire::actingAs($advisor)
+            ->test(QuickReception::class)
+            ->fillForm(['license_plate' => '...', 'reception_odo' => 500])
+            ->assertDontSee('Xe mới — nhập SĐT khách')
+            ->call('receive')
+            ->assertHasFormErrors(['license_plate']);
+
+        try {
+            app(QuickReceptionService::class)->receive(['license_plate' => ' -.- ', 'phone' => '0912990008', 'reception_odo' => 500], $advisor->id);
+            $this->fail('Phải chặn biển số không có chữ hay số.');
+        } catch (\DomainException $exception) {
+            $this->assertStringContainsString('Biển số', $exception->getMessage());
+        }
+
+        $this->assertSame($vehicles, Vehicle::query()->count());
+    }
+
+    public function test_five_pm_today_is_not_offered_once_it_has_passed(): void
+    {
+        $this->seed();
+        $this->actingAs($this->user('sa@gara.vn'));
+        $timezone = config('garage.timezone');
+
+        $this->travelTo(Carbon::parse('2026-12-29 16:59', $timezone));
+        $this->assertSame('2026-12-29 10:00:00', QuickReception::presetTime('today17'));
+
+        $this->travelTo(Carbon::parse('2026-12-29 17:20', $timezone));
+        $this->assertNull(QuickReception::presetTime('today17'));
+
+        Livewire::test(QuickReception::class)
+            ->fillForm(['promise_preset' => 'today17'])
+            ->assertSchemaStateSet(['promise_preset' => null, 'promised_at' => null]);
+        Notification::assertNotified('Đã quá 17:00 hôm nay');
     }
 
     public function test_access_and_package_management_follow_roles(): void

@@ -41,9 +41,35 @@ class QuickReceptionService
             ->first();
     }
 
+    /**
+     * Bỏ dấu cách, dấu chấm; "+84 912..." và "84912..." đều về "0912...".
+     */
     public static function cleanPhone(?string $phone): string
     {
-        return preg_replace('/\D/', '', (string) $phone) ?? '';
+        $digits = preg_replace('/\D/', '', (string) $phone) ?? '';
+
+        return strlen($digits) === 11 && str_starts_with($digits, '84') ? '0'.substr($digits, 2) : $digits;
+    }
+
+    /**
+     * Tìm khách theo số điện thoại, kể cả hồ sơ cũ còn lưu dạng "+84..." hoặc "84...".
+     */
+    public static function findCustomer(?string $phone): ?Customer
+    {
+        $clean = self::cleanPhone($phone);
+
+        if ($clean === '') {
+            return null;
+        }
+
+        $international = '84'.substr($clean, 1);
+        $candidates = str_starts_with($clean, '0') ? [$clean, '+'.$international, $international] : [$clean];
+
+        return Customer::query()
+            ->whereIn('phone', $candidates)
+            ->orderByRaw('case when phone = ? then 0 else 1 end', [$clean])
+            ->orderBy('id')
+            ->first();
     }
 
     public static function openOrderFor(Vehicle $vehicle): ?WorkOrder
@@ -62,6 +88,11 @@ class QuickReceptionService
         return DB::transaction(function () use ($data, $userId): WorkOrder {
             $plate = trim((string) $data['license_plate']);
             $odo = (int) $data['reception_odo'];
+
+            if (LicensePlateHelper::clean($plate) === '') {
+                throw new DomainException('Biển số phải có chữ hoặc số.');
+            }
+
             $vehicle = self::findVehicle($plate);
 
             if ($vehicle instanceof Vehicle) {
@@ -125,7 +156,7 @@ class QuickReceptionService
             throw new DomainException('Xe mới: cần số điện thoại khách (ít nhất 9 số).');
         }
 
-        $customer = Customer::query()->where('phone', $phone)->first()
+        $customer = self::findCustomer($phone)
             ?? Customer::query()->create([
                 'name' => filled($data['customer_name'] ?? null) ? trim((string) $data['customer_name']) : 'Khách '.$phone,
                 'phone' => $phone,
