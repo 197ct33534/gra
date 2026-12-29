@@ -6,6 +6,7 @@ use App\Enums\EInvoiceStatus;
 use App\Enums\InvoicePayer;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Helpers\LicensePlateHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -124,6 +125,19 @@ class Invoice extends Model
     public function syncPaymentStatus(): void
     {
         $this->payment_status = self::statusFor($this->amountDue(), (float) $this->paid_amount);
+    }
+
+    /**
+     * Tìm như khách và thu ngân hay hỏi: số hóa đơn, mã lệnh, biển số, số điện thoại, tên khách.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    public function scopeMatchingSearch(Builder $query, string $search): void
+    {
+        $query->where(fn (Builder $query): Builder => $query
+            ->where('invoice_number', 'like', '%'.$search.'%')
+            ->orWhereHas('workOrder', fn (Builder $query): Builder => $query->where('code', 'like', '%'.$search.'%'))
+            ->orWhereHas('workOrder.vehicle', fn (Builder $query): Builder => LicensePlateHelper::applyVehicleSearch($query, $search)));
     }
 
     /**

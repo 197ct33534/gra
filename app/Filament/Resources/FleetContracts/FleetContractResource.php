@@ -110,7 +110,8 @@ class FleetContractResource extends Resource
                 TextColumn::make('credit_limit')
                     ->label('Hạn mức')
                     ->visibleFrom('md')
-                    ->formatStateUsing(fn (mixed $s): string => $s === null ? '—' : VietnameseMoney::format($s)),
+                    ->formatStateUsing(fn (mixed $state): string => VietnameseMoney::format($state))
+                    ->placeholder('—'),
                 TextColumn::make('ends_at')->label('Hết hạn')->date('d/m/Y')->placeholder('Không hạn')->visibleFrom('md'),
                 IconColumn::make('is_active')->label('Hiệu lực')->boolean(),
             ])

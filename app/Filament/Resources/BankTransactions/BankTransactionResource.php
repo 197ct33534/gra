@@ -8,7 +8,6 @@ use App\Filament\Resources\BankTransactions\Pages\ListBankTransactions;
 use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
-use App\Helpers\LicensePlateHelper;
 use App\Models\BankTransaction;
 use App\Models\Invoice;
 use App\Models\User;
@@ -100,7 +99,7 @@ class BankTransactionResource extends Resource
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $query): Builder => $query
                         ->where('content', 'like', '%'.$search.'%')
                         ->orWhere('reference_code', 'like', '%'.$search.'%')
-                        ->orWhereHas('invoice', fn (Builder $query): Builder => self::searchInvoice($query, $search)))),
+                        ->orWhereHas('invoice', fn (Builder $query): Builder => $query->matchingSearch($search)))),
                 TextColumn::make('status')
                     ->label('Đối soát')
                     ->badge(),
@@ -227,7 +226,7 @@ class BankTransactionResource extends Resource
         return Invoice::query()
             ->outstanding()
             ->forPayer(InvoicePayer::Customer)
-            ->when(filled($search), fn (Builder $query): Builder => $query->where(fn (Builder $query): Builder => self::searchInvoice($query, (string) $search)))
+            ->when(filled($search), fn (Builder $query): Builder => $query->matchingSearch((string) $search))
             ->with('workOrder.vehicle.customer')
             ->latest('id')
             ->limit(50)
@@ -246,18 +245,6 @@ class BankTransactionResource extends Resource
             $vehicle?->customer?->name,
             'còn '.VietnameseMoney::format($invoice->outstandingAmount()),
         ]));
-    }
-
-    /**
-     * @param  Builder<Invoice>  $query
-     * @return Builder<Invoice>
-     */
-    private static function searchInvoice(Builder $query, string $search): Builder
-    {
-        return $query->where(fn (Builder $query): Builder => $query
-            ->where('invoice_number', 'like', '%'.$search.'%')
-            ->orWhereHas('workOrder', fn (Builder $query): Builder => $query->where('code', 'like', '%'.$search.'%'))
-            ->orWhereHas('workOrder.vehicle', fn (Builder $query): Builder => LicensePlateHelper::applyVehicleSearch($query, $search)));
     }
 
     /**

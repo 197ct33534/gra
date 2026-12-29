@@ -99,6 +99,7 @@ class CreditNoteService
                 'invoice_id' => $locked->id,
                 'work_order_id' => $locked->work_order_id,
                 'amount' => $value,
+                'refund_method' => $method,
                 'reason' => $reason,
                 'restock' => $restock,
                 'status' => CreditNoteStatus::Issued,

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CreditNoteStatus;
+use App\Enums\PaymentMethod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -16,6 +17,7 @@ class CreditNote extends Model
         'invoice_id',
         'work_order_id',
         'amount',
+        'refund_method',
         'reason',
         'restock',
         'status',
@@ -31,6 +33,7 @@ class CreditNote extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'refund_method' => PaymentMethod::class,
             'restock' => 'boolean',
             'status' => CreditNoteStatus::class,
             'issued_at' => 'datetime',
