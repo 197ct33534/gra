@@ -155,7 +155,10 @@ class WorkOrderResource extends Resource
             return $component;
         }
 
-        return $component->disabled(fn (?WorkOrder $record): bool => $record?->status === WorkOrderStatus::Delivered);
+        return $component
+            ->disabled(fn (?WorkOrder $record): bool => $record?->status === WorkOrderStatus::Delivered)
+            // Ô khóa mà vẫn kiểm tra thì xe đã chạy thêm là không lưu nổi ghi chú (ODO cũ nhỏ hơn ODO hiện tại).
+            ->validatedWhenNotDehydrated(fn (?WorkOrder $record): bool => $record?->status !== WorkOrderStatus::Delivered);
     }
 
     /**
@@ -471,7 +474,7 @@ class WorkOrderResource extends Resource
                                 ->label('Giảm giá dòng')
                                 ->default(0)
                                 ->visible(fn (): bool => User::currentCanSeeMoney())
-                                ->rule(fn (Get $get): Closure => self::advisorLineDiscountRule($get))
+                                ->rule(fn (Get $get, ?WorkOrderItem $record): Closure => self::advisorLineDiscountRule($get, $record))
                                 ->disabled(fn (Get $get): bool => self::isCustomerSupplied($get('item_source')))
                                 ->dehydrated()
                                 ->live(onBlur: true)
@@ -1442,10 +1445,16 @@ class WorkOrderResource extends Resource
         };
     }
 
-    public static function advisorLineDiscountRule(Get $get): Closure
+    public static function advisorLineDiscountRule(Get $get, ?WorkOrderItem $saved = null): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $saved): void {
             $gross = (float) $get('quantity') * (float) VietnameseMoney::parse($get('unit_price'));
+
+            // Mức chủ gara đã cho trên dòng này: cố vấn sửa chỗ khác của lệnh thì vẫn lưu được.
+            if ($saved?->exists && (float) VietnameseMoney::parse($value) <= (float) $saved->discount_amount
+                && $gross >= (float) $saved->quantity * (float) $saved->unit_price) {
+                return;
+            }
 
             if (! self::priceLimitsApply()) {
                 if ((float) VietnameseMoney::parse($value) > $gross) {
@@ -1480,7 +1489,10 @@ class WorkOrderResource extends Resource
             $limit = round($beforeDiscount * self::advisorDiscountLimitPercent() / 100);
 
             // Phần hợp đồng tự trừ do chủ gara đã ký, không tính vào mức của cố vấn.
-            if (self::extraOrderDiscount($value, $record) > $limit) {
+            $extra = self::extraOrderDiscount($value, $record);
+
+            // Chủ gara đã giảm sâu hơn từ trước thì giữ nguyên được, không giảm thêm.
+            if ($extra > $limit && ! ($record?->exists && $extra <= self::extraOrderDiscount($record->discount_amount, $record))) {
                 $fail('Giảm giá toàn đơn tối đa '.self::advisorDiscountLimitPercent().'% ('.VietnameseMoney::format($limit).'). Cần chủ gara duyệt.');
             }
         };

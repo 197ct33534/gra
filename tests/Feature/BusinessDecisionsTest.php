@@ -156,8 +156,9 @@ class BusinessDecisionsTest extends TestCase
 
         // Chủ gara đã giảm sâu hơn: cố vấn vẫn lưu ghi chú được, nhưng không giảm thêm.
         $this->actingAs($this->admin);
-        $page()->call('save')->assertHasNoFormErrors();
+        $page()->set("data.items.{$key}.discount_amount", 200000)->set('data.discount_amount', 150000)->call('save')->assertHasNoFormErrors();
         $this->actingAs($this->advisor);
+        Livewire::test(EditWorkOrder::class, ['record' => $order->id])->set('data.discount_amount', 150001)->call('save')->assertHasFormErrors();
         Livewire::test(EditWorkOrder::class, ['record' => $order->id])->set('data.customer_request', 'Kêu gầm')->call('save')->assertHasNoFormErrors();
         $this->assertSame('Kêu gầm', $order->refresh()->customer_request);
 
@@ -407,6 +408,10 @@ class BusinessDecisionsTest extends TestCase
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame([$vehicle->id, 'Ghi thêm', 10000], [$order->refresh()->vehicle_id, $order->technical_diagnosis, $order->reception_odo]);
         $this->assertSame(1, $order->items()->count());
+
+        // Xe đã chạy thêm: ODO cũ trên lệnh nhỏ hơn ODO hiện tại, vẫn phải lưu được ghi chú.
+        Livewire::test(EditWorkOrder::class, ['record' => $order->id])->set('data.technical_diagnosis', 'Ghi lần hai')->call('save')->assertHasNoFormErrors();
+        $this->assertSame(['Ghi lần hai', 10000], [$order->refresh()->technical_diagnosis, $order->reception_odo]);
 
         config(['garage.policies.delivered_order_edit' => 'none']);
         $this->assertFalse($this->advisor->can('update', $order));
