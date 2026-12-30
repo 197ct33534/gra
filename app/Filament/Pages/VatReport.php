@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\EInvoiceStatus;
+use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Models\SupplierBill;
 use App\Models\User;
@@ -95,7 +97,9 @@ class VatReport extends Page implements HasForms
 
         return SupplierBill::query()
             ->with('supplier')
-            ->whereBetween('bill_date', [$from->toDateString(), $to->toDateString()])
+            // whereDate: SQLite lưu ngày kèm 00:00:00, so thẳng chuỗi sẽ sót hóa đơn ngày cuối kỳ.
+            ->whereDate('bill_date', '>=', $from->toDateString())
+            ->whereDate('bill_date', '<=', $to->toDateString())
             ->orderBy('bill_date')
             ->orderBy('id')
             ->get();
@@ -161,6 +165,7 @@ class VatReport extends Page implements HasForms
      * @return array{
      *     period: string,
      *     net: float,
+     *     refunded: float,
      *     sections: array<string, array{rows: Collection<int, array<string, mixed>>, party: string}>
      * }
      */
@@ -183,7 +188,11 @@ class VatReport extends Page implements HasForms
                 'vat' => (float) $invoice->vat_amount,
                 'total' => (float) $invoice->total_amount,
                 'reason' => $invoice->vat_rate === 0 ? ($invoice->vat_zero_reason ?: 'Cần xác minh căn cứ áp dụng 0%') : null,
-                'date_source' => $invoice->einvoice_issued_at ? 'Phát hành điện tử' : 'Ngày tạo nội bộ',
+                'date_source' => match (true) {
+                    $invoice->einvoice_status === EInvoiceStatus::Canceled => 'HĐĐT đã hủy',
+                    $invoice->einvoice_issued_at !== null => 'Phát hành điện tử',
+                    default => 'Ngày tạo nội bộ',
+                },
                 'id' => $invoice->id,
             ];
         });
@@ -204,6 +213,7 @@ class VatReport extends Page implements HasForms
         return [
             'period' => $from->format('d/m/Y').' – '.$to->format('d/m/Y'),
             'net' => round($sales->sum('vat') - $purchases->sum('vat'), 2),
+            'refunded' => CreditNote::refundedBetween($from, $to),
             'sections' => [
                 'Đầu ra' => ['rows' => $sales, 'party' => 'Bên trả'],
                 'Đầu vào' => ['rows' => $purchases, 'party' => 'Nhà cung cấp'],
@@ -213,7 +223,10 @@ class VatReport extends Page implements HasForms
 
     public function applyPeriod(): void
     {
-        $this->validate(['data.from' => 'required|date', 'data.to' => 'required|date|after_or_equal:data.from']);
+        $this->validate(
+            ['data.from' => 'required|date', 'data.to' => 'required|date|after_or_equal:data.from'],
+            ['data.to.after_or_equal' => 'Đến ngày phải bằng hoặc sau Từ ngày.'],
+        );
     }
 
     public function exportExcel(): StreamedResponse
@@ -233,6 +246,7 @@ class VatReport extends Page implements HasForms
             $sheets['Tổng hợp'][] = ['VAT '.$name, $rows->sum('vat')];
         }
         $sheets['Tổng hợp'][] = ['Chênh lệch tạm tính nếu đủ điều kiện khấu trừ', $report['net']];
+        $sheets['Tổng hợp'][] = ['Đã hoàn lại khách trong kỳ (chưa trừ vào VAT đầu ra)', $report['refunded']];
 
         [$from, $to] = $this->range();
 

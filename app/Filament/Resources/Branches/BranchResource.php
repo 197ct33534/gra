@@ -8,16 +8,19 @@ use App\Filament\Resources\Branches\Pages\ListBranches;
 use App\Filament\Support\PhoneTable;
 use App\Models\Branch;
 use BackedEnum;
+use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class BranchResource extends Resource
@@ -45,7 +48,12 @@ class BranchResource extends Resource
                 ->label('Mã')
                 ->required()
                 ->maxLength(20)
-                ->unique(ignoreRecord: true),
+                ->dehydrateStateUsing(fn (?string $state): string => Branch::cleanCode($state))
+                ->rule(fn (?Branch $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                    if (Branch::query()->whereRaw('upper(code) = ?', [Branch::cleanCode((string) $value)])->when($record, fn (Builder $query) => $query->whereKeyNot($record->getKey()))->exists()) {
+                        $fail('Mã đã tồn tại trong hệ thống.');
+                    }
+                }),
             TextInput::make('name')
                 ->label('Tên chi nhánh')
                 ->required()
@@ -60,10 +68,19 @@ class BranchResource extends Resource
             Toggle::make('is_active')
                 ->label('Đang hoạt động')
                 ->default(true)
+                ->disabled(fn (?Branch $record): bool => (bool) $record?->is_default)
                 ->inline(false),
             Toggle::make('is_default')
                 ->label('Chi nhánh mặc định')
-                ->helperText('Dùng khi nhân viên chưa gán chi nhánh.')
+                ->disabled(fn (?Branch $record): bool => (bool) $record?->is_default)
+                ->helperText(fn (?Branch $record): string => $record?->is_default
+                    ? 'Luôn phải có một chi nhánh mặc định. Muốn đổi thì bật công tắc này ở chi nhánh khác.'
+                    : 'Dùng khi nhân viên chưa gán chi nhánh.')
+                ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                    if ($value && ! $get('is_active')) {
+                        $fail('Chi nhánh mặc định phải đang hoạt động.');
+                    }
+                })
                 ->inline(false),
         ]);
     }
@@ -72,7 +89,7 @@ class BranchResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('code')->label('Mã')->badge(),
+                TextColumn::make('code')->label('Mã')->badge()->searchable(),
                 TextColumn::make('name')->label('Tên')->searchable()
                     // Điện thoại: hotline, trạng thái, số nhân viên ghi gọn dưới tên (CSS ẩn dòng này từ 768px).
                     ->description(fn (Branch $record): Htmlable => PhoneTable::summary([

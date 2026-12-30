@@ -51,4 +51,18 @@ class StocktakeItem extends Model
 
         return round((float) $this->difference * (float) $this->unit_cost, 2);
     }
+
+    /**
+     * Số đếm phải so với tồn sổ đúng lúc nhập số đếm: kho vẫn xuất nhập trong lúc phiếu đang mở.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (StocktakeItem $item): void {
+            if ($item->counted_quantity !== null && $item->isDirty('counted_quantity')) {
+                $item->system_quantity = (int) Part::query()->whereKey($item->part_id)->value('stock_quantity');
+            }
+
+            $item->difference = $item->counted_quantity === null ? null : $item->counted_quantity - (int) $item->system_quantity;
+        });
+    }
 }

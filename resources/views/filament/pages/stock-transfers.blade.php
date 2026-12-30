@@ -40,18 +40,21 @@
             <div class="st-lines">
                 <div style="font-weight:600">Dòng phụ tùng</div>
                 @foreach ($lines as $index => $line)
-                    <div class="st-row">
+                    <div class="st-row" wire:key="line-{{ $index }}">
                         <x-filament::input.wrapper style="min-width:min(320px,100%);flex:1">
                             <x-filament::input.select wire:model="lines.{{ $index }}.part_id">
-                                <option value="">— PT —</option>
+                                <option value="">— Chọn phụ tùng —</option>
                                 @foreach ($this->partOptions() as $id => $label)
                                     <option value="{{ $id }}">{{ $label }}</option>
                                 @endforeach
                             </x-filament::input.select>
                         </x-filament::input.wrapper>
                         <x-filament::input.wrapper style="width:100px">
-                            <x-filament::input type="number" min="1" wire:model="lines.{{ $index }}.quantity" />
+                            <x-filament::input type="number" min="1" step="1" aria-label="Số lượng" wire:model="lines.{{ $index }}.quantity" />
                         </x-filament::input.wrapper>
+                        @if (count($lines) > 1)
+                            <x-filament::button type="button" color="gray" size="sm" wire:click="removeLine({{ $index }})">Bỏ dòng</x-filament::button>
+                        @endif
                     </div>
                 @endforeach
                 <x-filament::button type="button" color="gray" size="sm" wire:click="addLine">
@@ -82,21 +85,31 @@
                 <tr>
                     <th>Mã</th>
                     <th>Từ → Đến</th>
-                    <th class="hide-phone">Dòng</th>
-                    <th class="hide-phone">TT</th>
+                    <th class="hide-phone">Phụ tùng</th>
+                    <th class="hide-phone">Trạng thái</th>
                     <th></th>
                 </tr>
                 </thead>
                 <tbody>
                 @forelse ($transfers as $transfer)
-                    <tr>
+                    @php($items = $transfer->items->map(fn ($item) => $item->quantity.' × '.$item->part?->sku.' '.$item->part?->name))
+                    @php($when = ($transfer->completed_at ?? $transfer->created_at)?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'))
+                    <tr wire:key="transfer-{{ $transfer->id }}">
                         <td>
                             {{ $transfer->code }}
-                            {{-- Điện thoại: số dòng / trạng thái bị ẩn nên ghi gọn dưới mã. --}}
-                            <span class="phone-only" style="opacity:.7">{{ $transfer->items->count() }} dòng · {{ \App\Filament\Pages\StockTransfers::statusLabel($transfer->status) }}</span>
+                            <div class="st-muted">{{ $when }}</div>
+                            {{-- Điện thoại: phụ tùng / trạng thái bị ẩn nên ghi gọn dưới mã. --}}
+                            <span class="phone-only" style="opacity:.7">{{ \App\Filament\Pages\StockTransfers::statusLabel($transfer->status) }} · {{ $items->implode('; ') }}{{ filled($transfer->notes) ? ' · '.$transfer->notes : '' }}</span>
                         </td>
                         <td>{{ $transfer->fromBranch?->code }} → {{ $transfer->toBranch?->code }}</td>
-                        <td class="hide-phone">{{ $transfer->items->count() }}</td>
+                        <td class="hide-phone">
+                            @foreach ($items as $label)
+                                <div>{{ $label }}</div>
+                            @endforeach
+                            @if (filled($transfer->notes))
+                                <div class="st-muted">{{ $transfer->notes }}</div>
+                            @endif
+                        </td>
                         <td class="hide-phone">{{ \App\Filament\Pages\StockTransfers::statusLabel($transfer->status) }}</td>
                         <td>
                             @if ($transfer->status === \App\Enums\StockTransferStatus::Draft)
@@ -104,6 +117,11 @@
                                     wire:click="completeTransfer({{ $transfer->id }})"
                                     wire:confirm="Hoàn tất chuyển kho {{ $transfer->code }}?">
                                     Hoàn tất
+                                </x-filament::button>
+                                <x-filament::button size="sm" color="gray"
+                                    wire:click="cancelTransfer({{ $transfer->id }})"
+                                    wire:confirm="Hủy phiếu {{ $transfer->code }}? Tồn kho không đổi.">
+                                    Hủy phiếu
                                 </x-filament::button>
                             @endif
                         </td>

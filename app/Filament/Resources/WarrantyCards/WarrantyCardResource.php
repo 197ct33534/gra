@@ -6,10 +6,12 @@ use App\Enums\WarrantyCardStatus;
 use App\Filament\Resources\WarrantyCards\Pages\ListWarrantyCards;
 use App\Filament\Resources\WarrantyCards\Pages\ViewWarrantyCard;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\User;
 use App\Models\WarrantyCard;
+use App\Models\WarrantyClaim;
 use App\Services\WarrantyService;
 use BackedEnum;
 use DomainException;
@@ -29,6 +31,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Livewire\Component;
 use UnitEnum;
 
 class WarrantyCardResource extends Resource
@@ -68,15 +71,23 @@ class WarrantyCardResource extends Resource
     {
         return $schema->components([
             TextEntry::make('code')->label('Mã thẻ'),
-            TextEntry::make('status')->label('Trạng thái')->badge(),
+            TextEntry::make('status')->label('Trạng thái')->badge()->state(fn (WarrantyCard $record): WarrantyCardStatus => $record->currentStatus()),
             TextEntry::make('item_name')->label('Hạng mục'),
             TextEntry::make('vehicle.license_plate')->label('Biển số'),
             TextEntry::make('customer.name')->label('Khách'),
             TextEntry::make('starts_at')->label('Bắt đầu')->date('d/m/Y'),
             TextEntry::make('ends_at')->label('Hết hạn ngày')->date('d/m/Y')->placeholder('—'),
-            TextEntry::make('start_odo')->label('ODO đầu')->placeholder('—'),
-            TextEntry::make('end_odo')->label('ODO hết hạn')->placeholder('—'),
+            TextEntry::make('start_odo')->label('ODO đầu')->formatStateUsing(fn (int $state): string => self::km($state))->placeholder('—'),
+            TextEntry::make('end_odo')->label('ODO hết hạn')->formatStateUsing(fn (int $state): string => self::km($state))->placeholder('—'),
             TextEntry::make('workOrder.code')->label('RO gốc'),
+            TextEntry::make('redo')->label('Lệnh làm lại')
+                ->state(fn (WarrantyCard $record): array => $record->claims()->with('workOrder')->oldest('id')->get()
+                    ->map(fn (WarrantyClaim $claim): string => $claim->workOrder?->code.' — '.$claim->symptom)->all())
+                ->listWithLineBreaks()
+                ->url(fn (WarrantyCard $record): ?string => ($id = $record->claims()->latest('id')->value('work_order_id')) === null
+                    ? null
+                    : WorkOrderResource::getUrl('view', ['record' => $id]))
+                ->hidden(fn (WarrantyCard $record): bool => $record->claims()->doesntExist()),
             TextEntry::make('terms')->label('Điều khoản')->columnSpanFull()
                 // Giống phiếu in: thẻ không có điều khoản riêng thì ghi theo hạn ngày/km của chính thẻ.
                 ->state(fn (WarrantyCard $record): string => $record->printedTerms()),
@@ -95,63 +106,95 @@ class WarrantyCardResource extends Resource
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
                         fn (Builder $query): Builder => $query
                             ->whereHas('vehicle', fn (Builder $vehicle): Builder => LicensePlateHelper::applyVehicleSearch($vehicle, $search))
-                            ->orWhereHas('customer', fn (Builder $customer): Builder => LicensePlateHelper::applyCustomerSearch($customer, $search)),
+                            ->orWhereHas('customer', fn (Builder $customer): Builder => LicensePlateHelper::applyCustomerSearch($customer, $search))
+                            // Khách mất phiếu nhưng còn hóa đơn, báo giá: trên đó chỉ có mã lệnh.
+                            ->orWhereHas('workOrder', fn (Builder $order): Builder => $order->where('code', 'like', '%'.trim($search).'%')),
                     ))
                     // Điện thoại: các cột mã / hạng mục / hết hạn / km hết bị ẩn nên ghi gọn dưới biển số.
                     ->description(fn (WarrantyCard $record): Htmlable => self::phoneSummary($record)),
-                TextColumn::make('item_name')->label('Hạng mục')->limit(40)->visibleFrom('md'),
+                TextColumn::make('item_name')->label('Hạng mục')->limit(40)->visibleFrom('md')->searchable(),
                 TextColumn::make('ends_at')->label('Hết hạn')->date('d/m/Y')->placeholder('—')->visibleFrom('md')->sortable(),
-                TextColumn::make('end_odo')->label('Km hết')->placeholder('—')->visibleFrom('md'),
-                TextColumn::make('status')->label('TT')->badge(),
+                TextColumn::make('end_odo')->label('Km hết')->formatStateUsing(fn (int $state): string => number_format($state, 0, ',', '.'))->placeholder('—')->visibleFrom('md'),
+                TextColumn::make('status')->label('Trạng thái')->badge()->state(fn (WarrantyCard $record): WarrantyCardStatus => $record->currentStatus()),
             ])
             // Cả chuỗi là một từ khóa: "+84 901 234 567" hay "51k 123.45" không bị tách thành nhiều mảnh.
             ->splitSearchTerms(false)
             ->filters([
-                SelectFilter::make('status')->options(WarrantyCardStatus::class),
+                SelectFilter::make('status')
+                    ->label('Trạng thái')
+                    ->options(WarrantyCardStatus::class)
+                    ->query(function (Builder $query, array $data): void {
+                        $status = WarrantyCardStatus::tryFrom((string) ($data['value'] ?? ''));
+
+                        if ($status !== null) {
+                            $query->withCurrentStatus($status);
+                        }
+                    }),
             ])
             // Máy tính: nút rời; điện thoại: gom vào nút ⋮ (App\Filament\Support\PhoneTable).
             ->recordActions(PhoneTable::actions(fn (): array => [
                 ViewAction::make(),
-                Action::make('printCard')
-                    ->label('In phiếu')
-                    ->icon(Heroicon::OutlinedPrinter)
-                    ->url(fn (WarrantyCard $record): string => route('warranty-cards.pdf', $record))
-                    ->openUrlInNewTab(),
-                Action::make('openClaim')
-                    ->label('Tiếp nhận claim')
-                    ->icon(Heroicon::OutlinedWrenchScrewdriver)
-                    ->color('warning')
-                    ->visible(fn (WarrantyCard $record): bool => $record->status === WarrantyCardStatus::Active)
-                    ->form([
-                        Textarea::make('symptom')->label('Triệu chứng / lý do BH')->required()->rows(3),
-                        TextInput::make('reception_odo')->label('ODO hiện tại')->numeric()->minValue(0),
-                    ])
-                    ->action(function (WarrantyCard $record, array $data): void {
-                        $user = User::current();
-                        if ($user === null) {
-                            return;
-                        }
-
-                        try {
-                            $order = app(WarrantyService::class)->openClaim(
-                                $record,
-                                $user->id,
-                                (string) $data['symptom'],
-                                isset($data['reception_odo']) ? (int) $data['reception_odo'] : null,
-                            );
-                            Notification::make()
-                                ->title('Đã tạo lệnh bảo hành '.$order->code)
-                                ->success()
-                                ->send();
-                        } catch (DomainException $e) {
-                            Notification::make()->title($e->getMessage())->danger()->send();
-                        }
-                    })
-                    ->successRedirectUrl(fn (WarrantyCard $record): ?string => $record->fresh()?->claims()->latest('id')->first()?->work_order_id
-                        ? WorkOrderResource::getUrl('edit', ['record' => $record->fresh()->claims()->latest('id')->first()->work_order_id])
-                        : null),
+                self::printCardAction(),
+                self::openClaimAction(),
             ]))
             ->defaultSort('id', 'desc');
+    }
+
+    public static function printCardAction(): Action
+    {
+        return Action::make('printCard')
+            ->label('In phiếu')
+            ->icon(Heroicon::OutlinedPrinter)
+            ->url(fn (WarrantyCard $record): string => route('warranty-cards.pdf', $record))
+            ->openUrlInNewTab();
+    }
+
+    public static function openClaimAction(): Action
+    {
+        return Action::make('openClaim')
+            ->label('Tiếp nhận bảo hành')
+            ->icon(Heroicon::OutlinedWrenchScrewdriver)
+            ->color('warning')
+            // Thẻ vừa được người khác dùng khi hộp đang mở: giữ nút để lần gửi này báo được lý do.
+            ->visible(fn (WarrantyCard $record, Component $livewire, Action $action): bool => $record->currentStatus() === WarrantyCardStatus::Active
+                || OpenModal::isFilling($livewire, $action->getName()))
+            ->schema([
+                Textarea::make('symptom')->label('Triệu chứng / lý do BH')->required()->rows(3),
+                TextInput::make('reception_odo')
+                    ->label('ODO hiện tại')
+                    ->helperText(fn (WarrantyCard $record): string => 'Xem trên đồng hồ xe. Lần ghi trước: '.self::km($record->vehicle?->current_odo).'.')
+                    ->required()
+                    ->integer()
+                    ->minValue(0)
+                    ->maxValue(9999999)
+                    ->suffix('km'),
+            ])
+            ->action(function (WarrantyCard $record, array $data, Component $livewire): void {
+                $user = User::current();
+                if ($user === null) {
+                    return;
+                }
+
+                try {
+                    $order = app(WarrantyService::class)->openClaim($record, $user->id, (string) $data['symptom'], (int) $data['reception_odo']);
+                } catch (DomainException $e) {
+                    $record->refresh();
+                    Notification::make()->title($e->getMessage())->danger()->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('Đã tạo lệnh bảo hành '.$order->code)
+                    ->success()
+                    ->send();
+                $livewire->redirect(WorkOrderResource::getUrl('edit', ['record' => $order]));
+            });
+    }
+
+    private static function km(?int $value): string
+    {
+        return number_format((int) $value, 0, ',', '.').' km';
     }
 
     /**

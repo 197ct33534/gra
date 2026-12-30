@@ -10,6 +10,7 @@ use App\Helpers\LicensePlateHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class Invoice extends Model
 {
@@ -111,6 +112,17 @@ class Invoice extends Model
     public function outstandingAmount(): float
     {
         return max(0.0, round($this->amountDue() - (float) $this->paid_amount, 2));
+    }
+
+    /**
+     * Hóa đơn đã lập bao nhiêu ngày, đếm theo ngày trên lịch Việt Nam (mọi màn hình dùng chung một cách đếm).
+     */
+    public function debtAgeDays(?Carbon $asOf = null): int
+    {
+        $timezone = (string) config('garage.timezone');
+        $issued = ($this->created_at ?? now())->copy()->timezone($timezone)->startOfDay();
+
+        return max(0, (int) $issued->diffInDays(($asOf ?? now())->copy()->timezone($timezone)->startOfDay()));
     }
 
     public static function statusFor(float $total, float $paid): PaymentStatus

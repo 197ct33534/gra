@@ -16,4 +16,9 @@ class CreatePart extends CreateRecord
     {
         return app(InventoryService::class)->createPart($data, auth()->id());
     }
+
+    protected function afterCreate(): void
+    {
+        PartResource::warnIfBelowCost($this->getRecord());
+    }
 }

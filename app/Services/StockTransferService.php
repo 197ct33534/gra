@@ -46,7 +46,21 @@ class StockTransferService
             throw new DomainException('Chọn ít nhất một phụ tùng để chuyển.');
         }
 
-        return DB::transaction(function () use ($from, $to, $lines, $userId, $notes): StockTransfer {
+        // Một phụ tùng nằm ở hai dòng thì cộng lại, để so với tồn đúng tổng số cần lấy.
+        $quantities = [];
+        foreach ($lines as $line) {
+            $partId = (int) $line['part_id'];
+            $quantity = filter_var($line['quantity'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000000]]);
+
+            if ($quantity === false) {
+                $sku = Part::query()->whereKey($partId)->value('sku') ?? 'phụ tùng đã chọn';
+                throw new DomainException('Số lượng của '.$sku.' phải là số nguyên từ 1 trở lên.');
+            }
+
+            $quantities[$partId] = ($quantities[$partId] ?? 0) + $quantity;
+        }
+
+        return DB::transaction(function () use ($from, $to, $quantities, $userId, $notes): StockTransfer {
             $transfer = StockTransfer::query()->create([
                 'code' => $this->nextCode(),
                 'from_branch_id' => $from->id,
@@ -56,17 +70,16 @@ class StockTransferService
                 'created_by' => $userId,
             ]);
 
-            foreach ($lines as $line) {
-                $qty = max(1, (int) $line['quantity']);
-                $part = Part::query()->whereKey((int) $line['part_id'])->first();
+            foreach ($quantities as $partId => $qty) {
+                $part = Part::query()->whereKey($partId)->first();
                 if (! $part instanceof Part) {
                     continue;
                 }
                 if ((int) $part->branch_id !== (int) $from->id) {
-                    throw new DomainException('PT '.$part->sku.' không thuộc chi nhánh nguồn.');
+                    throw new DomainException('Phụ tùng '.$part->sku.' không thuộc chi nhánh nguồn.');
                 }
                 if ($part->availableQuantity() < $qty) {
-                    throw new DomainException('PT '.$part->sku.' không đủ tồn khả dụng (còn '.$part->availableQuantity().').');
+                    throw new DomainException('Phụ tùng '.$part->sku.' không đủ tồn khả dụng (cần '.$qty.', còn '.max(0, $part->availableQuantity()).').');
                 }
 
                 StockTransferItem::query()->create([
@@ -81,6 +94,26 @@ class StockTransferService
             }
 
             return $transfer->fresh(['items', 'fromBranch', 'toBranch']) ?? $transfer;
+        });
+    }
+
+    /**
+     * Hủy phiếu lập nhầm: phiếu nháp chưa đụng tồn nên chỉ đổi trạng thái.
+     */
+    public function cancel(StockTransfer $transfer): StockTransfer
+    {
+        return DB::transaction(function () use ($transfer): StockTransfer {
+            /** @var StockTransfer $locked */
+            $locked = StockTransfer::query()->whereKey($transfer->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== StockTransferStatus::Draft) {
+                throw new DomainException('Chỉ hủy được phiếu nháp.');
+            }
+
+            $locked->status = StockTransferStatus::Canceled;
+            $locked->save();
+
+            return $locked;
         });
     }
 
@@ -100,10 +133,10 @@ class StockTransferService
                 $qty = (int) $item->quantity;
 
                 if ((int) $source->branch_id !== (int) $locked->from_branch_id) {
-                    throw new DomainException('PT '.$source->sku.' không còn thuộc CN nguồn.');
+                    throw new DomainException('Phụ tùng '.$source->sku.' không còn thuộc chi nhánh nguồn.');
                 }
                 if ($source->availableQuantity() < $qty) {
-                    throw new DomainException('PT '.$source->sku.' không đủ tồn khả dụng.');
+                    throw new DomainException('Phụ tùng '.$source->sku.' không đủ tồn khả dụng (cần '.$qty.', còn '.max(0, $source->availableQuantity()).').');
                 }
 
                 $source->stock_quantity = (int) $source->stock_quantity - $qty;
@@ -146,6 +179,7 @@ class StockTransferService
                     $dest = Part::query()->whereKey($dest->id)->lockForUpdate()->firstOrFail();
                 }
 
+                $dest->cost_price = $this->costAfterReceiving($dest, $qty, (float) $source->cost_price);
                 $dest->stock_quantity = (int) $dest->stock_quantity + $qty;
                 $dest->save();
 
@@ -153,7 +187,7 @@ class StockTransferService
                     'part_id' => $dest->id,
                     'transaction_type' => StockTransactionType::TransferIn,
                     'quantity' => $qty,
-                    'unit_price' => $dest->cost_price,
+                    'unit_price' => $source->cost_price,
                     'reference_id' => $locked->id,
                     'note' => 'Nhận chuyển kho '.$locked->code.' từ '.$locked->fromBranch?->code,
                     'created_by' => $userId,
@@ -167,5 +201,20 @@ class StockTransferService
 
             return $locked->fresh(['items.part', 'fromBranch', 'toBranch']) ?? $locked;
         });
+    }
+
+    /**
+     * Giá vốn bên nhận sau khi cộng hàng chuyển tới, tính cùng cách với nhập kho (config garage.purchasing.cost_method):
+     * giữ nguyên giá cũ thì tổng tiền hàng của gara tự tăng hoặc giảm chỉ vì chuyển kho.
+     */
+    private function costAfterReceiving(Part $dest, int $quantity, float $unitCost): float
+    {
+        $before = (int) $dest->stock_quantity;
+
+        if ($before <= 0 || (string) config('garage.purchasing.cost_method', 'weighted_average') === 'last_purchase') {
+            return $unitCost;
+        }
+
+        return round((($before * (float) $dest->cost_price) + ($quantity * $unitCost)) / ($before + $quantity), 2);
     }
 }

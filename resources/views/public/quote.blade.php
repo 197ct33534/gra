@@ -8,11 +8,13 @@
         'Phụ tùng' => $approved->filter(fn ($item) => $item->item_type === \App\Enums\WorkOrderItemType::Part),
         'Tiền công & dịch vụ' => $approved->reject(fn ($item) => $item->item_type === \App\Enums\WorkOrderItemType::Part),
     ];
-    $qty = fn ($q) => str_contains((string) $q, '.') ? rtrim(rtrim((string) $q, '0'), '.') : (string) $q;
+    $qty = fn ($q) => str_contains((string) $q, '.') ? str_replace('.', ',', rtrim(rtrim((string) $q, '0'), '.')) : (string) $q;
+    // Phát sinh gara vừa thêm khi đang sửa mà khách chưa chốt.
+    $awaiting = fn ($item) => $order->status->stockIsCommitted() && ($item->revision_no ?? 1) > max(1, (int) ($order->approved_revision ?? 1));
     $presenting = \App\Support\PublicTheme::presenting();
     $pending = $order->status->value === 'quoted';
     $declined = !empty($order->quote_rejected_at) && in_array($order->status->value, ['diagnosing', 'quoted'], true);
-    $canDecide = empty($journeyDemo) && $pending && !$declined;
+    $canDecide = empty($journeyDemo) && $pending && !$declined && $approved->isNotEmpty();
     $confirmed = $order->status->value === 'customer_approved';
     $status = $declined ? 'Đã từ chối' : ($canDecide ? 'Chờ bạn xác nhận' : $order->status->getLabel());
     $sum = $money($order->final_amount);
@@ -62,6 +64,9 @@
             <span>Tổng thanh toán</span>
             <strong>{{ $sum }}</strong>
         </div>
+        @if ($split ?? null)
+            <p>Trong đó bạn trả {{ $money($split['customer']) }}, bảo hiểm trả {{ $money($split['insurance']) }}</p>
+        @endif
         @if ($confirmed && !empty($order->quote_approved_at))
             <p>Đã xác nhận lúc {{ $order->quote_approved_at->timezone($tz)->format('H:i · d/m/Y') }}</p>
         @endif
@@ -72,6 +77,9 @@
     @if (session('error'))
         <p role="alert" class="flash">{{ session('error') }}</p>
     @endif
+    @error('reason')
+        <p role="alert" class="flash">{{ $message }}</p>
+    @enderror
     <div class="content">
         <section aria-label="Chi tiết báo giá" class="receipt">
             @foreach ($groups as $label => $items)
@@ -92,6 +100,9 @@
                                 <div>
                                     {{ $item->demoName ?? $item->catalogName() }}
                                     <small>SL {{ $qty($item->quantity) }}@if ((float) $item->unit_price > 0) × {{ $money($item->unit_price) }}@endif</small>
+                                    @if ($awaiting($item))
+                                        <small>{{ $item->revisionLabel() }} · chờ bạn đồng ý</small>
+                                    @endif
                                     @if (($item->discount_amount ?? 0) > 0)
                                         <small>Đã giảm {{ $money($item->discount_amount) }}</small>
                                     @endif
@@ -112,6 +123,10 @@
                 <div>Tổng thanh toán<small>Đã gồm VAT {{ $order->vat_rate }}%</small></div>
                 <strong>{{ $sum }}</strong>
             </div>
+            @if ($split ?? null)
+                <div class="discount">Bạn trả <b>{{ $money($split['customer']) }}</b></div>
+                <div class="discount">Bảo hiểm trả (dự kiến) <b>{{ $money($split['insurance']) }}</b></div>
+            @endif
         </section>
         <aside>
             <section class="timing">
@@ -130,13 +145,15 @@
                         <summary><span>Từ chối</span><span>Đóng</span></summary>
                         <form method="post" action="{{ route('public.quote.reject', $token) }}">
                             @csrf
+                            <input type="hidden" name="seen" value="{{ $fingerprint }}">
                             <label for="reason">Lý do từ chối hoặc yêu cầu chỉnh sửa</label>
-                            <textarea id="reason" name="reason" placeholder="Ví dụ, chỉ thay nhớt, chưa thay lọc gió (không bắt buộc)"></textarea>
+                            <textarea id="reason" name="reason" maxlength="1000" placeholder="Ví dụ, chỉ thay nhớt, chưa thay lọc gió (không bắt buộc)">{{ old('reason') }}</textarea>
                             <button type="submit">Từ chối báo giá</button>
                         </form>
                     </details>
                     <form class="approve" method="post" action="{{ route('public.quote.approve', $token) }}">
                         @csrf
+                        <input type="hidden" name="seen" value="{{ $fingerprint }}">
                         <button type="submit"><x-heroicon-o-check-circle aria-hidden="true" /> Đồng ý sửa chữa</button>
                     </form>
                 </div>

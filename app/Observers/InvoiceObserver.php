@@ -28,7 +28,8 @@ class InvoiceObserver
         $received = (float) $invoice->paid_amount - (float) $invoice->getOriginal('paid_amount');
 
         ActivityLogger::log(
-            ActivityEvent::PaymentRecorded,
+            // Hoàn tiền, gỡ chuyển khoản: không để lẫn vào "Thu tiền", chủ gara lọc không ra.
+            $received < 0 ? ActivityEvent::PaymentReduced : ActivityEvent::PaymentRecorded,
             $invoice,
             ($received < 0 ? 'Giảm đã thu ' : 'Thu thêm ').$invoice->invoice_number.': '.VietnameseMoney::format(abs($received)).' (đã thu '.VietnameseMoney::format($invoice->paid_amount).')',
             ['received' => $received, 'paid' => (float) $invoice->paid_amount],

@@ -93,7 +93,8 @@ class WarrantyService
                 continue;
             }
 
-            $starts = ($workOrder->delivered_at ?? now())->toDateString();
+            // Ngày giao theo giờ Việt Nam: xe giao trước 7 giờ sáng thì UTC còn là hôm trước.
+            $starts = ($workOrder->delivered_at ?? now())->copy()->timezone((string) config('garage.timezone'))->toDateString();
             $startOdo = $workOrder->reception_odo;
 
             $cards->push(WarrantyCard::query()->create([
@@ -106,7 +107,7 @@ class WarrantyService
                 'item_id' => $item->item_id,
                 'item_name' => $this->itemName($item),
                 'starts_at' => $starts,
-                'ends_at' => $months > 0 ? Carbon::parse($starts)->addMonths($months)->toDateString() : null,
+                'ends_at' => $months > 0 ? Carbon::parse($starts)->addMonthsNoOverflow($months)->toDateString() : null,
                 'start_odo' => $startOdo,
                 'end_odo' => $km > 0 && $startOdo !== null ? $startOdo + $km : null,
                 'status' => WarrantyCardStatus::Active,
@@ -132,16 +133,13 @@ class WarrantyService
             /** @var WarrantyCard $locked */
             $locked = WarrantyCard::query()->whereKey($card->id)->lockForUpdate()->with(['vehicle.customer'])->firstOrFail();
 
-            $odo = $receptionOdo ?? $locked->vehicle?->current_odo;
-
-            if (! $locked->isValidAt(now(), $odo !== null ? (int) $odo : null)) {
-                throw new DomainException('Thẻ bảo hành '.$locked->code.' không còn hiệu lực (hết hạn ngày/km hoặc đã claim).');
-            }
-
             $vehicle = $locked->vehicle;
             if (! $vehicle instanceof Vehicle) {
                 throw new DomainException('Thẻ BH thiếu xe.');
             }
+
+            $odo = $receptionOdo ?? (int) $vehicle->current_odo;
+            $this->assertClaimable($locked, $odo, (int) $vehicle->current_odo);
 
             $open = $vehicle->workOrders()->where('status', '!=', WorkOrderStatus::Delivered)->first();
             if ($open instanceof WorkOrder) {
@@ -155,9 +153,9 @@ class WarrantyService
                 'order_type' => WorkOrderType::WarrantyRedo,
                 'warranty_card_id' => $locked->id,
                 'service_advisor_id' => $userId,
-                'reception_odo' => (int) ($odo ?? $vehicle->current_odo),
+                'reception_odo' => $odo,
                 'customer_request' => 'Bảo hành: '.$symptom,
-                'technical_diagnosis' => 'Claim thẻ '.$locked->code.' — '.$locked->item_name,
+                'technical_diagnosis' => 'Bảo hành theo thẻ '.$locked->code.' — '.$locked->item_name,
                 'status' => WorkOrderStatus::Reception,
                 'vat_rate' => 8,
                 'discount_amount' => 0,
@@ -192,6 +190,50 @@ class WarrantyService
 
             return $order->fresh(['items']) ?? $order;
         });
+    }
+
+    /**
+     * Xóa lệnh làm lại lập nhầm (chưa giao xe): gỡ phiếu tiếp nhận và trả thẻ về còn hiệu lực, nếu không khách mất quyền bảo hành.
+     */
+    public function releaseClaim(WorkOrder $order): void
+    {
+        if ($order->order_type !== WorkOrderType::WarrantyRedo || $order->status === WorkOrderStatus::Delivered) {
+            return;
+        }
+
+        foreach (WarrantyClaim::query()->where('work_order_id', $order->id)->with('card')->get() as $claim) {
+            $claim->delete();
+
+            if ($claim->card?->status === WarrantyCardStatus::Claimed && ! $claim->card->claims()->exists()) {
+                $claim->card->update(['status' => WarrantyCardStatus::Active]);
+            }
+        }
+    }
+
+    private function assertClaimable(WarrantyCard $card, int $odo, int $lastOdo): void
+    {
+        $km = fn (int $value): string => number_format($value, 0, ',', '.').' km';
+
+        if ($card->status === WarrantyCardStatus::Claimed) {
+            throw new DomainException('Thẻ bảo hành '.$card->code.' đã được bảo hành ở lệnh '.($card->claims()->latest('id')->first()?->workOrder?->code ?? '—').'.');
+        }
+
+        if ($card->status !== WarrantyCardStatus::Active) {
+            throw new DomainException('Thẻ bảo hành '.$card->code.' không còn hiệu lực.');
+        }
+
+        // Số km thấp hơn lần trước là gõ nhầm: xe đã quá km vẫn lọt qua kiểm tra bên dưới.
+        if ($odo < $lastOdo) {
+            throw new DomainException('ODO hiện tại ('.$km($odo).') nhỏ hơn ODO lần trước ('.$km($lastOdo).').');
+        }
+
+        if ($card->isPastDate()) {
+            throw new DomainException('Thẻ bảo hành '.$card->code.' đã hết hạn ngày '.$card->ends_at->format('d/m/Y').'.');
+        }
+
+        if ($card->isPastOdo($odo)) {
+            throw new DomainException('Thẻ bảo hành '.$card->code.' đã hết hạn: xe chạy '.$km($odo).', quá '.$km($card->end_odo).'.');
+        }
     }
 
     /**

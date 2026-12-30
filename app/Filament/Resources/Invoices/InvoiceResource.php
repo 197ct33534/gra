@@ -9,6 +9,7 @@ use App\Enums\PaymentStatus;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Invoices\Pages\ListInvoices;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Filament\Support\LocalDateRange;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\BankTransaction;
@@ -184,11 +185,7 @@ class InvoiceResource extends Resource
                         DatePicker::make('from')->label('Từ ngày'),
                         DatePicker::make('until')->label('Đến ngày'),
                     ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        return $query
-                            ->when($data['from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
-                            ->when($data['until'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date));
-                    }),
+                    ->query(fn (Builder $query, array $data): Builder => LocalDateRange::apply($query, 'created_at', $data)),
             ])
             // Máy tính: nút rời; điện thoại: gom vào nút ⋮ (App\Filament\Support\PhoneTable).
             ->recordActions(PhoneTable::actions(fn (): array => [
@@ -251,7 +248,7 @@ class InvoiceResource extends Resource
     public static function debtAgeLabel(Invoice $record): ?string
     {
         return $record->outstandingAmount() > 0 && $record->created_at !== null
-            ? 'Nợ '.(int) $record->created_at->startOfDay()->diffInDays(now()->startOfDay()).' ngày'
+            ? 'Nợ '.$record->debtAgeDays().' ngày'
             : null;
     }
 

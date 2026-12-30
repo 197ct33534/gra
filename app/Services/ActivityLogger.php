@@ -21,6 +21,11 @@ class ActivityLogger
      */
     public static function log(ActivityEvent $event, ?Model $subject, string $description, array $properties = []): ActivityLog
     {
+        // Khách tự bấm trên link báo giá, đánh giá: không có người đăng nhập nhưng cũng không phải máy tự làm.
+        if (! auth()->check() && request()->routeIs('public.*')) {
+            $properties['actor'] = ActivityLog::ACTOR_CUSTOMER;
+        }
+
         return ActivityLog::query()->create([
             'user_id' => auth()->id(),
             'event' => $event,

@@ -66,7 +66,12 @@
         <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress }}" aria-label="Tiến độ sửa chữa"><i style="width: {{ $progress }}%"></i></div>
         <p class="meter-label">Bước {{ min($doneCount + 1, $stepCount) }} / {{ $stepCount }}</p>
         @endif
-        @if ($order->promised_at)
+        @if ($order->delivered_at)
+            <div class="promise">
+                <span>Đã giao xe lúc</span>
+                <strong>{{ $order->delivered_at->timezone($tz)->format('H:i · d/m/Y') }}</strong>
+            </div>
+        @elseif ($order->promised_at)
             <div class="promise">
                 <span>Hẹn trả xe</span>
                 <strong>{{ $order->promised_at->timezone($tz)->format('H:i · d/m/Y') }}</strong>
@@ -82,7 +87,7 @@
         <h2 class="sheet-title" id="timeline-title">Tiến độ</h2>
         <ol class="timeline">
             @foreach ($timeline as $step)
-                @php($state = $step['current'] ? 'current' : ($step['done'] ? 'done' : 'todo'))
+                @php($state = $step['done'] || $order->delivered_at ? 'done' : ($step['current'] ? 'current' : 'todo'))
                 <li class="{{ $state }}" @if ($step['current']) aria-current="step" @endif>
                     <span class="dot" aria-hidden="true">
                         @if ($state === 'done')
@@ -91,7 +96,7 @@
                     </span>
                     <span class="step">
                         <b>{{ $step['label'] }}</b>
-                        <small>{{ ['done' => 'Đã xong', 'current' => 'Đang thực hiện', 'todo' => 'Sắp tới'][$state] }}</small>
+                        <small>{{ ['done' => 'Đã xong', 'current' => $step['note'] ?? 'Đang thực hiện', 'todo' => 'Sắp tới'][$state] }}</small>
                     </span>
                 </li>
             @endforeach
@@ -111,8 +116,11 @@
 
     @if ($showMoney && $order->final_amount !== null)
         <section class="sheet money reveal">
-            <span>Tổng ước tính (tham khảo)</span>
+            <span>{{ $order->delivered_at ? 'Tổng chi phí sửa chữa' : 'Tổng ước tính (tham khảo)' }}</span>
             <strong>{{ number_format((float) $order->final_amount, 0, ',', '.') }} đ</strong>
+            @if ($split ?? null)
+                <span>Bạn trả {{ number_format($split['customer'], 0, ',', '.') }} đ, bảo hiểm trả {{ number_format($split['insurance'], 0, ',', '.') }} đ</span>
+            @endif
         </section>
     @endif
 

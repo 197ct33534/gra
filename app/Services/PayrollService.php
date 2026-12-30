@@ -135,11 +135,16 @@ class PayrollService
     {
         ['start' => $start, 'end' => $end] = self::monthRange($month);
         $items = $this->deliveredLaborItems($month);
-        $technicians = User::query()->where('role', UserRole::Technician)->orderBy('name')->get();
         $adjustments = TechnicianPayAdjustment::query()
             ->where('month', $month)
             ->get()
             ->keyBy('technician_id');
+        // Thợ đã chuyển sang việc khác vẫn còn dòng ở tháng họ có tiền khoán hoặc lương, nếu không gara trả thiếu.
+        $technicians = User::query()
+            ->where('role', UserRole::Technician)
+            ->orWhereIn('id', $items->pluck('technician_id')->merge($adjustments->keys())->unique())
+            ->orderBy('name')
+            ->get();
 
         $orderLevelLogs = TechnicianTimeLog::query()
             ->whereNull('work_order_item_id')

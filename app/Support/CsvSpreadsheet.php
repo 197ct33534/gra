@@ -17,6 +17,11 @@ final class CsvSpreadsheet
             throw new DomainException('Không đọc được file import.');
         }
 
+        // Excel lưu "CSV (Comma delimited)" thường không phải UTF-8: nhập vào là tên có dấu thành ký tự hỏng.
+        if (! mb_check_encoding((string) file_get_contents($path), 'UTF-8')) {
+            throw new DomainException('File không phải CSV UTF-8 nên chữ có dấu bị hỏng. Mở bằng Excel, chọn Lưu thành (Save As) → "CSV UTF-8", rồi nhập lại.');
+        }
+
         $handle = fopen($path, 'rb');
         if ($handle === false) {
             throw new DomainException('Không mở được file import.');
@@ -88,9 +93,8 @@ final class CsvSpreadsheet
 
     public static function normalizeHeader(string $header): string
     {
-        $header = trim($header);
-        $header = Str::lower($header);
-        $header = str_replace([' ', '-', '.'], '_', $header);
+        // "Giá vốn", "BH (tháng)" như trên màn hình cũng nhận.
+        $header = trim((string) preg_replace('/[^a-z0-9]+/', '_', Str::lower(Str::ascii($header))), '_');
 
         $aliases = [
             'ho_ten' => 'name',
@@ -115,16 +119,20 @@ final class CsvSpreadsheet
             'nhom_phu_tung' => 'category',
             'don_vi' => 'unit',
             'dvt' => 'unit',
+            'don_vi_tinh' => 'unit',
             'gia_von' => 'cost_price',
             'gia_ban' => 'selling_price',
             'ton' => 'stock_quantity',
             'ton_kho' => 'stock_quantity',
             'nguong_canh_bao' => 'min_stock_alert',
             'canh_bao_ton' => 'min_stock_alert',
+            'nguong_canh_bao_ton' => 'min_stock_alert',
             'ma_oem' => 'oem_code',
             'oem' => 'oem_code',
             'vi_tri' => 'shelf_location',
             'ke' => 'shelf_location',
+            'vi_tri_ke' => 'shelf_location',
+            'vi_tri_ke_kho' => 'shelf_location',
             'bh_thang' => 'warranty_months',
             'bao_hanh_thang' => 'warranty_months',
             'bh_km' => 'warranty_km',

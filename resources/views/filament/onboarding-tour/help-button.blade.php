@@ -28,12 +28,14 @@
         </x-slot>
 
         <x-filament::dropdown.list>
-            <x-filament::dropdown.list.item
-                :icon="Heroicon::OutlinedSparkles"
-                :x-on:click="$startTour"
-            >
-                {{ $pageTour !== null ? 'Robot hướng dẫn trang này' : 'Robot hướng dẫn tổng quan' }}
-            </x-filament::dropdown.list.item>
+            @if (config('garage.onboarding_tour_enabled'))
+                <x-filament::dropdown.list.item
+                    :icon="Heroicon::OutlinedSparkles"
+                    :x-on:click="$startTour"
+                >
+                    {{ $pageTour !== null ? 'Robot hướng dẫn trang này' : 'Robot hướng dẫn tổng quan' }}
+                </x-filament::dropdown.list.item>
+            @endif
 
             <x-filament::dropdown.list.item
                 :icon="Heroicon::OutlinedBookOpen"

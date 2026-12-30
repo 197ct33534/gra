@@ -63,7 +63,11 @@ class ProfitLeakageWidget extends StatsOverviewWidget
         $belowCatalog = (clone $logs)->where('event', ActivityEvent::BelowCatalog)->count();
         $edits = (clone $logs)->whereIn('event', ActivityEvent::leakageSignals())->count();
         $stockAdjustments = (clone $logs)->where('event', ActivityEvent::StockAdjusted)->count();
-        $logUrl = ActivityLogResource::getUrl('index');
+        // Bấm vào ô phải ra đúng những dòng vừa đếm.
+        $logUrl = fn (ActivityEvent ...$events): string => ActivityLogResource::getUrl('index', ['filters' => [
+            'event' => ['values' => array_map(fn (ActivityEvent $event): string => $event->value, $events)],
+            'created_at' => ['from' => Carbon::now($timezone)->startOfMonth()->toDateString()],
+        ]]);
 
         return [
             Stat::make('Lãi gộp đã bàn giao', VietnameseMoney::format($profit))
@@ -79,17 +83,17 @@ class ProfitLeakageWidget extends StatsOverviewWidget
                 ->description('Lần nhập giá thấp hơn bảng giá')
                 ->descriptionIcon(Heroicon::OutlinedExclamationTriangle)
                 ->color($belowCatalog > 0 ? 'danger' : 'success')
-                ->url($logUrl),
+                ->url($logUrl(ActivityEvent::BelowCatalog)),
             Stat::make('Sửa giá / xóa chứng từ', (string) $edits)
                 ->description('Sửa đơn giá, xóa hạng mục, xóa lệnh, xóa hóa đơn')
                 ->descriptionIcon(Heroicon::OutlinedPencilSquare)
                 ->color($edits > 0 ? 'warning' : 'success')
-                ->url($logUrl),
+                ->url($logUrl(...ActivityEvent::leakageSignals())),
             Stat::make('Chỉnh tồn kho tay', (string) $stockAdjustments)
                 ->description('Lần sửa số tồn ngoài nhập/xuất')
                 ->descriptionIcon(Heroicon::OutlinedArchiveBox)
                 ->color($stockAdjustments > 0 ? 'danger' : 'success')
-                ->url($logUrl),
+                ->url($logUrl(ActivityEvent::StockAdjusted)),
         ];
     }
 }

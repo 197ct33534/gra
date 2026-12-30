@@ -2,6 +2,7 @@
 
 namespace App\Messaging;
 
+use App\Enums\CustomerMessageType;
 use App\Models\CustomerMessage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -26,7 +27,9 @@ class ZaloZnsGateway implements MessageGateway
             );
         }
 
-        $templateId = $message->template_code ?: (string) config('services.zalo.default_template_id', '');
+        // Tin tiến độ ghi bước của lệnh vào template_code (để chống gửi trùng), không phải mã mẫu tin của Zalo.
+        $templateId = ($message->type === CustomerMessageType::StatusUpdate ? null : $message->template_code)
+            ?: (string) config('services.zalo.default_template_id', '');
 
         if ($templateId === '') {
             throw new MessageDeliveryException('Thiếu mã template ZNS (template_code hoặc ZALO_ZNS_TEMPLATE_ID).');

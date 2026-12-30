@@ -2,8 +2,11 @@
 
 namespace App\Filament\Actions;
 
+use App\Models\User;
 use App\Services\CatalogImportService;
 use App\Support\CsvSpreadsheet;
+use Closure;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -58,9 +61,7 @@ final class CatalogImportActions
                     ->visibility('private'),
             ])
             ->action(function (array $data): void {
-                $path = self::resolveUploadedPath($data['file'] ?? null);
-                $result = app(CatalogImportService::class)->importCustomers($path);
-                self::notifyResult('Khách hàng', $result);
+                self::run('Khách hàng', $data, fn (string $path): array => app(CatalogImportService::class)->importCustomers($path));
             });
     }
 
@@ -68,6 +69,7 @@ final class CatalogImportActions
     {
         return Action::make('downloadPartTemplate')
             ->label('Mẫu CSV phụ tùng')
+            ->visible(fn (): bool => User::currentCanSeeCosts())
             ->icon(Heroicon::OutlinedArrowDownTray)
             ->color('gray')
             ->action(function (): StreamedResponse {
@@ -98,10 +100,12 @@ final class CatalogImportActions
     {
         return Action::make('importParts')
             ->label('Import phụ tùng (CSV)')
+            // File ghi được giá vốn, tồn đầu kỳ và nhóm mới: những thứ PartPolicy chỉ cho chủ gara sửa.
+            ->visible(fn (): bool => User::currentCanSeeCosts())
             ->icon(Heroicon::OutlinedArrowUpTray)
             ->color('primary')
             ->modalHeading('Import phụ tùng từ CSV/Excel')
-            ->modalDescription('Khớp theo SKU. Cập nhật không đè tồn kho hiện có; tồn chỉ áp dụng khi tạo mã mới.')
+            ->modalDescription('Lưu dưới dạng CSV UTF-8. Khớp theo SKU: mã đã có thì cập nhật, ô để trống không xóa thông tin đang có, tồn kho không đổi. Mã mới cần tên, nhóm, giá vốn, giá bán; tồn chỉ áp dụng cho mã mới.')
             ->form([
                 FileUpload::make('file')
                     ->label('File CSV')
@@ -112,10 +116,23 @@ final class CatalogImportActions
                     ->visibility('private'),
             ])
             ->action(function (array $data): void {
-                $path = self::resolveUploadedPath($data['file'] ?? null);
-                $result = app(CatalogImportService::class)->importParts($path);
-                self::notifyResult('Phụ tùng', $result);
+                self::run('Phụ tùng', $data, fn (string $path): array => app(CatalogImportService::class)->importParts($path));
             });
+    }
+
+    /**
+     * File hỏng (sai kiểu chữ, thiếu dòng tiêu đề) thì báo cách sửa thay vì lỗi trang.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  Closure(string): array{created: int, updated: int, skipped: int, errors: list<string>}  $import
+     */
+    private static function run(string $label, array $data, Closure $import): void
+    {
+        try {
+            self::notifyResult($label, $import(self::resolveUploadedPath($data['file'] ?? null)));
+        } catch (DomainException $exception) {
+            Notification::make()->title('Không nhập được file')->body($exception->getMessage())->danger()->persistent()->send();
+        }
     }
 
     /**
@@ -127,13 +144,18 @@ final class CatalogImportActions
         if ($result['errors'] !== []) {
             $body .= ' '.implode(' ', array_slice($result['errors'], 0, 5));
             if (count($result['errors']) > 5) {
-                $body .= ' …';
+                $body .= ' Còn '.(count($result['errors']) - 5).' dòng lỗi khác.';
             }
         }
 
         $notification = Notification::make()
             ->title('Import '.$label)
             ->body($body);
+
+        // Có dòng lỗi thì giữ thông báo lại để người dùng kịp đọc và sửa file.
+        if ($result['errors'] !== []) {
+            $notification->persistent();
+        }
 
         if ($result['skipped'] > 0 && $result['created'] + $result['updated'] === 0) {
             $notification->danger()->send();
@@ -165,6 +187,6 @@ final class CatalogImportActions
             }
         }
 
-        throw new \DomainException('Không tìm thấy file đã tải lên.');
+        throw new DomainException('Không tìm thấy file đã tải lên.');
     }
 }

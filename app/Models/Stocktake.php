@@ -49,6 +49,16 @@ class Stocktake extends Model
         return $this->hasMany(StocktakeItem::class);
     }
 
+    /**
+     * Số mã đếm khác tồn sổ.
+     */
+    public function adjustedCount(): int
+    {
+        $this->loadMissing('items');
+
+        return $this->items->filter(fn (StocktakeItem $item): bool => (int) $item->difference !== 0)->count();
+    }
+
     public function varianceValue(): float
     {
         $this->loadMissing('items');

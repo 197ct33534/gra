@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Enums\CustomerType;
+use App\Enums\InvoicePayer;
 use App\Enums\LoyaltyTier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Customer extends Model
 {
@@ -78,9 +80,24 @@ class Customer extends Model
         return $this->fleetContracts()->active()->latest('id')->first();
     }
 
+    /**
+     * Số ngày được nợ của hóa đơn lập ngày này: theo hợp đồng đội xe đang áp dụng, không có thì theo hồ sơ khách.
+     */
+    public function paymentTermsDays(Carbon $invoicedAt): ?int
+    {
+        return $this->fleetContracts
+            ->filter(fn (FleetContract $contract): bool => $contract->isInForce($invoicedAt))
+            ->sortByDesc('id')
+            ->first()?->payment_terms_days ?? $this->payment_terms_days;
+    }
+
+    /**
+     * Khách còn nợ. Phần công ty bảo hiểm chưa trả không phải nợ của khách nên không tính vào hạn mức.
+     */
     public function outstandingReceivable(): float
     {
         return (float) Invoice::query()
+            ->forPayer(InvoicePayer::Customer)
             ->whereHas('workOrder', fn ($q) => $q->where('customer_id', $this->id))
             ->outstanding()
             ->get()

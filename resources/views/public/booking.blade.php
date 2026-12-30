@@ -230,9 +230,10 @@
     @include('public.partials.footer')
 
     <script>
-        // Mốc giờ hẹn tính theo phút từ 00:00. Gara chỉnh tại đây khi đổi giờ mở cửa.
-        const firstSlot = 7 * 60 + 30; // 07:30
-        const lastSlot = 17 * 60 + 30; // 17:30
+        // Mốc giờ hẹn tính theo phút từ 00:00. Đổi giờ mở cửa ở config/garage.php, mục appointments.
+        const minutes = hhmm => hhmm.split(':').reduce((h, m) => h * 60 + Number(m), 0);
+        const firstSlot = minutes(@js(config('garage.appointments.booking_from')));
+        const lastSlot = minutes(@js(config('garage.appointments.booking_to')));
         const start = document.getElementById('f-time');
         if (start) {
             const dateWarning = document.getElementById('booking-date-warning');

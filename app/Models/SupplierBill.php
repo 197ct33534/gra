@@ -77,6 +77,29 @@ class SupplierBill extends Model
         ]);
     }
 
+    /**
+     * Quá hạn tính từ ngày hôm sau của hạn trả, theo giờ Việt Nam.
+     *
+     * @param  Builder<SupplierBill>  $query
+     * @return Builder<SupplierBill>
+     */
+    public function scopeOverdue(Builder $query): Builder
+    {
+        return $query->open()->whereDate('due_date', '<', self::today());
+    }
+
+    public function isOverdue(): bool
+    {
+        return $this->due_date !== null
+            && $this->status !== SupplierBillStatus::Paid
+            && $this->due_date->toDateString() < self::today();
+    }
+
+    private static function today(): string
+    {
+        return now((string) config('garage.timezone'))->toDateString();
+    }
+
     public function refreshPaymentStatus(): void
     {
         $this->status = SupplierBillStatus::for((float) $this->total_amount, (float) $this->paid_amount);

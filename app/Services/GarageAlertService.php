@@ -65,7 +65,7 @@ class GarageAlertService
     public function expiringVehicleDocuments(): Collection
     {
         $days = max(1, (int) config('garage.vehicle_documents.warn_before_days', 30));
-        $until = now()->addDays($days)->toDateString();
+        $until = now((string) config('garage.timezone'))->addDays($days)->toDateString();
 
         return Vehicle::query()
             ->with('customer')

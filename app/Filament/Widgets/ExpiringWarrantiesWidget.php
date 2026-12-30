@@ -30,7 +30,7 @@ class ExpiringWarrantiesWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn (): Builder => WarrantyCard::query()->expiringSoon(30)->with(['vehicle', 'customer']))
+            ->query(fn (): Builder => WarrantyCard::query()->expiringSoon(30)->with(['vehicle', 'customer'])->orderBy('ends_at'))
             ->columns([
                 TextColumn::make('code')->label('Mã')->visibleFrom('md'),
                 TextColumn::make('vehicle.license_plate')->label('Biển số')

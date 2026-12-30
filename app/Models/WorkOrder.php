@@ -359,6 +359,14 @@ class WorkOrder extends Model implements HasMedia
             }
         });
 
+        // Hủy duyệt để báo giá lại: lần duyệt cũ của khách không còn tính cho báo giá mới.
+        static::saving(function (WorkOrder $order): void {
+            if ($order->isDirty('status') && $order->status?->stockIsCommitted() === false) {
+                $order->quote_approved_at = null;
+                $order->quote_approved_via = null;
+            }
+        });
+
         static::updated(function (WorkOrder $order): void {
             if ($order->wasChanged('status') && $order->isDirty('status')) {
                 try {

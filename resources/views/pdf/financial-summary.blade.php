@@ -13,17 +13,18 @@ td:last-child,th:last-child {text-align:right}
 <h2>Lãi gộp &amp; kết quả tháng (xe đã bàn giao)</h2><table>
 <tr><td>Số xe đã bàn giao</td><td>{{ $report['pnl']['cars'] }}</td></tr>
 @foreach ([
-    'delivered_revenue' => 'Doanh thu xe đã bàn giao',
+    'delivered_revenue' => 'Doanh thu xe đã bàn giao (chưa gồm VAT)',
     'delivered_labor' => 'Tiền công',
     'delivered_parts' => 'Tiền phụ tùng',
     'delivered_cogs' => 'Giá vốn',
     'delivered_gross_profit' => 'Lãi gộp',
+    'refunded' => 'Đã hoàn lại khách (chưa trừ vào lãi gộp)',
     'payroll_cost' => 'Chi phí lương',
     'operating_expenses' => 'Chi phí vận hành',
     'total_operating_cost' => 'Tổng chi phí lương & vận hành',
     'net_profit' => 'Lợi nhuận ròng ước tính',
-    'invoice_billed' => 'Giá trị hóa đơn',
-    'invoice_collected' => 'Đã thu trên hóa đơn trong kỳ',
+    'invoice_billed' => 'Hóa đơn lập trong tháng',
+    'invoice_collected' => 'Đã thu trên hóa đơn lập trong tháng',
 ] as $key => $label)
 <tr><td>{{ $label }}</td><td>{{ \App\Support\VietnameseMoney::format($report['pnl'][$key]) }}</td></tr>
 @endforeach

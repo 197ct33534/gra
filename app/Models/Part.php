@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\WorkOrderItemType;
 use App\Models\Concerns\BelongsToBranch;
+use App\Models\Concerns\KeptWhileInUse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Part extends Model
 {
     use BelongsToBranch;
+    use KeptWhileInUse;
 
     /**
      * @var list<string>
@@ -49,6 +51,23 @@ class Part extends Model
             'warranty_months' => 'integer',
             'warranty_km' => 'integer',
         ];
+    }
+
+    /**
+     * Tìm mã trong một chi nhánh, bỏ qua chữ hoa / thường và khoảng trắng hai đầu.
+     */
+    public static function findBySku(string $sku, ?int $branchId, ?int $exceptId = null): ?self
+    {
+        return self::query()
+            ->when($branchId !== null, fn (Builder $query): Builder => $query->where('branch_id', $branchId))
+            ->when($exceptId !== null, fn (Builder $query): Builder => $query->whereKeyNot($exceptId))
+            ->whereRaw('lower(trim(sku)) = ?', [strtolower(trim($sku))])
+            ->first();
+    }
+
+    protected function catalogItemType(): WorkOrderItemType
+    {
+        return WorkOrderItemType::Part;
     }
 
     /**

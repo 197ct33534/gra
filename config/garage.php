@@ -81,6 +81,9 @@ return [
         'default_duration_minutes' => (int) env('GARAGE_APPOINTMENT_MINUTES', 60),
         'bay_buffer_minutes' => (int) env('GARAGE_BAY_BUFFER_MINUTES', 15),
         'remind_before_hours' => (int) env('GARAGE_APPOINTMENT_REMIND_HOURS', 24),
+        // Giờ nhận xe cho khách chọn trên trang đặt lịch, dạng HH:MM.
+        'booking_from' => env('GARAGE_BOOKING_FROM', '07:30'),
+        'booking_to' => env('GARAGE_BOOKING_TO', '17:30'),
     ],
     'cash' => [
         // true = bắt buộc mở ca trước khi thu tiền mặt; false = bỏ qua ghi quỹ (không khuyến nghị).

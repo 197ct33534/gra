@@ -8,11 +8,13 @@ use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable implements FilamentUser
 {
@@ -57,6 +59,25 @@ class User extends Authenticatable implements FilamentUser
             'commission_rate' => 'decimal:2',
             'onboarding_tours_seen' => 'array',
         ];
+    }
+
+    /**
+     * Email đăng nhập lưu chữ thường, để hai người không trùng nhau chỉ khác chữ hoa.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value): ?string => $value === null ? null : Str::lower(trim($value)));
+    }
+
+    /**
+     * So email không phân biệt hoa thường (tài khoản tạo trước đây có thể còn chữ hoa).
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeWhereEmailIs(Builder $query, string $email): Builder
+    {
+        return $query->whereRaw('lower(email) = ?', [Str::lower(trim($email))]);
     }
 
     /**
@@ -159,6 +180,22 @@ class User extends Authenticatable implements FilamentUser
     public function technicianWorkOrderItems(): HasMany
     {
         return $this->hasMany(WorkOrderItem::class, 'technician_id');
+    }
+
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(ActivityLog::class);
+    }
+
+    /**
+     * Đã có tên trên lệnh, thẻ kho hoặc nhật ký: xóa đi thì chứng từ cũ và lương khoán mất tên người làm.
+     */
+    public function hasWorkHistory(): bool
+    {
+        return $this->advisedWorkOrders()->exists()
+            || $this->technicianWorkOrderItems()->exists()
+            || $this->stockTransactions()->exists()
+            || $this->activityLogs()->exists();
     }
 
     public function stockTransactions(): HasMany

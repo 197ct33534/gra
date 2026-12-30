@@ -10,12 +10,14 @@ use App\Filament\Resources\PurchaseOrders\Pages\EditPurchaseOrder;
 use App\Filament\Resources\PurchaseOrders\Pages\ListPurchaseOrders;
 use App\Filament\Resources\PurchaseOrders\Pages\ViewPurchaseOrder;
 use App\Filament\Resources\SupplierBills\SupplierBillResource;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Models\GoodsReceipt;
 use App\Models\Part;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\User;
+use App\Rules\NotInFuture;
 use App\Services\PurchasingService;
 use App\Support\VietnameseMoney;
 use BackedEnum;
@@ -41,6 +43,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Livewire\Component;
 use UnitEnum;
 
 class PurchaseOrderResource extends Resource
@@ -71,9 +74,12 @@ class PurchaseOrderResource extends Resource
                 ->visibleOn('edit'),
             Select::make('supplier_id')
                 ->label('Nhà cung cấp')
-                ->relationship('supplier', 'name', fn (Builder $query): Builder => $query->active()->orderBy('name'))
+                // Đơn nháp cũ của NCC vừa ngừng hợp tác vẫn phải hiện đúng tên và lưu được.
+                ->relationship('supplier', 'name', fn (Builder $query, ?PurchaseOrder $record): Builder => $query
+                    ->where(fn (Builder $query): Builder => $query->active()->orWhere('suppliers.id', $record?->supplier_id))
+                    ->orderBy('name'))
                 ->getOptionLabelFromRecordUsing(fn ($record): string => $record->displayLabel())
-                ->searchable()
+                ->searchable(['code', 'name'])
                 ->preload()
                 ->required()
                 ->native(false)
@@ -106,7 +112,7 @@ class PurchaseOrderResource extends Resource
                         }),
                     TextInput::make('quantity_ordered')
                         ->label('SL đặt')
-                        ->numeric()
+                        ->integer()
                         ->minValue(1)
                         ->default(1)
                         ->required(),
@@ -201,7 +207,12 @@ class PurchaseOrderResource extends Resource
             ->columns([
                 TextColumn::make('code')
                     ->label('Mã')
-                    ->searchable()
+                    // Hay hỏi "đơn nào đặt lọc nhớt": tìm cả theo mã, tên phụ tùng và mã NCC.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->where('code', 'like', "%{$search}%")
+                        ->orWhereHas('supplier', fn (Builder $query): Builder => $query->where('code', 'like', "%{$search}%"))
+                        ->orWhereHas('items.part', fn (Builder $query): Builder => $query
+                            ->where(fn (Builder $query): Builder => $query->where('sku', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))))
                     ->sortable()
                     // Điện thoại: NCC / tạm tính / dự kiến nhận / ngày đặt bị ẩn nên ghi gọn dưới mã.
                     ->description(fn (PurchaseOrder $record): Htmlable => PhoneTable::summary([
@@ -276,7 +287,8 @@ class PurchaseOrderResource extends Resource
             ->color('info')
             ->requiresConfirmation()
             ->modalHeading('Xác nhận đã đặt hàng NCC?')
-            ->visible(fn (PurchaseOrder $record): bool => $record->status === PurchaseOrderStatus::Draft)
+            ->visible(fn (PurchaseOrder $record, Action $action, Component $livewire): bool => $record->status === PurchaseOrderStatus::Draft
+                || OpenModal::isFilling($livewire, $action->getName()))
             ->action(function (PurchaseOrder $record, mixed $livewire): void {
                 try {
                     app(PurchasingService::class)->markOrdered($record);
@@ -298,10 +310,10 @@ class PurchaseOrderResource extends Resource
             ->icon(Heroicon::OutlinedXMark)
             ->color('danger')
             ->requiresConfirmation()
-            ->visible(fn (PurchaseOrder $record): bool => in_array($record->status, [
+            ->visible(fn (PurchaseOrder $record, Action $action, Component $livewire): bool => in_array($record->status, [
                 PurchaseOrderStatus::Draft,
                 PurchaseOrderStatus::Ordered,
-            ], true))
+            ], true) || OpenModal::isFilling($livewire, $action->getName()))
             ->action(function (PurchaseOrder $record, mixed $livewire): void {
                 try {
                     app(PurchasingService::class)->cancelPurchaseOrder($record);
@@ -322,7 +334,8 @@ class PurchaseOrderResource extends Resource
             ->label('Nhập kho theo đơn')
             ->icon(Heroicon::OutlinedArchiveBoxArrowDown)
             ->color('success')
-            ->visible(fn (PurchaseOrder $record): bool => $record->status->canReceive())
+            ->visible(fn (PurchaseOrder $record, Action $action, Component $livewire): bool => $record->status->canReceive()
+                || OpenModal::isFilling($livewire, $action->getName()))
             ->modalWidth('3xl')
             ->schema(fn (PurchaseOrder $record): array => [
                 TextInput::make('invoice_no_supplier')
@@ -331,10 +344,11 @@ class PurchaseOrderResource extends Resource
                 DatePicker::make('invoice_date')
                     ->label('Ngày HĐ NCC')
                     ->native(false)
-                    ->default(now()),
+                    ->rule(new NotInFuture)
+                    ->default(fn (): string => now((string) config('garage.timezone'))->toDateString()),
                 TextInput::make('vat_rate')
                     ->label('VAT %')
-                    ->numeric()
+                    ->integer()
                     ->minValue(0)
                     ->maxValue(20)
                     ->default((int) config('garage.purchasing.default_vat_rate', 8))
@@ -346,17 +360,19 @@ class PurchaseOrderResource extends Resource
                         TextInput::make('part_label')
                             ->label('Phụ tùng')
                             ->disabled()
-                            ->dehydrated(false),
+                            ->dehydrated(false)
+                            // Nằm riêng một dòng để đọc được hết tên và số còn lại.
+                            ->columnSpanFull(),
                         TextInput::make('quantity')
                             ->label('SL nhập đợt này')
-                            ->numeric()
+                            ->integer()
                             ->minValue(0)
                             ->required(),
                         MoneyInput::make('unit_cost')
                             ->label('Giá nhập')
                             ->required(),
                     ])
-                    ->columns(3)
+                    ->columns(2)
                     ->addable(false)
                     ->deletable(false)
                     ->reorderable(false)
@@ -376,7 +392,7 @@ class PurchaseOrderResource extends Resource
                     ->label('Ghi chú phiếu nhập')
                     ->rows(2),
             ])
-            ->action(function (PurchaseOrder $record, array $data): void {
+            ->action(function (PurchaseOrder $record, array $data, Action $action): void {
                 $user = User::current();
                 if ($user === null) {
                     return;
@@ -415,6 +431,9 @@ class PurchaseOrderResource extends Resource
                         ->title($e->getMessage())
                         ->danger()
                         ->send();
+                    $record->refresh();
+                    // Giữ hộp đang mở để không mất số lượng, giá đã gõ.
+                    $action->halt();
                 }
             });
     }

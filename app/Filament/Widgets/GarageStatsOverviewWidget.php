@@ -60,10 +60,10 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
         return [
             Stat::make('Doanh thu hôm nay', $this->money((float) $paid))
                 ->icon(Heroicon::OutlinedBanknotes)
-                ->description('Đã thu trên hóa đơn hôm nay'),
+                ->description('Đã thu trên hóa đơn lập hôm nay'),
             Stat::make('Doanh thu tháng này', $this->money($monthRevenue))
                 ->icon(Heroicon::OutlinedChartBar)
-                ->description('Đã thu trong tháng')
+                ->description('Đã thu trên hóa đơn lập trong tháng')
                 ->chart($this->monthSparkline())
                 ->chartColor('success')
                 ->color('success'),

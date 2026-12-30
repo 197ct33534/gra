@@ -14,7 +14,7 @@ class SendCustomerMessages extends Command
     public function handle(MessagingService $messaging): int
     {
         $result = $messaging->sendPending((int) $this->option('limit'));
-        $this->info("Đã gửi {$result['sent']} tin, lỗi {$result['failed']} tin.");
+        $this->info("Đã gửi {$result['sent']} tin, lỗi {$result['failed']} tin.".($result['skipped'] > 0 ? " Bỏ qua {$result['skipped']} tin không còn cần gửi." : ''));
 
         return self::SUCCESS;
     }

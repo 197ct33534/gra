@@ -27,14 +27,13 @@ class UserPolicy
     }
 
     /**
-     * Không tự xóa tài khoản đang dùng; nhân viên đã có lịch sử (lệnh, thẻ kho) giữ lại để tra cứu.
+     * Không tự xóa tài khoản đang dùng; nhân viên đã có lịch sử (lệnh, việc được giao, thẻ kho, nhật ký) giữ lại để tra cứu.
      */
     public function delete(User $user, User $model): bool
     {
         return $user->isAdmin()
             && ! $user->is($model)
-            && ! $model->advisedWorkOrders()->exists()
-            && ! $model->stockTransactions()->exists();
+            && ! $model->hasWorkHistory();
     }
 
     public function deleteAny(User $user): bool

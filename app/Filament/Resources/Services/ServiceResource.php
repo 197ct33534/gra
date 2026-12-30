@@ -6,9 +6,11 @@ use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Services\Pages\CreateService;
 use App\Filament\Resources\Services\Pages\EditService;
 use App\Filament\Resources\Services\Pages\ListServices;
+use App\Filament\Support\AccentlessSearch;
 use App\Filament\Support\PhoneTable;
 use App\Models\Service;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Services\PayrollService;
 use App\Support\VietnameseMoney;
 use BackedEnum;
@@ -16,6 +18,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -51,6 +54,9 @@ class ServiceResource extends Resource
                     ->required()
                     ->maxLength(50)
                     ->unique(ignoreRecord: true)
+                    // Vehicle tìm lần bảo dưỡng gần nhất theo đúng các mã này.
+                    ->disabled(fn (?Service $record): bool => self::isMaintenanceCode($record))
+                    ->helperText(fn (?Service $record): ?string => self::isMaintenanceCode($record) ? 'Nhắc bảo dưỡng dựa vào mã này để biết xe đã bảo dưỡng, nên không đổi được.' : null)
                     ->live(onBlur: true)
                     ->afterStateUpdated(function (?string $state, TextInput $component): void {
                         if (blank($state)) {
@@ -76,19 +82,40 @@ class ServiceResource extends Resource
                 TextInput::make('standard_time_minutes')
                     ->label('Thời gian chuẩn')
                     ->required()
-                    ->numeric()
+                    ->integer()
                     ->minValue(1)
+                    ->maxValue(9999)
                     ->suffix('phút')
                     ->default(60),
                 TextInput::make('warranty_months')
                     ->label('BH công (tháng)')
-                    ->numeric()
+                    ->integer()
                     ->minValue(0),
                 TextInput::make('warranty_km')
                     ->label('BH công (km)')
-                    ->numeric()
+                    ->integer()
                     ->minValue(0),
             ]);
+    }
+
+    /**
+     * Khoán cao hơn tiền công là làm chiếc nào lỗ chiếc đó, thường do gõ nhầm số 0. Chỉ nhắc, không chặn.
+     */
+    public static function warnIfPayoutTooHigh(Service $service): void
+    {
+        if ($service->technician_payout !== null && (float) $service->technician_payout > (float) $service->labor_cost) {
+            Notification::make()
+                ->title('Khoán thợ cao hơn tiền công')
+                ->body('Khoán '.VietnameseMoney::format($service->technician_payout).' / lần, tiền công thu của khách '.VietnameseMoney::format($service->labor_cost).'. Kiểm tra lại xem có gõ nhầm không.')
+                ->warning()
+                ->persistent()
+                ->send();
+        }
+    }
+
+    private static function isMaintenanceCode(?Service $record): bool
+    {
+        return in_array($record?->code, Vehicle::MAINTENANCE_SERVICE_CODES, true);
     }
 
     public static function table(Table $table): Table
@@ -98,11 +125,10 @@ class ServiceResource extends Resource
                 TextColumn::make('code')
                     ->label('Mã')
                     ->visibleFrom('md')
-                    ->searchable()
                     ->sortable(),
                 TextColumn::make('name')
                     ->label('Tên dịch vụ')
-                    ->searchable()
+                    ->searchable(query: AccentlessSearch::in(['code', 'name']))
                     ->sortable()
                     // Điện thoại: mã / thời gian chuẩn / khoán thợ bị ẩn nên ghi gọn dưới tên.
                     ->description(fn (Service $record): Htmlable => PhoneTable::summary([

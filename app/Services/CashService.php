@@ -213,7 +213,9 @@ class CashService
             CashMovementCategory::SupplierPayment,
             $userId,
             $payment,
-            trim('Trả NCC '.$payment->bill?->supplier?->name.' — HĐ '.$payment->bill?->bill_number),
+            'Trả NCC '.$payment->bill?->supplier?->name.' — '.(filled($payment->bill?->bill_number)
+                ? 'HĐ '.$payment->bill->bill_number
+                : $payment->bill?->goodsReceipt?->code),
         );
     }
 }

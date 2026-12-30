@@ -24,6 +24,11 @@
         .fr-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
         .fr-net-pos { color: color-mix(in srgb, var(--gv-ok) 80%, var(--gv-ink)); }
         .fr-net-neg { color: var(--gv-danger); }
+        @@media (max-width: 767px) {
+            .fr-table { font-size: 13px; }
+            .fr-table th, .fr-table td { padding: 8px 5px; }
+            .fr-table .phone-only { min-width: 0; overflow-wrap: anywhere; }
+        }
     </style>
 
     <x-filament::section icon="heroicon-o-clock">
@@ -44,27 +49,31 @@
                     <th class="hide-phone">Hóa đơn</th>
                     <th>Khách / xe</th>
                     <th class="num">Tuổi nợ</th>
-                    <th>Hạn thanh toán</th>
-                    <th class="num">Quá hạn</th>
+                    <th class="hide-phone">Hạn thanh toán</th>
+                    <th class="num hide-phone">Quá hạn</th>
                     <th class="num">Còn phải thu</th>
                 </tr>
                 </thead>
                 <tbody>
                 @forelse ($aging['rows'] as $row)
+                    @php($due = $row['due_date'] ? \Illuminate\Support\Carbon::parse($row['due_date'])->format('d/m/Y') : null)
                     <tr>
                         <td class="hide-phone">{{ $row['invoice']->invoice_number }}</td>
                         <td>
                             {{ $row['invoice']->payer_name ?: ($row['invoice']->workOrder?->customer?->name ?? '—') }}
                             <div style="opacity:.65;font-size:12px">{{ $row['invoice']->workOrder?->vehicle?->license_plate }}</div>
+                            <div class="phone-only">
+                                {{ $row['invoice']->invoice_number }} · {{ $due ? 'Hạn '.$due : 'Chưa có hạn' }}
+                                @if ($row['overdue_days'] > 0)<span class="fr-net-neg">· quá {{ $row['overdue_days'] }} ngày</span>@endif
+                                <x-filament::link tag="button" wire:click="mountAction('editDueDate', { id: {{ $row['invoice']->id }} })">Sửa hạn</x-filament::link>
+                            </div>
                         </td>
                         <td class="num">{{ $row['days'] }} ngày</td>
-                        <td>
-                            {{ $row['due_date'] ? \Illuminate\Support\Carbon::parse($row['due_date'])->format('d/m/Y') : '—' }}
-                            @isset($row['invoice'])
-                                <x-filament::link tag="button" class="print-hidden" wire:click="mountAction('editDueDate', { id: {{ $row['invoice']->id }} })">Sửa hạn</x-filament::link>
-                            @endisset
+                        <td class="hide-phone">
+                            {{ $due ?? '—' }}
+                            <x-filament::link tag="button" class="print-hidden" wire:click="mountAction('editDueDate', { id: {{ $row['invoice']->id }} })">Sửa hạn</x-filament::link>
                         </td>
-                        <td @class(['num', 'fr-net-neg' => $row['overdue_days'] > 0])>{{ $row['overdue_days'] === null ? '—' : $row['overdue_days'].' ngày' }}</td>
+                        <td @class(['num hide-phone', 'fr-net-neg' => $row['overdue_days'] > 0])>{{ $row['overdue_days'] === null ? '—' : $row['overdue_days'].' ngày' }}</td>
                         <td class="num">{{ \App\Filament\Pages\FinancialReports::money($row['outstanding']) }}</td>
                     </tr>
                 @empty
@@ -93,24 +102,26 @@
                     <th class="hide-phone">Phiếu nợ</th>
                     <th>NCC</th>
                     <th class="num">Tuổi nợ</th>
-                    <th>Hạn thanh toán</th>
-                    <th class="num">Quá hạn</th>
+                    <th class="hide-phone">Hạn thanh toán</th>
+                    <th class="num hide-phone">Quá hạn</th>
                     <th class="num">Còn phải trả</th>
                 </tr>
                 </thead>
                 <tbody>
                 @forelse ($ap['rows'] as $row)
+                    @php($due = $row['due_date'] ? \Illuminate\Support\Carbon::parse($row['due_date'])->format('d/m/Y') : null)
                     <tr>
                         <td class="hide-phone">{{ $row['bill']->bill_number ?? ('#'.$row['bill']->id) }}</td>
-                        <td>{{ $row['bill']->supplier?->name ?? '—' }}</td>
-                        <td class="num">{{ $row['days'] }} ngày</td>
                         <td>
-                            {{ $row['due_date'] ? \Illuminate\Support\Carbon::parse($row['due_date'])->format('d/m/Y') : '—' }}
-                            @isset($row['invoice'])
-                                <x-filament::link tag="button" class="print-hidden" wire:click="mountAction('editDueDate', { id: {{ $row['invoice']->id }} })">Sửa hạn</x-filament::link>
-                            @endisset
+                            {{ $row['bill']->supplier?->name ?? '—' }}
+                            <div class="phone-only">
+                                {{ $row['bill']->bill_number ?? ('#'.$row['bill']->id) }} · {{ $due ? 'Hạn '.$due : 'Chưa có hạn' }}
+                                @if ($row['overdue_days'] > 0)<span class="fr-net-neg">· quá {{ $row['overdue_days'] }} ngày</span>@endif
+                            </div>
                         </td>
-                        <td @class(['num', 'fr-net-neg' => $row['overdue_days'] > 0])>{{ $row['overdue_days'] === null ? '—' : $row['overdue_days'].' ngày' }}</td>
+                        <td class="num">{{ $row['days'] }} ngày</td>
+                        <td class="hide-phone">{{ $due ?? '—' }}</td>
+                        <td @class(['num hide-phone', 'fr-net-neg' => $row['overdue_days'] > 0])>{{ $row['overdue_days'] === null ? '—' : $row['overdue_days'].' ngày' }}</td>
                         <td class="num">{{ \App\Filament\Pages\FinancialReports::money($row['outstanding']) }}</td>
                     </tr>
                 @empty
@@ -141,11 +152,12 @@
         </div>
         <div class="fr-grid">
             <div class="fr-stat"><div class="lbl">Số xe giao</div><div class="val">{{ $pnl['cars'] }}</div></div>
-            <div class="fr-stat"><div class="lbl">Doanh thu lệnh sửa chữa</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_revenue']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Doanh thu lệnh sửa chữa (chưa gồm VAT)</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_revenue']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Tiền công</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_labor']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Tiền phụ tùng</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_parts']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Giá vốn</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_cogs']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Lãi gộp</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_gross_profit']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Đã hoàn lại khách (chưa trừ vào lãi gộp)</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['refunded']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Chi phí lương</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['payroll_cost']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Chi phí vận hành</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['operating_expenses']) }}</div></div>
             <div class="fr-stat">
@@ -154,14 +166,14 @@
                     {{ \App\Filament\Pages\FinancialReports::money($pnl['net_profit']) }}
                 </div>
             </div>
-            <div class="fr-stat"><div class="lbl">HĐ phát hành</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['invoice_billed']) }}</div></div>
-            <div class="fr-stat"><div class="lbl">Đã thu trong kỳ</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['invoice_collected']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Hóa đơn lập trong tháng</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['invoice_billed']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Đã thu trên hóa đơn lập trong tháng</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['invoice_collected']) }}</div></div>
         </div>
     </x-filament::section>
 
     <x-filament::section icon="heroicon-o-receipt-percent">
         <x-slot name="heading">Chi phí vận hành — tổng {{ \App\Filament\Pages\FinancialReports::money($pnl['operating_expenses']) }}</x-slot>
-        <x-slot name="description">Các khoản chi vận hành ghi nhận trong tháng (mặt bằng, điện nước, marketing, dụng cụ, khác).</x-slot>
+        <x-slot name="description">Các khoản chi vận hành ghi nhận trong tháng (mặt bằng, điện nước, marketing, dụng cụ, khác). Khoản chi ghi ở Sổ quỹ không tự cộng vào đây.</x-slot>
 
         <div class="fr-toolbar report-edit">
             <x-filament::button icon="heroicon-o-plus" wire:click="mountAction('addExpense')">

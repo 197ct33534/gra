@@ -59,6 +59,14 @@ class NpsReport extends Page
     }
 
     /**
+     * Số kiểu Việt Nam (66,7); tháng chưa có đánh giá thì để gạch ngang, vì 0 dễ hiểu nhầm là bị chấm điểm 0.
+     */
+    public static function display(float $value, int $count, int $decimals): string
+    {
+        return $count > 0 ? number_format($value, $decimals, ',', '.') : '—';
+    }
+
+    /**
      * @return array{count: int, avg: float, promoters: int, detractors: int, nps: float, distribution: array<int, int>}
      */
     public function getStats(): array
@@ -120,12 +128,12 @@ class NpsReport extends Page
         $entries = $this->getFeedbackEntries();
 
         $summarySheet = [
-            ['Tháng đang xem', $this->month],
+            ['Tháng đang xem', Carbon::createFromFormat('Y-m-d', $this->month.'-01')->format('m/Y')],
             ['Số đánh giá', $stats['count']],
-            ['Điểm trung bình', $stats['avg']],
-            ['5★ (Promoters)', $stats['promoters']],
-            ['≤2★ (Detractors)', $stats['detractors']],
-            ['Chỉ số NPS', $stats['nps']],
+            ['Điểm trung bình', $stats['count'] > 0 ? $stats['avg'] : '—'],
+            ['Khách chấm 5★', $stats['promoters']],
+            ['Khách chấm từ 2★ trở xuống', $stats['detractors']],
+            ['Chỉ số NPS', $stats['count'] > 0 ? $stats['nps'] : '—'],
             [],
             ['Xu hướng 6 tháng gần nhất', 'Số đánh giá', 'Điểm TB', '5★', '≤2★', 'NPS'],
         ];
@@ -134,10 +142,10 @@ class NpsReport extends Page
             $summarySheet[] = [
                 $item['label'],
                 $item['count'],
-                $item['avg'],
+                $item['count'] > 0 ? $item['avg'] : '—',
                 $item['promoters'],
                 $item['detractors'],
-                $item['nps'],
+                $item['count'] > 0 ? $item['nps'] : '—',
             ];
         }
 

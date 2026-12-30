@@ -8,6 +8,13 @@
         .pr-table .num { text-align: right; white-space: nowrap; }
         .pr-table tfoot td { font-weight: 700; border-top: 2px solid var(--gv-line); }
         .pr-wrap { overflow-x: auto; }
+        /* Cột tên không bị các cột số ép còn mỗi dòng một chữ. */
+        .pr-staff { min-width: 180px; }
+        .pr-staff-table > * > tr > th, .pr-staff-table > * > tr > td { padding-left: 7px; padding-right: 7px; }
+        .pr-table.pr-staff-table > thead > tr > th { white-space: normal; vertical-align: bottom; }
+        /* Bảng rộng hơn màn hình thì cột Tổng nhận vẫn đứng yên ở mép phải. */
+        .pr-staff-table > * > tr > :last-child { position: sticky; right: 0; background: var(--gv-panel); }
+        @media (max-width: 767px) { .pr-staff { min-width: 110px; } .pr-staff-table > * > tr > th, .pr-staff-table > * > tr > td { padding-left: 4px; padding-right: 4px; } }
         .pr-muted { opacity: .65; font-size: 12px; }
         .pr-payout { font-weight: 700; color: color-mix(in srgb, var(--gv-ok) 80%, var(--gv-ink)); }
         @media (min-width: 768px) { .pr-mobile-time { display: none; } }
@@ -48,7 +55,7 @@
         <x-slot name="heading">Lương khoán thợ — tổng {{ \App\Filament\Pages\TechnicianPayroll::money($report['total']) }}</x-slot>
         {{-- Điện thoại (< 768px): chỉ giữ Thợ · Tiền khoán · Tổng nhận; cột khác có class hide-phone. --}}
         <div class="pr-wrap">
-            <table class="pr-table">
+            <table class="pr-table pr-staff-table">
                 <thead>
                     <tr>
                         <th>Thợ</th>
@@ -63,16 +70,26 @@
                         <th class="num hide-phone">Phụ cấp</th>
                         <th class="num hide-phone">Khấu trừ</th>
                         <th class="num">Tổng nhận</th>
-                        <th class="num report-edit"></th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($report['technicians'] as $row)
                         <tr>
-                            <td>
+                            <td class="pr-staff">
                                 <div style="font-weight: 600;">{{ $row['technician']->name }}</div>
                                 <div class="pr-muted">Hưởng {{ rtrim(rtrim(number_format($row['rate'], 2, ',', '.'), '0'), ',') }}% tiền công</div>
                                 <div class="pr-muted pr-mobile-time">Thực tế {{ \App\Services\TimeClockService::formatMinutes($row['actual_minutes'] ?? 0) }}</div>
+                                {{-- Nút nằm dưới tên, không thành cột riêng: cột cuối bị đẩy khỏi màn hình trên điện thoại. --}}
+                                <div class="report-edit" style="margin-top: 6px;">
+                                    <x-filament::button
+                                        size="xs"
+                                        color="gray"
+                                        icon="heroicon-o-pencil-square"
+                                        wire:click="mountAction('editAdjustment', { technician_id: {{ $row['technician']->id }} })"
+                                    >
+                                        Chỉnh
+                                    </x-filament::button>
+                                </div>
                                 @if (! empty($report['details'][$row['technician']->id]))
                                     <details class="pr-detail">
                                         <summary>Xem {{ count($report['details'][$row['technician']->id]) }} hạng mục</summary>
@@ -101,19 +118,9 @@
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['allowances']) }}</td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($row['deductions']) }}</td>
                             <td class="num pr-payout">{{ \App\Filament\Pages\TechnicianPayroll::money($row['total_pay']) }}</td>
-                            <td class="num report-edit">
-                                <x-filament::button
-                                    size="xs"
-                                    color="gray"
-                                    icon="heroicon-o-pencil-square"
-                                    wire:click="mountAction('editAdjustment', { technician_id: {{ $row['technician']->id }} })"
-                                >
-                                    Chỉnh
-                                </x-filament::button>
-                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="13" class="pr-muted">Chưa có kỹ thuật viên.</td></tr>
+                        <tr><td colspan="12" class="pr-muted">Chưa có kỹ thuật viên.</td></tr>
                     @endforelse
                 </tbody>
                 @if ($report['technicians'] !== [])
@@ -131,7 +138,6 @@
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_allowances']) }}</td>
                             <td class="num hide-phone">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_deductions']) }}</td>
                             <td class="num pr-payout">{{ \App\Filament\Pages\TechnicianPayroll::money($report['total_payroll']) }}</td>
-                            <td class="report-edit"></td>
                         </tr>
                     </tfoot>
                 @endif

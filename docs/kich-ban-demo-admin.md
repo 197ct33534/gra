@@ -265,7 +265,7 @@ Kịch bản kể theo **hành trình một chiếc xe** qua gara, khoảng **15
 
 **Câu hỏi khó có thể gặp:**
 - *"Khách mất phiếu bảo hành thì tra ở đâu?"* → Vào **Thẻ bảo hành**, gõ biển số (liền hay có dấu đều được), số điện thoại hoặc tên khách là ra mọi thẻ của xe, kèm hạn ngày và hạn km; bấm "In phiếu" để in lại.
-- *"Khách đến bảo hành thì làm sao?"* → Trên thẻ còn hiệu lực có nút **"Tiếp nhận claim"**: nhập triệu chứng và ODO là hệ thống tạo lệnh bảo hành mới. Điều này xác minh qua mã nguồn và qua việc thấy nút; chưa bấm thử vì sẽ tạo lệnh mới.
+- *"Khách đến bảo hành thì làm sao?"* → Trên thẻ còn hiệu lực có nút **"Tiếp nhận bảo hành"**: nhập triệu chứng và ODO là hệ thống tạo lệnh bảo hành mới. Điều này xác minh qua mã nguồn và qua việc thấy nút; chưa bấm thử vì sẽ tạo lệnh mới.
 - *"Chuyển khoản có tự khớp với hóa đơn không, hay thu ngân phải nhập tay?"* → Màn "Tiền chuyển khoản" cho thấy khoản tiền đã gán vào hóa đơn. Mã nguồn có cổng nhận giao dịch tự động từ **SePay** (`/webhooks/sepay`), nhưng buổi tập chưa chạy thử với ngân hàng thật. Nên trả lời: "có hỗ trợ kết nối SePay, sẽ cấu hình khi triển khai".
 - *"Sao doanh thu 31,47 triệu mà tiền công cộng phụ tùng chỉ 29,14 triệu, lãi gộp lại tính trên số nào?"* → Doanh thu trên màn này **đã gồm VAT**. Tiền công, phụ tùng và lãi gộp tính **trước VAT**, vì VAT là tiền thu hộ nhà nước. Chênh 2.331.200 đ chính là VAT.
 - *"Lợi nhuận ròng đã trừ tiền mặt bằng, điện nước chưa?"* → Rồi: ô "Chi phí vận hành" đã có mặt bằng, điện nước, dụng cụ mẫu; bấm "Thêm chi phí vận hành" để nhập thêm.

@@ -8,11 +8,13 @@ use App\Http\Controllers\PublicQuoteController;
 use App\Http\Controllers\PublicStatusController;
 use App\Http\Controllers\WarrantyPdfController;
 use App\Http\Controllers\WorkOrderPdfController;
+use App\Support\DemoGarage;
+use App\Support\PublicTheme;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view(\App\Support\PublicTheme::homeView(), ['garage' => config('garage')]);
+    return view(PublicTheme::homeView(), ['garage' => config('garage')]);
 })->name('public.home');
 
 // Trang giới thiệu các mẫu giao diện: chỉ mở trên bản trình diễn (GARAGE_PREVIEW=true).
@@ -26,8 +28,8 @@ Route::get('/mau-giao-dien', function () {
 Route::get('/demo-gara', function () {
     abort_unless(config('garage.preview') && auth()->user()->isAdmin(), 404);
 
-    return view('public.demo-garages', ['garages' => \App\Support\DemoGarage::all()]);
-})->middleware('auth')->name('demo.garages');
+    return view('public.demo-garages', ['garages' => DemoGarage::all()]);
+})->middleware(['auth', 'auth.session'])->name('demo.garages');
 
 Route::get('/demo/journey/{screen}', [PublicStatusController::class, 'journey'])
     ->whereIn('screen', ['quote', 'status'])->name('journey.demo');
@@ -57,7 +59,8 @@ Route::post('/webhooks/sepay', [BankWebhookController::class, 'sepay'])
     ->middleware('throttle:60,1')
     ->name('webhooks.sepay');
 
-Route::middleware('auth')->group(function (): void {
+// auth.session: chủ gara đổi mật khẩu của ai thì máy còn đăng nhập của người đó cũng hết xem được bản in.
+Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/work-orders/{workOrder}/job-card', [WorkOrderPdfController::class, 'jobCard'])->name('work-orders.job-card');
     Route::get('/work-orders/{workOrder}/quotation', [WorkOrderPdfController::class, 'quotation'])->name('work-orders.quotation');
     Route::get('/work-orders/{workOrder}/invoice', [WorkOrderPdfController::class, 'invoice'])->name('work-orders.invoice');

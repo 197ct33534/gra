@@ -18,10 +18,16 @@
         <p class="wrap sample-footnote">{{ empty($site['demo_garage']) ? 'Thông tin gara, giá và nhận xét trên trang là dữ liệu minh họa của bản giới thiệu.' : 'Bản xem thử làm cho '.$garage['name'].'. Tên, địa chỉ, số điện thoại lấy từ Google Maps; dịch vụ và hình ảnh là minh họa. Đây chưa phải website chính thức của gara.' }}</p>
     @endif
 </footer>
-<div class="dock">
-    @include('public.partials.contact-links', ['mobile' => true])
-    <a class="btn btn-primary btn-sm" href="{{ $book }}">Đặt lịch</a>
-</div>
+{{-- Đang ở trang đặt lịch thì bỏ nút "Đặt lịch" nổi: khách điền xong hay bấm nhầm nút này, tưởng đã gửi. --}}
+@php($booking = request()->routeIs('public.booking.*'))
+@if (! $booking || $site['phone'] || $site['zalo'])
+    <div class="dock">
+        @include('public.partials.contact-links', ['mobile' => true])
+        @unless ($booking)
+            <a class="btn btn-primary btn-sm" href="{{ $book }}">Đặt lịch</a>
+        @endunless
+    </div>
+@endif
 @if ($site['sample'])
     {{-- Bản demo: số điện thoại, Zalo, bản đồ là dữ liệu mẫu, nên báo cho người bấm thử thay vì mở ngõ cụt. --}}
     <div class="demo-toast" id="demo-toast" role="status" aria-live="polite" hidden></div>

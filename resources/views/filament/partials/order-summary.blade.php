@@ -18,6 +18,9 @@
         @if ($time)
             <small>{{ $time->timezone(config('garage.timezone'))->format('H:i · d/m/Y') }}</small>
         @endif
+        @if (filled($order->quote_reject_reason) && in_array($order->status->value, ['diagnosing', 'quoted'], true))
+            <small>{{ $declined ? 'Lý do' : 'Lần trước khách từ chối' }}: {{ $order->quote_reject_reason }}</small>
+        @endif
     </div>
     @if (\App\Models\User::currentCanSeeMoney() && $order->final_amount !== null)
         <div class="garage-order-total">

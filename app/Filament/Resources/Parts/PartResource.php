@@ -7,17 +7,20 @@ use App\Filament\Resources\Parts\Pages\CreatePart;
 use App\Filament\Resources\Parts\Pages\EditPart;
 use App\Filament\Resources\Parts\Pages\ListParts;
 use App\Filament\Resources\Parts\RelationManagers\CostHistoryRelationManager;
+use App\Filament\Support\AccentlessSearch;
 use App\Filament\Support\PhoneTable;
 use App\Models\Branch;
 use App\Models\Part;
 use App\Models\User;
 use App\Support\VietnameseMoney;
 use BackedEnum;
+use Closure;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Resources\Resource;
@@ -30,7 +33,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
 class PartResource extends Resource
@@ -65,10 +67,16 @@ class PartResource extends Resource
                     ->label('SKU')
                     ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule, Get $get, ?Part $record): Unique => $rule->where(
-                        'branch_id',
-                        $record ? $record->branch_id : ($get('branch_id') ?? Part::defaultBranchIdForCurrentUser()),
-                    )),
+                    // "cast-5w30 " và "CAST-5W30" là một mã; unique của database phân biệt chữ hoa nên phải tự so.
+                    ->rule(fn (Get $get, ?Part $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+                        $branchId = $record ? $record->branch_id : ($get('branch_id') ?? Part::defaultBranchIdForCurrentUser());
+                        $same = Part::findBySku((string) $value, $branchId === null ? null : (int) $branchId, $record?->id);
+
+                        if ($same !== null) {
+                            $fail("SKU này đã có: {$same->sku} — {$same->name}.");
+                        }
+                    })
+                    ->dehydrateStateUsing(fn (?string $state): string => trim((string) $state)),
                 TextInput::make('oem_code')
                     ->label('Mã OEM')
                     ->maxLength(255)
@@ -101,10 +109,13 @@ class PartResource extends Resource
                 TextInput::make('stock_quantity')
                     ->label('Tồn kho')
                     ->required()
-                    ->numeric()
+                    ->integer()
                     ->minValue(0)
+                    ->maxValue(999999)
                     ->default(0)
-                    ->helperText(fn (mixed $livewire): ?string => $livewire instanceof EditRecord ? 'Sửa số này sẽ ghi một dòng "Điều chỉnh kiểm kê" vào thẻ kho và nhật ký.' : null)
+                    ->helperText(fn (mixed $livewire, ?Part $record): ?string => $livewire instanceof EditRecord
+                        ? ($record?->reserved_quantity > 0 ? "Đang giữ cho xe {$record->reserved_quantity}, có thể bán {$record->availableQuantity()}. " : '').'Sửa số này sẽ ghi một dòng "Điều chỉnh kiểm kê" vào thẻ kho và nhật ký.'
+                        : null)
                     ->visible(fn (): bool => User::currentCanSeeCosts()),
                 TextInput::make('adjustment_reason')
                     ->label('Lý do điều chỉnh tồn')
@@ -115,8 +126,9 @@ class PartResource extends Resource
                 TextInput::make('min_stock_alert')
                     ->label('Ngưỡng cảnh báo tồn')
                     ->required()
-                    ->numeric()
+                    ->integer()
                     ->minValue(0)
+                    ->maxValue(999999)
                     ->default(5),
                 TextInput::make('shelf_location')
                     ->label('Vị trí kệ kho')
@@ -124,14 +136,33 @@ class PartResource extends Resource
                     ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
                 TextInput::make('warranty_months')
                     ->label('BH (tháng)')
-                    ->numeric()
+                    ->integer()
                     ->minValue(0)
+                    ->maxValue(999)
                     ->helperText('Để trống = dùng mặc định gara.'),
                 TextInput::make('warranty_km')
                     ->label('BH (km)')
-                    ->numeric()
-                    ->minValue(0),
+                    ->integer()
+                    ->minValue(0)
+                    ->maxValue(9999999),
             ]);
+    }
+
+    /**
+     * Bán dưới giá vốn có thể là cố ý (xả hàng) nên chỉ nhắc, không chặn.
+     */
+    public static function warnIfBelowCost(Part $part): void
+    {
+        $loss = (float) $part->cost_price - (float) $part->selling_price;
+
+        if ($loss > 0) {
+            Notification::make()
+                ->title('Giá bán thấp hơn giá vốn')
+                ->body('Giá bán '.VietnameseMoney::format($part->selling_price).', giá vốn '.VietnameseMoney::format($part->cost_price).': bán mỗi '.mb_strtolower($part->unit).' lỗ '.VietnameseMoney::format($loss).'. Kiểm tra lại xem có gõ thiếu số 0 không.')
+                ->warning()
+                ->persistent()
+                ->send();
+        }
     }
 
     public static function table(Table $table): Table
@@ -141,11 +172,11 @@ class PartResource extends Resource
                 TextColumn::make('sku')
                     ->label('SKU')
                     ->visibleFrom('md')
-                    ->searchable()
                     ->sortable(),
                 TextColumn::make('name')->wrap()
                     ->label('Tên phụ tùng')
-                    ->searchable()
+                    // Thợ kho đọc mã in trên hộp (OEM) hoặc vị trí kệ, không chỉ SKU và tên.
+                    ->searchable(query: AccentlessSearch::in(['sku', 'name', 'oem_code', 'shelf_location']))
                     ->sortable()
                     // Điện thoại: SKU / nhóm / giá bán / đang giữ bị ẩn nên ghi gọn dưới tên.
                     ->description(fn (Part $record): Htmlable => PhoneTable::summary([
@@ -171,6 +202,7 @@ class PartResource extends Resource
                     ->label('Tồn kho')
                     ->badge()
                     ->color(fn (Part $record): string => $record->isLowStock() ? 'danger' : 'success')
+                    ->description(fn (Part $record): ?string => $record->reserved_quantity > 0 ? 'Có thể bán '.$record->availableQuantity() : null)
                     ->sortable(),
                 TextColumn::make('reserved_quantity')
                     ->toggleable()

@@ -124,7 +124,7 @@ class TechnicianPayroll extends Page
             ->modalHeading(function (array $arguments): string {
                 $tech = User::query()->find($arguments['technician_id'] ?? null);
 
-                return 'Điều chỉnh lương tháng '.$this->month.($tech ? ' — '.$tech->name : '');
+                return 'Điều chỉnh lương tháng '.Carbon::createFromFormat('!Y-m', $this->month)->format('m/Y').($tech ? ' — '.$tech->name : '');
             })
             ->fillForm(function (array $arguments): array {
                 $existing = TechnicianPayAdjustment::query()
@@ -140,14 +140,17 @@ class TechnicianPayroll extends Page
             })
             ->schema([
                 MoneyInput::make('base_salary')
+                    ->maxValue(999999999999)
                     ->label('Lương cứng')
                     ->required()
                     ->default(0),
                 MoneyInput::make('allowances')
+                    ->maxValue(999999999999)
                     ->label('Phụ cấp')
                     ->required()
                     ->default(0),
                 MoneyInput::make('deductions')
+                    ->maxValue(999999999999)
                     ->label('Khấu trừ')
                     ->required()
                     ->default(0),
@@ -269,7 +272,7 @@ class TechnicianPayroll extends Page
             $out = fopen('php://output', 'w');
             // BOM để Excel đọc đúng tiếng Việt.
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Thợ', 'Số hạng mục', 'Số xe', 'Tiền công làm ra', 'Tỷ lệ %', 'Giờ chuẩn', 'Giờ thực tế', 'Lỗi phải làm lại', 'Tiền khoán', 'Lương cứng', 'Phụ cấp', 'Khấu trừ', 'Tổng thực nhận']);
+            fputcsv($out, ['Thợ', 'Số hạng mục', 'Số xe', 'Tiền công làm ra', 'Tỷ lệ %', 'Giờ chuẩn', 'Giờ thực tế', 'Làm lại (BH)', 'Tiền khoán', 'Lương cứng', 'Phụ cấp', 'Khấu trừ', 'Tổng thực nhận']);
 
             foreach ($rows as $row) {
                 fputcsv($out, [

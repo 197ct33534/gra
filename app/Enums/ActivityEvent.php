@@ -16,6 +16,7 @@ enum ActivityEvent: string implements HasColor, HasLabel
     case StatusChanged = 'status_changed';
     case InvoiceIssued = 'invoice_issued';
     case PaymentRecorded = 'payment_recorded';
+    case PaymentReduced = 'payment_reduced';
     case InvoiceDeleted = 'invoice_deleted';
     case StockAdjusted = 'stock_adjusted';
     case CatalogPriceChanged = 'catalog_price_changed';
@@ -25,6 +26,7 @@ enum ActivityEvent: string implements HasColor, HasLabel
     case EInvoiceCanceled = 'einvoice_canceled';
     case TimeLogReviewed = 'time_log_reviewed';
     case BankMatchUndone = 'bank_match_undone';
+    case ExpenseDeleted = 'expense_deleted';
 
     public function getLabel(): string
     {
@@ -38,6 +40,7 @@ enum ActivityEvent: string implements HasColor, HasLabel
             self::StatusChanged => 'Đổi trạng thái lệnh',
             self::InvoiceIssued => 'Lập hóa đơn',
             self::PaymentRecorded => 'Thu tiền',
+            self::PaymentReduced => 'Giảm tiền đã thu',
             self::InvoiceDeleted => 'Xóa hóa đơn',
             self::StockAdjusted => 'Chỉnh tồn kho tay',
             self::CatalogPriceChanged => 'Sửa bảng giá',
@@ -47,13 +50,14 @@ enum ActivityEvent: string implements HasColor, HasLabel
             self::EInvoiceCanceled => 'Hủy HĐĐT',
             self::TimeLogReviewed => 'Duyệt / sửa giờ công',
             self::BankMatchUndone => 'Gỡ chuyển khoản khỏi hóa đơn',
+            self::ExpenseDeleted => 'Xóa chi phí vận hành',
         };
     }
 
     public function getColor(): string
     {
         return match ($this) {
-            self::BelowCatalog, self::ItemDeleted, self::OrderDeleted, self::InvoiceDeleted, self::StockAdjusted, self::StocktakeApplied, self::EInvoiceCanceled, self::BankMatchUndone => 'danger',
+            self::BelowCatalog, self::ItemDeleted, self::OrderDeleted, self::InvoiceDeleted, self::StockAdjusted, self::StocktakeApplied, self::EInvoiceCanceled, self::BankMatchUndone, self::PaymentReduced, self::ExpenseDeleted => 'danger',
             self::PriceChanged, self::DiscountChanged, self::CatalogPriceChanged, self::TimeLogReviewed => 'warning',
             self::ItemDeclined => 'purple',
             self::InvoiceIssued, self::PaymentRecorded, self::GoodsReceived, self::EInvoiceIssued => 'success',

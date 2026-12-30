@@ -87,7 +87,7 @@ class ZaloZnsGatewayTest extends TestCase
 
         $result = app(MessagingService::class)->sendPending();
 
-        $this->assertSame(['sent' => 1, 'failed' => 1], $result);
+        $this->assertSame(['sent' => 1, 'failed' => 1, 'skipped' => 0], $result);
         $this->assertStringContainsString('Không kết nối được Zalo ZNS', $first->refresh()->error);
         $this->assertSame(CustomerMessageStatus::Sent, $second->refresh()->status);
     }

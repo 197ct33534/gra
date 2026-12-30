@@ -2,16 +2,17 @@
 
 namespace App\Providers\Filament;
 
-use Filament\Auth\Pages\Login;
+use App\Filament\GarageDashboard;
+use App\Filament\Pages\Auth\Login;
+use App\Support\AdminTheme;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use App\Filament\GarageDashboard;
-use App\Support\AdminTheme;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Enums\Width;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -29,13 +30,16 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(Login::class)
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): View => view('filament.theme-picker'))
-            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => config('garage.onboarding_tour_enabled') ? view('filament.onboarding-tour.help-button') : '')
+            // Nút dấu hỏi luôn có vì là lối duy nhất vào Cẩm nang; mục Robot chỉ hiện khi bật tour.
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): View => view('filament.onboarding-tour.help-button'))
             ->renderHook(PanelsRenderHook::BODY_END, fn () => config('garage.onboarding_tour_enabled') ? view('filament.onboarding-tour.tour') : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.session-expired'))
+            ->hiddenErrorNotification(419)
             ->sidebarWidth('15rem')
             ->sidebarCollapsibleOnDesktop()
-            ->maxContentWidth(\Filament\Support\Enums\Width::Full)
+            ->maxContentWidth(Width::Full)
             ->brandName(fn (): string => (string) config('garage.product_name'))
             ->brandLogo(fn (): View => view('filament.brand-name'))
             ->colors([

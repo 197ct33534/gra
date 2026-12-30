@@ -36,7 +36,8 @@ class ReorderSuggestions extends Page
      */
     public array $selected = [];
 
-    public ?int $supplier_id = null;
+    /** Ô chọn gửi lên chuỗi rỗng khi bỏ chọn, nên không khai kiểu int. */
+    public int|string|null $supplier_id = null;
 
     public static function canAccess(): bool
     {
@@ -44,7 +45,7 @@ class ReorderSuggestions extends Page
     }
 
     /**
-     * @return list<array{part: Part, available: int, suggest_qty: int, gap: int}>
+     * @return list<array{part: Part, available: int, incoming: int, incoming_codes: list<string>, suggest_qty: int, gap: int}>
      */
     public function getSuggestions(): array
     {
@@ -60,9 +61,16 @@ class ReorderSuggestions extends Page
 
         $suggestions = collect($this->getSuggestions())->keyBy(fn (array $row): int => $row['part']->id);
         $lines = [];
+        $ordered = [];
         foreach ($this->selected as $partId) {
             $row = $suggestions->get((int) $partId);
             if ($row === null) {
+                continue;
+            }
+            // Người khác vừa đặt trong lúc trang này đang mở.
+            if ($row['suggest_qty'] <= 0) {
+                array_push($ordered, ...$row['incoming_codes']);
+
                 continue;
             }
             $lines[] = [
@@ -72,14 +80,18 @@ class ReorderSuggestions extends Page
         }
 
         try {
-            $supplier = Supplier::query()->active()->find($this->supplier_id);
-            if (! $supplier) {
+            $supplier = filled($this->supplier_id) ? Supplier::query()->active()->find((int) $this->supplier_id) : null;
+            if (! $supplier instanceof Supplier) {
                 throw new DomainException('Chọn nhà cung cấp đang hợp tác.');
+            }
+            if ($lines === [] && $ordered !== []) {
+                $this->selected = [];
+                throw new DomainException('Phụ tùng đã chọn đã có trong đơn '.str_replace(' (nháp)', '', implode(', ', array_unique($ordered))).', không cần đặt thêm.');
             }
             $po = app(ReorderService::class)->createDraftPurchaseOrder($supplier, $lines, $user->id);
             Notification::make()
                 ->title('Đã tạo đơn mua nháp '.$po->code)
-                ->body('Tạm tính '.VietnameseMoney::format($po->subtotal).' — mở đơn mua để chỉnh/đặt hàng.')
+                ->body((User::currentCanSeeCosts() ? 'Tạm tính '.VietnameseMoney::format($po->subtotal).'. ' : '').'Mở đơn mua để chỉnh số lượng và đặt hàng.')
                 ->success()
                 ->send();
             $this->selected = [];

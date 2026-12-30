@@ -70,6 +70,11 @@
                     <p class="quote-text">“{{ $order->feedback_comment }}”</p>
                 @endif
             </div>
+        @elseif (! $order->delivered_at)
+            <div class="thanks">
+                <h2>Xe chưa bàn giao</h2>
+                <p class="muted">Quý khách đánh giá sau khi nhận xe nhé. Link này vẫn dùng được khi đó.</p>
+            </div>
         @else
             <form class="feedback-form" method="post" action="{{ route('public.feedback.store', $token) }}">
                 @csrf
@@ -89,7 +94,10 @@
                 @enderror
                 <div class="field">
                     <label class="field-label" for="comment">Góp ý thêm (không bắt buộc)</label>
-                    <textarea id="comment" name="comment" placeholder="Thợ nhiệt tình, trả xe đúng hẹn…">{{ old('comment') }}</textarea>
+                    <textarea id="comment" name="comment" maxlength="1000" placeholder="Thợ nhiệt tình, trả xe đúng hẹn…">{{ old('comment') }}</textarea>
+                    @error('comment')
+                        <p class="flash flash-err">{{ $message }}</p>
+                    @enderror
                 </div>
                 <button class="btn btn-primary btn-block" type="submit">Gửi đánh giá <span class="arrow" aria-hidden="true">→</span></button>
             </form>

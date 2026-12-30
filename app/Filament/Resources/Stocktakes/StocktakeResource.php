@@ -7,9 +7,12 @@ use App\Filament\Resources\Stocktakes\Pages\CreateStocktake;
 use App\Filament\Resources\Stocktakes\Pages\EditStocktake;
 use App\Filament\Resources\Stocktakes\Pages\ListStocktakes;
 use App\Filament\Resources\Stocktakes\Pages\ViewStocktake;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
+use App\Models\Branch;
 use App\Models\Part;
 use App\Models\Stocktake;
+use App\Models\StocktakeItem;
 use App\Models\User;
 use App\Services\InventoryService;
 use App\Support\VietnameseMoney;
@@ -32,6 +35,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
 use UnitEnum;
 
 class StocktakeResource extends Resource
@@ -72,6 +76,8 @@ class StocktakeResource extends Resource
             Repeater::make('items')
                 ->label('Dòng kiểm kê')
                 ->relationship()
+                ->belowLabel('Đếm được bao nhiêu mã thì lưu bấy nhiêu; ô để trống là chưa đếm, hết hàng thì nhập 0. Đếm cả hàng đã lấy cho xe chưa bàn giao (cột Đang giữ cho xe), vì kho chỉ trừ khi giao xe.')
+                ->mutateRelationshipDataBeforeSaveUsing(fn (array $data, StocktakeItem $record, EditStocktake $livewire): array => $livewire->onlyChangedCount($data, $record))
                 ->schema([
                     TextInput::make('part_id')
                         ->label('Phụ tùng')
@@ -81,24 +87,32 @@ class StocktakeResource extends Resource
                                 $part = Part::query()->find($state);
                             }
 
-                            return $part ? $part->sku.' — '.$part->name : (string) $state;
+                            return $part ? self::partLabel($part) : (string) $state;
                         })
+                        ->columnSpan(2)
                         ->disabled()
                         ->dehydrated(false),
                     TextInput::make('system_quantity')
                         ->label('Tồn hệ thống')
                         ->disabled()
                         ->dehydrated(false),
+                    TextInput::make('reserved_quantity')
+                        ->label('Đang giữ cho xe')
+                        ->formatStateUsing(fn (?StocktakeItem $record): int => (int) $record?->part?->reserved_quantity)
+                        ->disabled()
+                        ->dehydrated(false),
                     TextInput::make('counted_quantity')
                         ->label('Số đếm thực tế')
+                        ->placeholder('Chưa đếm')
                         ->numeric()
+                        ->integer()
                         ->minValue(0)
-                        ->required(),
+                        ->maxValue(1000000),
                     TextInput::make('note')
                         ->label('Ghi chú dòng')
                         ->maxLength(255),
                 ])
-                ->columns(4)
+                ->columns(['default' => 2, 'lg' => 6])
                 ->columnSpanFull()
                 ->addable(false)
                 ->deletable(false)
@@ -125,8 +139,9 @@ class StocktakeResource extends Resource
                 ->label('Chi tiết')
                 ->schema([
                     TextEntry::make('part.sku')->label('SKU'),
-                    TextEntry::make('part.name')->label('Tên'),
-                    TextEntry::make('system_quantity')->label('Tồn hệ thống'),
+                    TextEntry::make('part.name')->label('Tên')
+                        ->helperText(fn (StocktakeItem $record): ?string => Branch::isMultiple() ? $record->part?->branch?->code : null),
+                    TextEntry::make('system_quantity')->label('Tồn lúc đếm'),
                     TextEntry::make('counted_quantity')->label('Đếm')->placeholder('—'),
                     TextEntry::make('difference')->label('Lệch')->placeholder('—'),
                     TextEntry::make('line_value')
@@ -194,7 +209,7 @@ class StocktakeResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['creator', 'items.part', 'appliedByUser']);
+        return parent::getEloquentQuery()->with(['creator', 'items.part.branch', 'appliedByUser']);
     }
 
     public static function getPages(): array
@@ -207,16 +222,27 @@ class StocktakeResource extends Resource
         ];
     }
 
+    private static function partLabel(Part $part): string
+    {
+        $branch = Branch::isMultiple() ? $part->branch?->code : null;
+
+        return $part->sku.' — '.$part->name.($branch !== null ? ' ('.$branch.')' : '');
+    }
+
     public static function startCountingAction(): Action
     {
         return Action::make('startCounting')
             ->label('Bắt đầu đếm')
             ->icon(Heroicon::OutlinedPlay)
             ->color('warning')
-            ->visible(fn (Stocktake $record): bool => $record->status === StocktakeStatus::Draft && (User::current()?->isAdmin() ?? false))
+            ->visible(fn (Stocktake $record, Component $livewire): bool => ($record->status === StocktakeStatus::Draft || OpenModal::isFilling($livewire, 'startCounting')) && (User::current()?->isAdmin() ?? false))
             ->action(function (Stocktake $record): void {
-                app(InventoryService::class)->startCounting($record);
-                Notification::make()->title('Đã chuyển sang Đang đếm.')->success()->send();
+                try {
+                    app(InventoryService::class)->startCounting($record);
+                    Notification::make()->title('Đã chuyển sang Đang đếm.')->success()->send();
+                } catch (DomainException $e) {
+                    Notification::make()->title($e->getMessage())->danger()->send();
+                }
             });
     }
 
@@ -228,8 +254,20 @@ class StocktakeResource extends Resource
             ->color('success')
             ->requiresConfirmation()
             ->modalHeading('Áp dụng phiếu kiểm kê?')
-            ->modalDescription('Tồn kho sẽ được chỉnh theo số đếm; mỗi mã lệch ghi một dòng thẻ kho.')
-            ->visible(fn (Stocktake $record): bool => $record->status->canApply() && (User::current()?->isAdmin() ?? false))
+            // Đang ở trang nhập thì lưu số trên màn hình trước, để áp dụng đúng số người dùng đang nhìn thấy.
+            ->mountUsing(function (Action $action, Stocktake $record, Component $livewire): void {
+                if (! $livewire instanceof EditStocktake) {
+                    return;
+                }
+
+                $livewire->save(false, false);
+
+                if (! $record->status->canEditCounts()) {
+                    $action->cancel();
+                }
+            })
+            ->modalDescription(fn (Stocktake $record): string => $record->load('items')->adjustedCount().' mã lệch, giá trị lệch '.VietnameseMoney::format($record->varianceValue()).'. Tồn kho sẽ được chỉnh theo số đếm, mỗi mã lệch ghi một dòng thẻ kho.')
+            ->visible(fn (Stocktake $record, Component $livewire): bool => ($record->status->canApply() || OpenModal::isFilling($livewire, 'applyStocktake')) && (User::current()?->isAdmin() ?? false))
             ->action(function (Stocktake $record): void {
                 $user = User::current();
                 if ($user === null) {
@@ -256,10 +294,7 @@ class StocktakeResource extends Resource
             ->icon(Heroicon::OutlinedXMark)
             ->color('danger')
             ->requiresConfirmation()
-            ->visible(fn (Stocktake $record): bool => in_array($record->status, [
-                StocktakeStatus::Draft,
-                StocktakeStatus::Counting,
-            ], true) && (User::current()?->isAdmin() ?? false))
+            ->visible(fn (Stocktake $record, Component $livewire): bool => ($record->status->canEditCounts() || OpenModal::isFilling($livewire, 'cancelStocktake')) && (User::current()?->isAdmin() ?? false))
             ->action(function (Stocktake $record): void {
                 try {
                     app(InventoryService::class)->cancelStocktake($record);

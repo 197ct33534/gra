@@ -16,7 +16,7 @@ class PublicQuoteController extends Controller
         try {
             $order = $quotes->findByToken($token);
         } catch (DomainException $e) {
-            abort(404, $e->getMessage());
+            abort(response()->view('public.link-invalid', ['message' => $e->getMessage()], 404));
         }
 
         $order->loadMissing(['items', 'customer', 'vehicle']);
@@ -25,14 +25,16 @@ class PublicQuoteController extends Controller
             'order' => $order,
             'token' => $token,
             'garage' => config('garage'),
+            'fingerprint' => $quotes->fingerprint($order),
+            'split' => $order->isInsuranceClaim() ? $order->paymentSplit() : null,
             'money' => fn (mixed $v): string => VietnameseMoney::format($v),
         ]);
     }
 
-    public function approve(string $token, QuoteApprovalService $quotes): RedirectResponse
+    public function approve(string $token, Request $request, QuoteApprovalService $quotes): RedirectResponse
     {
         try {
-            $order = $quotes->approveByCustomer($token);
+            $order = $quotes->approveByCustomer($token, is_string($request->input('seen')) ? $request->input('seen') : null);
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -44,8 +46,13 @@ class PublicQuoteController extends Controller
 
     public function reject(string $token, Request $request, QuoteApprovalService $quotes): RedirectResponse
     {
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:1000'],
+            'seen' => ['nullable', 'string'],
+        ], ['reason.max' => 'Lý do không được dài quá :max ký tự.']);
+
         try {
-            $quotes->rejectByCustomer($token, $request->input('reason'));
+            $quotes->rejectByCustomer($token, $data['reason'] ?? null, $data['seen'] ?? null);
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }

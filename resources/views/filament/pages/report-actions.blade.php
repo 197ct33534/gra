@@ -10,6 +10,11 @@
     .report-table th { background:var(--gv-sunken); font-weight:600 }
     .report-table .num { text-align:right; white-space:nowrap }
     .report-table small { display:block; margin-top:4px; opacity:.75; line-height:1.45 }
+    @media (max-width:767px) {
+        .report-table { font-size:13px }
+        .report-table th,.report-table td { padding:8px 5px }
+        .report-table .phone-only { min-width:0; overflow-wrap:anywhere }
+    }
     @media print {
         @page { size:A4 landscape; margin:12mm }
         .fi-sidebar,.fi-topbar-ctn,.fi-topbar,.fi-breadcrumbs,.fi-btn,.report-actions,.report-filter,.fi-modal,.fi-no,.report-edit { display:none!important }

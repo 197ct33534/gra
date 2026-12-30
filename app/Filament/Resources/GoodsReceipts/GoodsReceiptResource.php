@@ -12,6 +12,7 @@ use App\Filament\Support\PhoneTable;
 use App\Models\GoodsReceipt;
 use App\Models\Part;
 use App\Models\User;
+use App\Rules\NotInFuture;
 use App\Support\VietnameseMoney;
 use BackedEnum;
 use Filament\Actions\ViewAction;
@@ -68,13 +69,14 @@ class GoodsReceiptResource extends Resource
                 ->label('Nhà cung cấp')
                 ->relationship('supplier', 'name', fn (Builder $query): Builder => $query->active()->orderBy('name'))
                 ->getOptionLabelFromRecordUsing(fn ($record): string => $record->displayLabel())
-                ->searchable()
+                ->searchable(['code', 'name'])
                 ->preload()
                 ->required()
                 ->native(false),
             DateTimePicker::make('received_at')
                 ->label('Thời điểm nhập')
                 ->default(now())
+                ->rule(new NotInFuture)
                 ->required()
                 ->native(false),
             TextInput::make('invoice_no_supplier')
@@ -83,10 +85,11 @@ class GoodsReceiptResource extends Resource
             DatePicker::make('invoice_date')
                 ->label('Ngày HĐ NCC')
                 ->native(false)
-                ->default(now()),
+                ->rule(new NotInFuture)
+                ->default(fn (): string => now((string) config('garage.timezone'))->toDateString()),
             TextInput::make('vat_rate')
                 ->label('VAT %')
-                ->numeric()
+                ->integer()
                 ->minValue(0)
                 ->maxValue(20)
                 ->default((int) config('garage.purchasing.default_vat_rate', 8))
@@ -115,7 +118,7 @@ class GoodsReceiptResource extends Resource
                         }),
                     TextInput::make('quantity')
                         ->label('Số lượng')
-                        ->numeric()
+                        ->integer()
                         ->minValue(1)
                         ->default(1)
                         ->required(),
@@ -202,11 +205,18 @@ class GoodsReceiptResource extends Resource
             ->columns([
                 TextColumn::make('code')
                     ->label('Mã')
-                    ->searchable()
+                    // Cầm hóa đơn giấy thì tìm theo số hóa đơn; hoặc theo đơn mua, phụ tùng đã nhập.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->where('code', 'like', "%{$search}%")
+                        ->orWhere('invoice_no_supplier', 'like', "%{$search}%")
+                        ->orWhereHas('purchaseOrder', fn (Builder $query): Builder => $query->where('code', 'like', "%{$search}%"))
+                        ->orWhereHas('items.part', fn (Builder $query): Builder => $query
+                            ->where(fn (Builder $query): Builder => $query->where('sku', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))))
                     ->sortable()
                     // Điện thoại: NCC / ngày nhập / đơn mua / công nợ / người nhập bị ẩn nên ghi gọn dưới mã.
                     ->description(fn (GoodsReceipt $record): Htmlable => PhoneTable::summary([
                         $record->supplier?->name,
+                        filled($record->invoice_no_supplier) ? 'HĐ '.$record->invoice_no_supplier : null,
                         $record->received_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
                         $record->purchaseOrder?->code ?? 'Nhập lẻ',
                         $record->bill?->status?->getLabel(),
@@ -216,6 +226,11 @@ class GoodsReceiptResource extends Resource
                     ->label('NCC')
                     ->visibleFrom('md')
                     ->searchable(),
+                TextColumn::make('invoice_no_supplier')
+                    ->label('Số HĐ NCC')
+                    ->placeholder('—')
+                    ->visibleFrom('md')
+                    ->toggleable(),
                 TextColumn::make('purchaseOrder.code')
                     ->label('Đơn mua')
                     ->placeholder('Nhập lẻ')

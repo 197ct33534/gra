@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\WorkOrderStatus;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
+use App\Jobs\NotifyPublicBooking;
 use App\Models\Appointment;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Services\QuoteApprovalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -24,7 +26,7 @@ class PublicLinksRegressionTest extends TestCase
     {
         User::factory()->create();
         config(['services.telegram_booking' => ['token' => 'test-token', 'chat_id' => '123']]);
-        \Illuminate\Support\Facades\Queue::fake();
+        Queue::fake();
 
         $this->get('/')->assertOk()->assertSee(route('public.booking.create'));
         $this->get(route('public.booking.create'))->assertOk()->assertSee('Bảo dưỡng định kỳ');
@@ -33,15 +35,15 @@ class PublicLinksRegressionTest extends TestCase
             'name' => 'Khách mới',
             'phone' => '0933222111',
             'license_plate' => '30A-111.22',
-            'scheduled_start' => now('Asia/Ho_Chi_Minh')->addDays(2)->format('Y-m-d H:i'),
+            'scheduled_start' => now('Asia/Ho_Chi_Minh')->addDays(2)->setTime(9, 0)->format('Y-m-d H:i'),
             'service' => 'maintenance',
             'customer_request' => 'Thay nhớt',
         ])->assertRedirect(route('public.booking.create'))->assertSessionHasNoErrors();
 
         $appointment = Appointment::query()->sole();
         $this->assertSame("Bảo dưỡng định kỳ\nThay nhớt", $appointment->customer_request);
-        \Illuminate\Support\Facades\Queue::assertPushed(
-            \App\Jobs\NotifyPublicBooking::class,
+        Queue::assertPushed(
+            NotifyPublicBooking::class,
             fn ($job) => $job->code === $appointment->code,
         );
     }
@@ -54,7 +56,7 @@ class PublicLinksRegressionTest extends TestCase
             'name' => 'Khách đặt lịch',
             'phone' => '0933222111',
             'license_plate' => '30A-111.22',
-            'scheduled_start' => now('Asia/Ho_Chi_Minh')->addDay()->format('Y-m-d H:i'),
+            'scheduled_start' => now('Asia/Ho_Chi_Minh')->addDay()->setTime(9, 0)->format('Y-m-d H:i'),
             'service' => 'repair',
         ])->assertRedirect(route('public.booking.create'))->assertSessionHasNoErrors();
         $appointment = Appointment::query()->sole();

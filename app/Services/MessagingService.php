@@ -29,18 +29,25 @@ class MessagingService
     /**
      * Xe đã đến hạn hoặc sắp đến hạn, không tính xe đang nằm xưởng.
      *
-     * @return Collection<int, array{vehicle: Vehicle, status: string, due: ?string, last_reminder: ?CustomerMessage}>
+     * @return Collection<int, array{vehicle: Vehicle, status: string, label: string, due: ?string, last_reminder: ?CustomerMessage}>
      */
     public function dueVehicles(): Collection
     {
         $withinDays = (int) config('garage.maintenance.remind_before_days', 14);
         $timezone = (string) config('garage.timezone');
+        $lastReminders = CustomerMessage::query()
+            ->whereIn('id', CustomerMessage::query()
+                ->selectRaw('max(id)')
+                ->where('type', CustomerMessageType::MaintenanceReminder)
+                ->groupBy('vehicle_id'))
+            ->get()
+            ->keyBy('vehicle_id');
 
         return Vehicle::query()
             ->with(['customer', 'workOrders.items'])
             ->whereDoesntHave('workOrders', fn (Builder $query): Builder => $query->where('status', '!=', WorkOrderStatus::Delivered))
             ->get()
-            ->map(function (Vehicle $vehicle) use ($withinDays, $timezone): ?array {
+            ->map(function (Vehicle $vehicle) use ($withinDays, $timezone, $lastReminders): ?array {
                 $status = $vehicle->reminderStatus($withinDays);
 
                 if ($status === null) {
@@ -50,12 +57,13 @@ class MessagingService
                 return [
                     'vehicle' => $vehicle,
                     'status' => $status,
+                    'label' => match (true) {
+                        $status === 'overdue' => 'Quá hạn',
+                        self::expectedDatePassed($vehicle) => 'Tới hạn theo dự kiến',
+                        default => 'Sắp đến hạn',
+                    },
                     'due' => $vehicle->predictedServiceDate()?->timezone($timezone)->format('d/m/Y'),
-                    'last_reminder' => CustomerMessage::query()
-                        ->where('vehicle_id', $vehicle->id)
-                        ->where('type', CustomerMessageType::MaintenanceReminder)
-                        ->latest('id')
-                        ->first(),
+                    'last_reminder' => $lastReminders->get($vehicle->id),
                 ];
             })
             ->filter()
@@ -77,13 +85,18 @@ class MessagingService
         }
 
         if (! $customer->messaging_opt_in) {
-            throw new DomainException("Khách {$customer->name} chưa đồng ý nhận tin (opt-in).");
+            throw new DomainException("Khách {$customer->name} chưa đồng ý nhận tin.");
         }
 
         $phone = self::normalizePhone($customer->phone);
 
         if ($phone === null) {
             throw new DomainException("Số điện thoại của {$customer->name} không hợp lệ.");
+        }
+
+        // Danh sách mở từ sáng, xe đã vào xưởng hoặc vừa bảo dưỡng xong thì thôi nhắc.
+        if (($reason = $this->reminderNotNeeded($vehicle)) !== null) {
+            throw new DomainException("Xe {$vehicle->license_plate} {$reason}.");
         }
 
         $againAfter = (int) config('garage.maintenance.remind_again_after_days', 30);
@@ -247,11 +260,11 @@ class MessagingService
     /**
      * Gửi các tin đến giờ; lỗi một tin không chặn các tin khác.
      *
-     * @return array{sent: int, failed: int}
+     * @return array{sent: int, failed: int, skipped: int}
      */
     public function sendPending(int $limit = 50): array
     {
-        $result = ['sent' => 0, 'failed' => 0];
+        $result = ['sent' => 0, 'failed' => 0, 'skipped' => 0];
         $messages = CustomerMessage::query()
             ->where('status', CustomerMessageStatus::Pending)
             ->where('scheduled_at', '<=', now())
@@ -260,7 +273,17 @@ class MessagingService
             ->get();
 
         foreach ($messages as $message) {
-            $this->deliver($message) ? $result['sent']++ : $result['failed']++;
+            try {
+                $this->deliver($message);
+            } catch (DomainException) {
+                continue; // Người khác vừa bấm gửi tin này.
+            }
+
+            $result[match ($message->status) {
+                CustomerMessageStatus::Sent => 'sent',
+                CustomerMessageStatus::Skipped => 'skipped',
+                default => 'failed',
+            }]++;
         }
 
         return $result;
@@ -268,9 +291,24 @@ class MessagingService
 
     public function deliver(CustomerMessage $message): bool
     {
+        $message->refresh();
+
+        if ($message->status === CustomerMessageStatus::Sent) {
+            throw new DomainException('Tin này đã gửi rồi.');
+        }
+
+        if ($message->status === CustomerMessageStatus::Skipped) {
+            throw new DomainException('Tin này đã bỏ qua, không gửi lại.');
+        }
+
+        if (($reason = $this->skipReason($message)) !== null) {
+            $message->update(['status' => CustomerMessageStatus::Skipped, 'error' => $reason]);
+
+            return false;
+        }
+
+        $this->claim($message);
         $maxAttempts = max(1, (int) config('garage.messaging_retry.max_attempts', 3));
-        $message->attempts = (int) $message->attempts + 1;
-        $message->last_attempt_at = now();
 
         try {
             $message->provider_message_id = $this->gateway->send($message);
@@ -297,21 +335,88 @@ class MessagingService
         }
     }
 
+    /**
+     * Nhân viên bấm gửi ngay / gửi lại một tin. Kết quả nằm ở status và error của tin trả về.
+     */
     public function retry(CustomerMessage $message): CustomerMessage
     {
-        if ($message->status !== CustomerMessageStatus::Failed
-            && $message->status !== CustomerMessageStatus::Pending) {
-            throw new DomainException('Chỉ gửi lại tin đang chờ hoặc thất bại.');
+        $message->refresh();
+
+        if (in_array($message->status, [CustomerMessageStatus::Pending, CustomerMessageStatus::Failed], true)) {
+            $message->update(['phone' => self::currentPhone($message)]);
         }
 
-        $message->status = CustomerMessageStatus::Pending;
-        $message->scheduled_at = now();
-        $message->error = null;
-        $message->save();
+        $this->deliver($message);
 
-        $this->deliver($message->fresh() ?? $message);
+        return $message;
+    }
 
-        return $message->fresh() ?? $message;
+    /**
+     * Số đang ghi trong hồ sơ khách: số cũ gõ sai đã sửa thì gửi lại phải tới số mới.
+     */
+    public static function currentPhone(CustomerMessage $message): string
+    {
+        return self::normalizePhone($message->customer?->phone) ?? $message->phone;
+    }
+
+    /**
+     * Giành quyền gửi tin: máy tự gửi mỗi 5 phút và nhân viên bấm cùng lúc thì chỉ một bên gửi.
+     * Đang gửi = vừa thử trong một phút qua và chưa có lỗi trả về.
+     */
+    private function claim(CustomerMessage $message): void
+    {
+        $claimed = CustomerMessage::query()
+            ->whereKey($message->id)
+            ->whereIn('status', [CustomerMessageStatus::Pending, CustomerMessageStatus::Failed])
+            ->where('attempts', $message->attempts)
+            ->where(fn (Builder $query): Builder => $query
+                ->whereNotNull('error')
+                ->orWhereNull('last_attempt_at')
+                ->orWhere('last_attempt_at', '<=', now()->subMinute()))
+            ->update(['attempts' => $message->attempts + 1, 'last_attempt_at' => now(), 'error' => null]);
+
+        if ($claimed !== 1) {
+            throw new DomainException('Tin này đang được gửi, chờ một phút rồi xem lại.');
+        }
+
+        $message->refresh();
+    }
+
+    /**
+     * Từ lúc tạo tin tới lúc gửi, khách có thể đã từ chối, bán xe hoặc đưa xe vào xưởng.
+     */
+    private function skipReason(CustomerMessage $message): ?string
+    {
+        $customer = $message->customer;
+        $vehicle = $message->vehicle;
+        $isReminder = $message->type === CustomerMessageType::MaintenanceReminder;
+
+        return match (true) {
+            $customer?->reminder_opt_out && ($isReminder || $message->type === CustomerMessageType::AppointmentReminder) => 'Khách đã từ chối nhận tin nhắc.',
+            ! $customer?->messaging_opt_in && ($isReminder || in_array($message->type, [CustomerMessageType::StatusUpdate, CustomerMessageType::FeedbackRequest], true)) => 'Khách không còn đồng ý nhận tin.',
+            $isReminder && $vehicle !== null && $vehicle->customer_id !== $message->customer_id => 'Xe đã đổi chủ.',
+            $isReminder && $vehicle !== null && ($reason = $this->reminderNotNeeded($vehicle)) !== null => 'Xe '.$reason.'.',
+            $message->type === CustomerMessageType::FeedbackRequest && $message->workOrder?->feedback_at !== null => 'Khách đã đánh giá rồi.',
+            default => null,
+        };
+    }
+
+    private function reminderNotNeeded(Vehicle $vehicle): ?string
+    {
+        if ($vehicle->workOrders()->where('status', '!=', WorkOrderStatus::Delivered)->exists()) {
+            return 'đang nằm trong xưởng';
+        }
+
+        return $vehicle->reminderStatus((int) config('garage.maintenance.remind_before_days', 14)) === null
+            ? 'chưa tới hạn bảo dưỡng'
+            : null;
+    }
+
+    private static function expectedDatePassed(Vehicle $vehicle): bool
+    {
+        $timezone = (string) config('garage.timezone');
+
+        return (bool) $vehicle->predictedServiceDate()?->timezone($timezone)->lt(now($timezone)->startOfDay());
     }
 
     public function reminderBody(Vehicle $vehicle): string
@@ -322,7 +427,7 @@ class MessagingService
         $nextOdo = $vehicle->next_service_odo;
         $name = Vehicle::nameOf($vehicle, false);
         $car = $vehicle->license_plate.($name !== '' ? ' ('.$name.')' : '');
-        $when = $vehicle->isMaintenanceDue() ? 'đã đến hạn bảo dưỡng' : 'sắp đến hạn bảo dưỡng';
+        $when = $vehicle->isMaintenanceDue() || self::expectedDatePassed($vehicle) ? 'đã đến hạn bảo dưỡng' : 'sắp đến hạn bảo dưỡng';
         $milestones = collect([
             $nextOdo !== null ? 'mốc '.number_format($nextOdo, 0, ',', '.').' km' : null,
             $due !== null ? 'khoảng ngày '.$due->timezone($timezone)->format('d/m/Y') : null,

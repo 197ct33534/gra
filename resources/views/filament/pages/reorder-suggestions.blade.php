@@ -1,5 +1,7 @@
 <x-filament-panels::page>
     @php($rows = $this->getSuggestions())
+    @php($canSeeCosts = \App\Models\User::currentCanSeeCosts())
+    @php($manyBranches = \App\Models\Branch::isMultiple())
 
     <style>
         .ro-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -30,7 +32,7 @@
         <x-filament::button wire:click="createDraftPo" wire:confirm="Tạo đơn mua nháp với các dòng đã chọn?">
             Tạo đơn mua nháp
         </x-filament::button>
-        <span class="ro-muted">SL đề xuất ≈ max(ngưỡng×2 − tồn khả dụng, ngưỡng).</span>
+        <span class="ro-muted">Đề xuất nhập = đủ để tồn khả dụng lên gấp đôi ngưỡng, trừ số đang đặt mua chưa về. Khả dụng = tồn kho trừ phần đang giữ cho xe.</span>
     </div>
 
     <x-filament::section>
@@ -44,35 +46,50 @@
                     <th class="hide-phone">Nhóm</th>
                     <th class="num">Khả dụng</th>
                     <th class="num hide-phone">Ngưỡng</th>
+                    <th class="hide-phone">Đang đặt</th>
                     <th class="num">Đề xuất nhập</th>
-                    <th class="num hide-phone">Giá vốn</th>
+                    @if ($canSeeCosts)
+                        <th class="num hide-phone">Giá vốn</th>
+                    @endif
                 </tr>
                 </thead>
                 <tbody>
                 @forelse ($rows as $row)
-                    <tr>
+                    <tr wire:key="part-{{ $row['part']->id }}">
                         <td>
-                            <input type="checkbox" value="{{ $row['part']->id }}" wire:model="selected">
+                            <input type="checkbox" value="{{ $row['part']->id }}" wire:model="selected" aria-label="Chọn {{ $row['part']->name }}" @disabled($row['suggest_qty'] === 0)>
                         </td>
                         <td class="hide-phone">{{ $row['part']->sku }}</td>
                         <td>
-                            {{ $row['part']->name }}
+                            {{ $row['part']->name }}@if ($manyBranches && $row['part']->branch) <span class="ro-muted">({{ $row['part']->branch->code }})</span>@endif
+
                             {{-- Điện thoại: SKU / nhóm / ngưỡng / giá vốn bị ẩn nên ghi gọn dưới tên. --}}
                             <span class="phone-only" style="opacity:.7">{{ collect([
                                 $row['part']->sku,
                                 $row['part']->category?->name,
                                 'Ngưỡng '.$row['part']->min_stock_alert,
-                                \App\Filament\Pages\ReorderSuggestions::money((float) $row['part']->cost_price),
+                                $row['incoming'] > 0 ? 'Đang đặt '.$row['incoming'].': '.implode(', ', $row['incoming_codes']) : null,
+                                $canSeeCosts ? \App\Filament\Pages\ReorderSuggestions::money((float) $row['part']->cost_price) : null,
                             ])->filter()->implode(' · ') }}</span>
                         </td>
                         <td class="hide-phone">{{ $row['part']->category?->name }}</td>
                         <td class="num {{ $row['available'] <= 0 ? 'ro-danger' : '' }}">{{ $row['available'] }}</td>
                         <td class="num hide-phone">{{ $row['part']->min_stock_alert }}</td>
+                        <td class="hide-phone">
+                            @if ($row['incoming'] > 0)
+                                {{ $row['incoming'] }}
+                                <span class="ro-muted">{{ implode(', ', $row['incoming_codes']) }}</span>
+                            @else
+                                —
+                            @endif
+                        </td>
                         <td class="num">{{ $row['suggest_qty'] }}</td>
-                        <td class="num hide-phone">{{ \App\Filament\Pages\ReorderSuggestions::money((float) $row['part']->cost_price) }}</td>
+                        @if ($canSeeCosts)
+                            <td class="num hide-phone">{{ \App\Filament\Pages\ReorderSuggestions::money((float) $row['part']->cost_price) }}</td>
+                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="ro-muted">Không có mã dưới ngưỡng tồn.</td></tr>
+                    <tr><td colspan="9" class="ro-muted">Không có mã dưới ngưỡng tồn.</td></tr>
                 @endforelse
                 </tbody>
             </table>

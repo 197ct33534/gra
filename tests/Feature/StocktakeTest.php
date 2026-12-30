@@ -61,7 +61,7 @@ class StocktakeTest extends TestCase
         $part = app(InventoryService::class)->createPart($data, $admin->id);
         $this->assertSame(Branch::defaultId(), $part->branch_id);
         Livewire::test(CreatePart::class)->fillForm($data)
-            ->call('create')->assertHasFormErrors(['sku' => 'unique']);
+            ->call('create')->assertHasFormErrors(['sku']);
         Livewire::test(CreatePart::class)->fillForm($data + ['branch_id' => $other->id])
             ->call('create')->assertHasNoFormErrors();
         $this->assertDatabaseHas('parts', ['sku' => 'QA-SKU', 'branch_id' => $other->id]);

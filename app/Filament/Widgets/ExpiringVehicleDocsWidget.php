@@ -25,7 +25,7 @@ class ExpiringVehicleDocsWidget extends TableWidget
     public function table(Table $table): Table
     {
         $days = max(1, (int) config('garage.vehicle_documents.warn_before_days', 30));
-        $until = now()->addDays($days)->toDateString();
+        $until = now((string) config('garage.timezone'))->addDays($days)->toDateString();
 
         return $table
             ->heading('Giấy tờ xe sắp/đã hết hạn ('.$days.' ngày)')
@@ -37,19 +37,40 @@ class ExpiringVehicleDocsWidget extends TableWidget
                             ->orWhere(fn (Builder $q2) => $q2->whereNotNull('insurance_expires_at')->whereDate('insurance_expires_at', '<=', $until))
                             ->orWhere(fn (Builder $q2) => $q2->whereNotNull('inspection_expires_at')->whereDate('inspection_expires_at', '<=', $until));
                     })
-                    ->orderByRaw('coalesce(registration_expires_at, insurance_expires_at, inspection_expires_at)'),
+                    // Giấy tờ hết hạn sớm nhất của mỗi xe quyết định thứ tự, xe cần gọi trước nằm trên.
+                    ->orderByRaw(self::nearestExpirySql()),
             )
             ->columns([
                 TextColumn::make('license_plate')->label('Biển số')->badge()
                     // Điện thoại: khách và các ngày hết hạn ghi gọn dưới biển số (CSS ẩn dòng này từ 768px).
                     ->description(fn (Vehicle $record): Htmlable => self::phoneSummary($record)),
                 TextColumn::make('customer.name')->label('Khách')->visibleFrom('md'),
-                TextColumn::make('registration_expires_at')->label('ĐKXD')->date('d/m/Y')->placeholder('—')->visibleFrom('md'),
-                TextColumn::make('insurance_expires_at')->label('BH')->date('d/m/Y')->placeholder('—')->visibleFrom('md'),
-                TextColumn::make('inspection_expires_at')->label('Đăng kiểm')->date('d/m/Y')->placeholder('—')->visibleFrom('md'),
+                TextColumn::make('registration_expires_at')->label('ĐKXD')->date('d/m/Y')->color(self::expiryColor(...))->placeholder('—')->visibleFrom('md'),
+                TextColumn::make('insurance_expires_at')->label('BH')->date('d/m/Y')->color(self::expiryColor(...))->placeholder('—')->visibleFrom('md'),
+                TextColumn::make('inspection_expires_at')->label('Đăng kiểm')->date('d/m/Y')->color(self::expiryColor(...))->placeholder('—')->visibleFrom('md'),
             ])
             ->recordUrl(fn (Vehicle $record): string => VehicleResource::getUrl('edit', ['record' => $record]))
             ->emptyStateHeading('Không có giấy tờ sắp hết hạn');
+    }
+
+    private static function nearestExpirySql(): string
+    {
+        [$a, $b, $c] = array_map(
+            fn (string $column): string => "coalesce({$column}, '9999-12-31')",
+            ['registration_expires_at', 'insurance_expires_at', 'inspection_expires_at'],
+        );
+
+        return "case when {$a} <= {$b} and {$a} <= {$c} then {$a} when {$b} <= {$c} then {$b} else {$c} end";
+    }
+
+    private static function isExpired(CarbonInterface $date): bool
+    {
+        return $date->toDateString() < now((string) config('garage.timezone'))->toDateString();
+    }
+
+    private static function expiryColor(?CarbonInterface $state): ?string
+    {
+        return $state !== null && self::isExpired($state) ? 'danger' : null;
     }
 
     /**
@@ -64,9 +85,7 @@ class ExpiringVehicleDocsWidget extends TableWidget
 
             $text = e($label.' '.$date->format('d/m/Y'));
 
-            $expired = $date->toDateString() < now((string) config('garage.timezone'))->toDateString();
-
-            return new HtmlString($expired ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
+            return new HtmlString(self::isExpired($date) ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
         };
 
         return PhoneTable::summary([

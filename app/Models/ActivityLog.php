@@ -14,6 +14,8 @@ class ActivityLog extends Model
 {
     public const UPDATED_AT = null;
 
+    public const ACTOR_CUSTOMER = 'customer';
+
     /**
      * @var list<string>
      */
@@ -41,6 +43,12 @@ class ActivityLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function actorName(): string
+    {
+        return $this->user?->name
+            ?? (($this->properties['actor'] ?? null) === self::ACTOR_CUSTOMER ? 'Khách (qua link)' : 'Hệ thống');
     }
 
     public function subject(): MorphTo

@@ -83,7 +83,8 @@ class AppointmentFlowTest extends TestCase
         $appointment = $service->create([
             'vehicle_id' => $vehicle->id,
             'customer_id' => $vehicle->customer_id,
-            'scheduled_start' => now()->addHours(6),
+            // Hai ngày nữa: cầu có xe mẫu tới 17:00 hôm nay, hẹn trong ngày thì test đỏ hay xanh tùy giờ chạy.
+            'scheduled_start' => now()->addDays(2),
             'lift_bay' => 'Cầu 3',
         ], $admin->id);
 

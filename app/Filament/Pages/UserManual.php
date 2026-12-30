@@ -33,8 +33,15 @@ class UserManual extends Page
 
     public function manualHtml(): HtmlString
     {
+        $manual = (string) file_get_contents(resource_path('markdown/cam-nang.md'));
+
+        if (! config('garage.onboarding_tour_enabled')) {
+            // Robot đang tắt: bỏ dòng chỉ cách mở Robot.
+            $manual = (string) preg_replace('/^- .*Robot.*\R/mu', '', $manual);
+        }
+
         return new HtmlString(Str::markdown(
-            (string) file_get_contents(resource_path('markdown/cam-nang.md')),
+            $manual,
             ['html_input' => 'strip', 'allow_unsafe_links' => false],
         ));
     }

@@ -19,6 +19,7 @@
         .nps-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
         .nps-table th, .nps-table td { padding: 8px 10px; border-bottom: 1px solid var(--gv-line); text-align: left; }
         .nps-table .num { text-align: right; white-space: nowrap; }
+        @media (max-width: 767px) { .nps-table th, .nps-table td { padding: 8px 4px; } }
         .nps-muted { opacity: .65; font-size: 12px; }
     </style>
 
@@ -39,8 +40,8 @@
 
     <div class="nps-grid">
         <div class="nps-stat"><div class="lbl">Số đánh giá</div><div class="val">{{ $stats['count'] }}</div></div>
-        <div class="nps-stat"><div class="lbl">Điểm TB</div><div class="val">{{ number_format($stats['avg'], 2, ',', '.') }}</div></div>
-        <div class="nps-stat"><div class="lbl">NPS*</div><div class="val">{{ $stats['nps'] }}</div></div>
+        <div class="nps-stat"><div class="lbl">Điểm TB</div><div class="val">{{ \App\Filament\Pages\NpsReport::display($stats['avg'], $stats['count'], 2) }}</div></div>
+        <div class="nps-stat"><div class="lbl">NPS*</div><div class="val">{{ \App\Filament\Pages\NpsReport::display($stats['nps'], $stats['count'], 1) }}</div></div>
         <div class="nps-stat"><div class="lbl">5★ / ≤2★</div><div class="val">{{ $stats['promoters'] }} / {{ $stats['detractors'] }}</div></div>
     </div>
 
@@ -76,9 +77,9 @@
                     <tr style="{{ $point['month'] === $month ? 'font-weight:700' : '' }}">
                         <td>{{ $point['label'] }}</td>
                         <td class="num">{{ $point['count'] }}</td>
-                        <td class="num">{{ $point['count'] > 0 ? number_format($point['avg'], 2, ',', '.') : '—' }}</td>
+                        <td class="num">{{ \App\Filament\Pages\NpsReport::display($point['avg'], $point['count'], 2) }}</td>
                         <td class="num hide-phone">{{ $point['promoters'] }} / {{ $point['detractors'] }}</td>
-                        <td class="num">{{ $point['count'] > 0 ? $point['nps'] : '—' }}</td>
+                        <td class="num">{{ \App\Filament\Pages\NpsReport::display($point['nps'], $point['count'], 1) }}</td>
                     </tr>
                 @endforeach
                 </tbody>
@@ -97,7 +98,7 @@
                     <th>Xe / Lệnh</th>
                     <th class="hide-phone">Cố vấn</th>
                     <th class="num">Điểm</th>
-                    <th>Nhận xét</th>
+                    <th class="hide-phone">Nhận xét</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -118,10 +119,14 @@
                         <td>
                             <div style="font-weight:600">{{ $order->vehicle?->license_plate }} · {{ $order->code }}</div>
                             <div class="nps-muted">{{ $order->customer?->name }}</div>
+                            {{-- Điện thoại: cột Nhận xét bị ẩn nên ghi ở đây. --}}
+                            @if (filled($order->feedback_comment))
+                                <div class="phone-only" style="min-width:0;overflow-wrap:anywhere">“{{ $order->feedback_comment }}”</div>
+                            @endif
                         </td>
                         <td class="hide-phone">{{ $order->serviceAdvisor?->name ?? '—' }}</td>
                         <td class="num" style="font-weight:700">{{ $order->feedback_score }}★</td>
-                        <td>{{ $order->feedback_comment ?: '—' }}</td>
+                        <td class="hide-phone">{{ $order->feedback_comment ?: '—' }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="6" class="nps-muted">Chưa có đánh giá nào trong tháng này.</td></tr>

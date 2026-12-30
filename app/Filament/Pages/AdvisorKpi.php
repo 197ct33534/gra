@@ -42,6 +42,13 @@ class AdvisorKpi extends Page
         $this->month = PayrollService::currentMonth();
     }
 
+    public function updatedMonth(string $value): void
+    {
+        if (! array_key_exists($value, self::monthOptions())) {
+            $this->month = PayrollService::currentMonth();
+        }
+    }
+
     /**
      * @return array<string, string>
      */

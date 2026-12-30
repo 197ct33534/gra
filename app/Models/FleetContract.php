@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class FleetContract extends Model
 {
@@ -45,12 +46,40 @@ class FleetContract extends Model
     }
 
     /**
+     * Hợp đồng có áp dụng vào ngày này không, tính theo ngày giờ Việt Nam. Cùng điều kiện với scopeActive().
+     */
+    public function isInForce(?Carbon $on = null): bool
+    {
+        $day = self::localDay($on);
+
+        return $this->is_active && $this->starts_at->toDateString() <= $day && ($this->ends_at === null || $this->ends_at->toDateString() >= $day);
+    }
+
+    /**
+     * Công tắc "Đang hiệu lực" bật mà quá ngày thì hợp đồng vẫn không được áp dụng.
+     */
+    public function statusLabel(): string
+    {
+        return match (true) {
+            ! $this->is_active => 'Đã tắt',
+            $this->isInForce() => 'Đang hiệu lực',
+            $this->starts_at->toDateString() > self::localDay() => 'Chưa tới ngày',
+            default => 'Hết hạn',
+        };
+    }
+
+    private static function localDay(?Carbon $on = null): string
+    {
+        return ($on ?? now())->copy()->timezone((string) config('garage.timezone'))->toDateString();
+    }
+
+    /**
      * @param  Builder<FleetContract>  $query
      * @return Builder<FleetContract>
      */
     public function scopeActive(Builder $query): Builder
     {
-        $today = now()->toDateString();
+        $today = self::localDay();
 
         return $query->where('is_active', true)
             ->whereDate('starts_at', '<=', $today)

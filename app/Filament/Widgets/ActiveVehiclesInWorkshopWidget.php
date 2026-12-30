@@ -23,6 +23,8 @@ class ActiveVehiclesInWorkshopWidget extends TableWidget
     {
         return $table
             ->heading('Tiến độ xe đang sửa chữa tại xưởng')
+            // Nhiều hơn ô 'Xe đang tại xưởng' (chỉ đếm xe đang chẩn đoán, sửa, kiểm tra), nên phải nói rõ.
+            ->description('Mọi xe chưa xong, gồm cả xe mới tiếp nhận và xe chờ khách duyệt giá.')
             ->query(
                 WorkOrder::query()
                     ->with(['customer', 'vehicle', 'serviceAdvisor', 'items.technician'])

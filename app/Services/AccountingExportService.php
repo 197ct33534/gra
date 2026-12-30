@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Models\SupplierBill;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AccountingExportService
@@ -51,11 +52,13 @@ class AccountingExportService
 
     public function monthlyPurchaseCsv(string $month): StreamedResponse
     {
-        ['start' => $start, 'end' => $end] = PayrollService::monthRange($month);
+        // Ngày hóa đơn là ngày trên giấy, không có giờ: lấy đúng ngày đầu và ngày cuối tháng.
+        $first = Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfMonth();
 
         $bills = SupplierBill::query()
             ->with('supplier')
-            ->whereBetween('bill_date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('bill_date', '>=', $first->toDateString())
+            ->whereDate('bill_date', '<=', $first->copy()->endOfMonth()->toDateString())
             ->orderBy('id')
             ->get();
 

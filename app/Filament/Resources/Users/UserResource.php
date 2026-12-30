@@ -10,6 +10,7 @@ use App\Filament\Support\PhoneTable;
 use App\Models\User;
 use App\Services\PayrollService;
 use BackedEnum;
+use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -22,6 +23,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class UserResource extends Resource
@@ -53,7 +55,11 @@ class UserResource extends Resource
                 ->label('Email đăng nhập')
                 ->email()
                 ->required()
-                ->unique(ignoreRecord: true)
+                ->rule(fn (?User $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                    if (User::query()->whereEmailIs((string) $value)->when($record, fn (Builder $query) => $query->whereKeyNot($record->getKey()))->exists()) {
+                        $fail('Email đăng nhập đã tồn tại trong hệ thống.');
+                    }
+                })
                 ->maxLength(255),
             Select::make('role')
                 ->label('Vai trò')
@@ -61,7 +67,11 @@ class UserResource extends Resource
                 ->required()
                 ->native(false)
                 ->live()
-                ->helperText('Quản trị: xem giá vốn, lãi gộp, nhật ký. Cố vấn: tiếp nhận, báo giá, thu tiền. Kỹ thuật viên: xem lệnh và bảng điều phối, không thấy tiền.'),
+                // Tự hạ quyền là mất luôn màn này, gara có thể không còn ai là chủ.
+                ->disabled(fn (?User $record): bool => $record !== null && $record->is(User::current()))
+                ->helperText(fn (?User $record): string => $record !== null && $record->is(User::current())
+                    ? 'Không tự đổi vai trò của chính mình. Cần đổi thì nhờ một chủ gara khác.'
+                    : 'Quản trị: xem giá vốn, lãi gộp, nhật ký. Cố vấn: tiếp nhận, báo giá, thu tiền. Kỹ thuật viên: xem lệnh và bảng điều phối, không thấy tiền.'),
             TextInput::make('commission_rate')
                 ->label('% tiền công được hưởng (lương khoán)')
                 ->numeric()
@@ -73,7 +83,8 @@ class UserResource extends Resource
                 ->visible(fn (Get $get): bool => in_array($get('role'), [UserRole::Technician, UserRole::Technician->value], true)),
             Select::make('branch_id')
                 ->label('Chi nhánh')
-                ->relationship('branch', 'name')
+                ->relationship('branch', 'name', fn (Builder $query, ?User $record): Builder => $query
+                    ->where(fn (Builder $query): Builder => $query->where('is_active', true)->orWhere('id', $record?->branch_id)))
                 ->searchable()
                 ->preload()
                 ->native(false)
@@ -85,7 +96,7 @@ class UserResource extends Resource
                 ->minLength(8)
                 ->required(fn (mixed $livewire): bool => $livewire instanceof CreateRecord)
                 ->dehydrated(fn (?string $state): bool => filled($state))
-                ->helperText('Để trống khi sửa nếu không đổi mật khẩu.'),
+                ->helperText(fn (mixed $livewire): string => $livewire instanceof CreateRecord ? 'Từ 8 ký tự.' : 'Để trống nếu không đổi mật khẩu.'),
         ]);
     }
 

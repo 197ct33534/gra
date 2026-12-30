@@ -36,8 +36,7 @@ class InsuranceReceivableWidget extends StatsOverviewWidget
     {
         $open = $this->openInvoices();
         $total = round((float) $open->sum(fn (Invoice $invoice): float => $invoice->outstandingAmount()), 2);
-        $oldest = $open->min('created_at');
-        $oldestDays = $oldest !== null ? (int) $oldest->copy()->startOfDay()->diffInDays(now()->startOfDay()) : 0;
+        $oldestDays = (int) $open->max(fn (Invoice $invoice): int => $invoice->debtAgeDays());
         $topCompany = $open
             ->groupBy(fn (Invoice $invoice): string => $invoice->payer_name ?: 'Chưa ghi tên')
             ->map(fn (Collection $invoices): float => round((float) $invoices->sum(fn (Invoice $invoice): float => $invoice->outstandingAmount()), 2))

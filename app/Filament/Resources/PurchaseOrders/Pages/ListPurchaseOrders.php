@@ -63,7 +63,7 @@ class ListPurchaseOrders extends ListRecords
             ];
         }
 
-        return ReportWorkbook::download('don-mua-hang-'.now()->format('Ymd-His').'.xlsx', [
+        return ReportWorkbook::download('don-mua-hang-'.now($tz)->format('Ymd-His').'.xlsx', [
             'Đơn mua hàng' => $rows,
         ]);
     }

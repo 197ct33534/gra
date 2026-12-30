@@ -51,7 +51,7 @@ class PublicStatusController extends Controller
         try {
             $order = $portal->findByStatusToken($token);
         } catch (DomainException $e) {
-            abort(404, $e->getMessage());
+            abort(response()->view('public.link-invalid', ['message' => $e->getMessage()], 404));
         }
 
         $showMoney = in_array($order->status, [
@@ -68,12 +68,13 @@ class PublicStatusController extends Controller
             'token' => $token,
             'garage' => config('garage'),
             'showMoney' => $showMoney,
+            'split' => $order->isInsuranceClaim() ? $order->paymentSplit() : null,
             'timeline' => $this->timeline($order->status),
         ]);
     }
 
     /**
-     * @return list<array{key: string, label: string, done: bool, current: bool}>
+     * @return list<array{key: string, label: string, done: bool, current: bool, note: string}>
      */
     private function timeline(WorkOrderStatus $status): array
     {
@@ -87,6 +88,14 @@ class PublicStatusController extends Controller
             WorkOrderStatus::Completed->value => 'Hoàn thành',
             WorkOrderStatus::Delivered->value => 'Bàn giao',
         ];
+
+        // Bước hiện tại đang chờ ai làm gì. Các bước khác là thợ đang làm.
+        $note = match ($status) {
+            WorkOrderStatus::Quoted => 'Chờ bạn duyệt',
+            WorkOrderStatus::CustomerApproved => 'Chờ thợ nhận xe',
+            WorkOrderStatus::Completed => 'Mời bạn tới nhận xe',
+            default => 'Đang thực hiện',
+        };
 
         $order = array_keys($steps);
         $currentIdx = array_search($status->value, $order, true);
@@ -102,6 +111,7 @@ class PublicStatusController extends Controller
                 'label' => $label,
                 'done' => $idx !== false && $idx < $currentIdx,
                 'current' => $key === $status->value,
+                'note' => $note,
             ];
         }
 

@@ -16,6 +16,8 @@ class RevenueChartWidget extends ChartWidget
 
     protected ?string $heading = 'Doanh thu 7 ngày gần nhất';
 
+    protected ?string $description = 'Tiền đã thu trên hóa đơn, xếp theo ngày lập hóa đơn';
+
     protected ?string $maxHeight = '16rem';
 
     protected function getType(): string

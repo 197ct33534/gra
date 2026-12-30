@@ -194,7 +194,7 @@ class OnboardingTours
                 'title' => 'Báo giá cho khách',
                 'button' => 'In Báo giá',
                 'fallback' => $later,
-                'text' => 'In báo giá đưa khách cầm, hoặc dùng Link duyệt BG gửi Zalo cho khách xem trên điện thoại.',
+                'text' => 'In báo giá đưa khách cầm, hoặc ra danh sách lệnh bấm Liên kết duyệt báo giá, chép link gửi Zalo cho khách xem trên điện thoại.',
             ],
             [
                 'title' => 'Khách chốt',

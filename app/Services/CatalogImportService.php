@@ -98,78 +98,55 @@ class CatalogImportService
         $updated = 0;
         $skipped = 0;
         $errors = [];
+        $seen = [];
 
         foreach ($rows as $row) {
             $line = $row['_line'] ?? '?';
 
             try {
-                DB::transaction(function () use ($row, &$created, &$updated): void {
-                    $sku = trim((string) ($row['sku'] ?? ''));
-                    $name = trim((string) ($row['name'] ?? ''));
-                    $categoryName = trim((string) ($row['category'] ?? ''));
+                $sku = trim((string) ($row['sku'] ?? ''));
 
-                    if ($sku === '' || $name === '') {
-                        throw new DomainException('Thiếu SKU hoặc tên phụ tùng.');
-                    }
+                if ($sku === '') {
+                    throw new DomainException('Thiếu SKU.');
+                }
 
-                    if ($categoryName === '') {
-                        throw new DomainException('Thiếu nhóm phụ tùng.');
-                    }
+                if (isset($seen[strtolower($sku)])) {
+                    throw new DomainException("SKU {$sku} đã có ở dòng {$seen[strtolower($sku)]} của file.");
+                }
 
-                    $category = PartCategory::query()->firstOrCreate(
-                        ['name' => $categoryName],
-                        ['parent_id' => null],
-                    );
-
-                    $cost = VietnameseMoney::parse($row['cost_price'] ?? null);
-                    $sell = VietnameseMoney::parse($row['selling_price'] ?? null);
-
-                    if ($cost === null || $sell === null) {
-                        throw new DomainException('Thiếu hoặc sai giá vốn/giá bán.');
-                    }
-
-                    $payload = [
-                        'category_id' => $category->id,
-                        'name' => $name,
-                        'unit' => filled($row['unit'] ?? null) ? trim((string) $row['unit']) : 'cái',
-                        'cost_price' => $cost,
-                        'selling_price' => $sell,
-                        'oem_code' => filled($row['oem_code'] ?? null) ? trim((string) $row['oem_code']) : null,
-                        'shelf_location' => filled($row['shelf_location'] ?? null) ? trim((string) $row['shelf_location']) : null,
-                        'min_stock_alert' => max(0, (int) ($row['min_stock_alert'] ?? 5)),
-                    ];
-
-                    if (array_key_exists('warranty_months', $row) && trim((string) $row['warranty_months']) !== '') {
-                        $payload['warranty_months'] = max(0, (int) $row['warranty_months']);
-                    }
-
-                    if (array_key_exists('warranty_km', $row) && trim((string) $row['warranty_km']) !== '') {
-                        $payload['warranty_km'] = max(0, (int) $row['warranty_km']);
-                    }
-
+                DB::transaction(function () use ($row, $sku, &$created, &$updated): void {
+                    $payload = $this->partPayload($row);
                     $branchId = Part::defaultBranchIdForCurrentUser();
-                    $existing = Part::query()
-                        ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
-                        ->where('sku', $sku)
-                        ->first();
+                    $existing = Part::findBySku($sku, $branchId);
 
                     if ($existing instanceof Part) {
                         // Không đè tồn kho khi cập nhật — tránh phá số kiểm kê.
                         $existing->fill($payload);
                         $existing->save();
                         $updated++;
-                    } else {
-                        $stock = max(0, (int) ($row['stock_quantity'] ?? 0));
-                        app(InventoryService::class)->createPart([
-                            ...$payload,
-                            'branch_id' => $branchId,
-                            'sku' => $sku,
-                            'stock_quantity' => $stock,
-                            'reserved_quantity' => 0,
-                        ], auth()->id());
-                        $created++;
+
+                        return;
                     }
+
+                    $missing = array_diff_key(['name' => 'tên phụ tùng', 'category_id' => 'nhóm phụ tùng', 'cost_price' => 'giá vốn', 'selling_price' => 'giá bán'], $payload);
+
+                    if ($missing !== []) {
+                        throw new DomainException('Mã mới còn thiếu '.implode(', ', $missing).'.');
+                    }
+
+                    app(InventoryService::class)->createPart([
+                        'unit' => 'cái',
+                        'min_stock_alert' => 5,
+                        ...$payload,
+                        'branch_id' => $branchId,
+                        'sku' => $sku,
+                        'stock_quantity' => filled($row['stock_quantity'] ?? null) ? $this->wholeNumber((string) $row['stock_quantity'], 'Tồn kho') : 0,
+                        'reserved_quantity' => 0,
+                    ], auth()->id());
+                    $created++;
                 });
+
+                $seen[strtolower($sku)] = $line;
             } catch (DomainException $e) {
                 $skipped++;
                 $errors[] = "Dòng {$line}: ".$e->getMessage();
@@ -180,6 +157,70 @@ class CatalogImportService
         }
 
         return compact('created', 'updated', 'skipped', 'errors');
+    }
+
+    /**
+     * Chỉ lấy những ô có dữ liệu: cột thiếu hoặc để trống không được xóa thông tin đang có của mã.
+     *
+     * @param  array<string, string>  $row
+     * @return array<string, mixed>
+     */
+    private function partPayload(array $row): array
+    {
+        $payload = [];
+
+        foreach (['name', 'unit', 'oem_code', 'shelf_location'] as $field) {
+            if (filled($row[$field] ?? null)) {
+                $payload[$field] = trim((string) $row[$field]);
+            }
+        }
+
+        foreach (['cost_price' => 'Giá vốn', 'selling_price' => 'Giá bán'] as $field => $label) {
+            if (filled($row[$field] ?? null)) {
+                $payload[$field] = $this->money((string) $row[$field], $label);
+            }
+        }
+
+        foreach (['min_stock_alert' => 'Ngưỡng cảnh báo tồn', 'warranty_months' => 'Số tháng bảo hành', 'warranty_km' => 'Số km bảo hành'] as $field => $label) {
+            if (filled($row[$field] ?? null)) {
+                $payload[$field] = $this->wholeNumber((string) $row[$field], $label);
+            }
+        }
+
+        if (filled($row['category'] ?? null)) {
+            $payload['category_id'] = (PartCategory::findByName($row['category'])
+                ?? PartCategory::query()->create(['name' => Str::squish((string) $row['category'])]))->id;
+        }
+
+        return $payload;
+    }
+
+    /**
+     * "1.500.000", "1,500,000 đ", "1.500.000,00" → 1500000. Chữ và số âm thì báo lỗi, không đoán.
+     */
+    private function money(string $raw, string $label): int
+    {
+        $value = preg_replace('/\s|vnđ|vnd|đ|₫/iu', '', $raw) ?? '';
+
+        if (preg_match('/^(\d+|\d{1,3}(?:[.,]\d{3})+)(?:[.,](\d{1,2}))?$/', $value, $matches) !== 1) {
+            throw new DomainException("{$label} không đọc được: {$raw}.");
+        }
+
+        return (int) round((float) (preg_replace('/\D/', '', $matches[1]).'.'.($matches[2] ?? '0')));
+    }
+
+    /**
+     * "12", "1.000", "12.0" → số nguyên. "2,5", "mười", "-3" thì báo lỗi.
+     */
+    private function wholeNumber(string $raw, string $label): int
+    {
+        $value = trim($raw);
+
+        return match (1) {
+            preg_match('/^\d{1,3}([.,]\d{3})+$/', $value) => (int) preg_replace('/\D/', '', $value),
+            preg_match('/^\d{1,9}([.,]0{1,2})?$/', $value) => (int) $value,
+            default => throw new DomainException("{$label} phải là số nguyên, không âm: {$raw}."),
+        };
     }
 
     /**

@@ -57,6 +57,8 @@ class SupplierResource extends Resource
                 ->required()
                 ->maxLength(30)
                 ->unique(ignoreRecord: true)
+                // Kiểm tra trùng trên đúng mã sẽ lưu: "ncc-ad" và "NCC-AD" là một.
+                ->mutateStateForValidationUsing(fn (?string $state): ?string => filled($state) ? mb_strtoupper(trim($state)) : $state)
                 ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? mb_strtoupper(trim($state)) : $state),
             TextInput::make('name')
                 ->label('Tên nhà cung cấp')
@@ -76,9 +78,11 @@ class SupplierResource extends Resource
                 ->maxLength(20),
             TextInput::make('payment_terms_days')
                 ->label('Hạn thanh toán (ngày)')
-                ->numeric()
+                ->integer()
                 ->minValue(0)
+                ->maxValue(365)
                 ->default(0)
+                ->dehydrateStateUsing(fn (mixed $state): int => (int) $state)
                 ->helperText('0 = trả ngay khi nhập.'),
             Textarea::make('address')
                 ->label('Địa chỉ')
@@ -162,6 +166,7 @@ class SupplierResource extends Resource
                 TextColumn::make('tax_code')
                     ->label('MST')
                     ->visibleFrom('md')
+                    ->searchable()
                     ->toggleable()
                     ->placeholder('—'),
                 TextColumn::make('payment_terms_days')

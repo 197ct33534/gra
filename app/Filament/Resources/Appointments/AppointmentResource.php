@@ -145,8 +145,10 @@ class AppointmentResource extends Resource
                 ->native(false),
             Select::make('service_advisor_id')
                 ->label('Cố vấn')
-                ->options(fn (): array => User::query()
+                ->options(fn (?Appointment $record): array => User::query()
                     ->whereIn('role', ['admin', 'service_advisor'])
+                    // Cố vấn đã đổi vai trò vẫn phải còn trong danh sách, nếu không lịch cũ không lưu được.
+                    ->when($record?->service_advisor_id, fn (Builder $query, int $id) => $query->orWhere('id', $id))
                     ->orderBy('name')
                     ->pluck('name', 'id')
                     ->all())

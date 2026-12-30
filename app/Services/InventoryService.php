@@ -11,6 +11,7 @@ use App\Models\StocktakeItem;
 use App\Models\StockTransaction;
 use App\Support\VietnameseMoney;
 use DomainException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class InventoryService
@@ -67,6 +68,7 @@ class InventoryService
                 'note' => $note,
                 'created_by' => $userId,
             ]);
+            $this->rebaseOpenCounts($locked->id, $difference);
 
             ActivityLogger::log(
                 ActivityEvent::StockAdjusted,
@@ -186,13 +188,30 @@ class InventoryService
     }
 
     /**
+     * Sửa sổ (kiểm kê, chỉnh tồn tay) không phải hàng ra vào: phiếu khác đã đếm mã này mà chưa áp dụng
+     * thì tồn sổ của nó cũng sửa theo, nếu không một phần mất sẽ bị trừ hai lần.
+     */
+    private function rebaseOpenCounts(int $partId, int $difference, ?int $exceptStocktakeId = null): void
+    {
+        StocktakeItem::query()
+            ->where('part_id', $partId)
+            ->whereHas('stocktake', fn (Builder $query): Builder => $query
+                ->whereIn('status', [StocktakeStatus::Draft, StocktakeStatus::Counting])
+                ->when($exceptStocktakeId !== null, fn (Builder $query): Builder => $query->whereKeyNot($exceptStocktakeId)))
+            ->get()
+            ->each(fn (StocktakeItem $item): bool => $item->update(['system_quantity' => (int) $item->system_quantity + $difference]));
+    }
+
+    /**
      * Áp dụng phiếu kiểm kê: lệch ≠ 0 → thẻ kho stocktake_adjustment.
+     *
+     * Lệch tính tại lúc đếm rồi cộng vào tồn hiện tại, để hàng xuất nhập sau khi đếm không bị mất.
      */
     public function applyStocktake(Stocktake $stocktake, int $userId): Stocktake
     {
         return DB::transaction(function () use ($stocktake, $userId): Stocktake {
             /** @var Stocktake $locked */
-            $locked = Stocktake::query()->whereKey($stocktake->id)->lockForUpdate()->with('items')->firstOrFail();
+            $locked = Stocktake::query()->whereKey($stocktake->id)->lockForUpdate()->with('items.part')->firstOrFail();
 
             if (! $locked->status->canApply()) {
                 throw new DomainException('Phiếu ở trạng thái "'.$locked->status->getLabel().'" không áp dụng được.');
@@ -205,7 +224,9 @@ class InventoryService
             $uncounted = $locked->items->filter(fn (StocktakeItem $item): bool => $item->counted_quantity === null);
 
             if ($uncounted->isNotEmpty()) {
-                throw new DomainException('Còn '.$uncounted->count().' mã chưa nhập số đếm thực tế.');
+                $skus = $uncounted->take(5)->map(fn (StocktakeItem $item): string => (string) $item->part?->sku)->implode(', ');
+
+                throw new DomainException('Còn '.$uncounted->count().' mã chưa nhập số đếm thực tế: '.$skus.($uncounted->count() > 5 ? '…' : '').'.');
             }
 
             $adjusted = 0;
@@ -213,27 +234,22 @@ class InventoryService
             foreach ($locked->items as $item) {
                 /** @var Part $part */
                 $part = Part::query()->whereKey($item->part_id)->lockForUpdate()->firstOrFail();
-                $counted = (int) $item->counted_quantity;
 
-                if ($counted < 0) {
+                if ((int) $item->counted_quantity < 0) {
                     throw new DomainException('Số đếm không được âm ('.$part->sku.').');
                 }
 
-                // Dùng tồn hiện tại lúc apply (có thể lệch snapshot nếu có giao dịch giữa chừng).
-                $before = (int) $part->stock_quantity;
-                $difference = $counted - $before;
-
-                $item->system_quantity = $before;
-                $item->difference = $difference;
                 $item->unit_cost = $part->cost_price;
                 $item->save();
+                $difference = (int) $item->difference;
 
                 if ($difference === 0) {
                     continue;
                 }
 
-                $part->stock_quantity = $counted;
+                $part->stock_quantity = (int) $part->stock_quantity + $difference;
                 $part->save();
+                $this->rebaseOpenCounts($part->id, $difference, $locked->id);
 
                 StockTransaction::query()->create([
                     'part_id' => $part->id,

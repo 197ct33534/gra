@@ -59,7 +59,7 @@ class ListSupplierBills extends ListRecords
             ];
         }
 
-        return ReportWorkbook::download('cong-no-ncc-'.now()->format('Ymd-His').'.xlsx', [
+        return ReportWorkbook::download('cong-no-ncc-'.now((string) config('garage.timezone'))->format('Ymd-His').'.xlsx', [
             'Công nợ NCC' => $rows,
         ]);
     }

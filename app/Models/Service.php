@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Enums\WorkOrderItemType;
+use App\Models\Concerns\KeptWhileInUse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Service extends Model
 {
+    use KeptWhileInUse;
+
     /**
      * @var list<string>
      */
@@ -33,6 +36,11 @@ class Service extends Model
             'warranty_months' => 'integer',
             'warranty_km' => 'integer',
         ];
+    }
+
+    protected function catalogItemType(): WorkOrderItemType
+    {
+        return WorkOrderItemType::Service;
     }
 
     public function workOrderItems(): HasMany

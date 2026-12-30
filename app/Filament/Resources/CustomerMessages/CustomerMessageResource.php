@@ -4,14 +4,15 @@ namespace App\Filament\Resources\CustomerMessages;
 
 use App\Enums\CustomerMessageStatus;
 use App\Enums\CustomerMessageType;
+use App\Filament\Pages\CustomerCare;
 use App\Filament\Resources\CustomerMessages\Pages\ListCustomerMessages;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
+use App\Helpers\LicensePlateHelper;
 use App\Models\CustomerMessage;
 use App\Services\MessagingService;
 use BackedEnum;
-use DomainException;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Livewire\Component;
 use UnitEnum;
 
 class CustomerMessageResource extends Resource
@@ -68,63 +70,65 @@ class CustomerMessageResource extends Resource
                 TextColumn::make('created_at')->label('Tạo')->dateTime('d/m/Y H:i')->visibleFrom('md')->sortable(),
                 TextColumn::make('customer.name')
                     ->label('Khách')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $query): Builder => LicensePlateHelper::applyOrderSearch($query, $search)
+                        ->orWhere('phone', 'like', "%{$search}%")))
                     // Điện thoại: các cột SĐT / loại / kênh / giờ tạo / lỗi bị ẩn nên ghi gọn dưới tên khách.
                     ->description(fn (CustomerMessage $record): Htmlable => self::phoneSummary($record)),
-                TextColumn::make('phone')->label('SĐT')->visibleFrom('md')->searchable(),
+                TextColumn::make('phone')->label('SĐT')->visibleFrom('md'),
+                TextColumn::make('vehicle.license_plate')->label('Biển số')->placeholder('—')->visibleFrom('md')->extraCellAttributes(['style' => 'min-width: 120px']),
                 TextColumn::make('type')->label('Loại')->badge()->visibleFrom('md'),
-                TextColumn::make('channel')->label('Kênh')->visibleFrom('md'),
-                TextColumn::make('status')->label('TT')->badge(),
-                TextColumn::make('attempts')->label('Thử')->visibleFrom('md'),
-                TextColumn::make('error')->label('Lỗi')->limit(40)->placeholder('—')->visibleFrom('md')->toggleable(),
+                TextColumn::make('body')->label('Nội dung')->limit(80)->tooltip(fn (CustomerMessage $record): string => (string) $record->body)->wrap()->visibleFrom('md'),
+                TextColumn::make('channel')->label('Kênh')->visibleFrom('md')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('status')->label('Trạng thái')->badge(),
+                TextColumn::make('attempts')->label('Số lần gửi')->visibleFrom('md')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('error')->label('Lỗi / lý do')->state(fn (CustomerMessage $record): ?string => CustomerCare::displayError($record->error))->limit(40)->tooltip(fn (CustomerMessage $record): ?string => CustomerCare::displayError($record->error))->wrap()->placeholder('—')->visibleFrom('md')->toggleable(),
             ])
             ->filters([
-                SelectFilter::make('status')->options(CustomerMessageStatus::class),
-                SelectFilter::make('type')->options(CustomerMessageType::class),
+                SelectFilter::make('status')->label('Trạng thái')->options(CustomerMessageStatus::class),
+                SelectFilter::make('type')->label('Loại tin')->options(CustomerMessageType::class),
             ])
             ->recordActions([
                 Action::make('retry')
                     ->label('Gửi lại')
                     ->icon(Heroicon::OutlinedArrowPath)
-                    ->visible(fn (CustomerMessage $record): bool => in_array($record->status, [
+                    ->visible(fn (CustomerMessage $record, Component $livewire): bool => in_array($record->status, [
                         CustomerMessageStatus::Failed,
                         CustomerMessageStatus::Pending,
-                    ], true))
+                    ], true) || OpenModal::isFilling($livewire, 'retry'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Gửi tin này cho khách?')
+                    ->modalDescription(fn (CustomerMessage $record): string => ($record->customer?->name ?? '').' ('.MessagingService::currentPhone($record).'): '.$record->body)
+                    ->modalSubmitActionLabel('Gửi')
                     ->action(function (CustomerMessage $record): void {
-                        try {
-                            $updated = app(MessagingService::class)->retry($record);
-                            Notification::make()
-                                ->title($updated->status === CustomerMessageStatus::Sent ? 'Đã gửi.' : 'Vẫn lỗi / đang chờ.')
-                                ->body($updated->error)
-                                ->color($updated->status === CustomerMessageStatus::Sent ? 'success' : 'warning')
-                                ->send();
-                        } catch (DomainException $e) {
-                            Notification::make()->title($e->getMessage())->danger()->send();
-                        }
+                        CustomerCare::sendNow($record);
+                        $record->refresh();
                     }),
             ])
+            // Số điện thoại gõ có dấu cách là một cụm, không tách ra tìm từng khúc.
+            ->splitSearchTerms(false)
             ->defaultSort('id', 'desc');
     }
 
     /**
-     * Dòng phụ dưới tên khách, chỉ hiện trên điện thoại: SĐT · loại tin · kênh · giờ tạo · lỗi (rút gọn, chữ đỏ).
+     * Dòng phụ dưới tên khách, chỉ hiện trên điện thoại: SĐT · biển số · loại tin · giờ tạo · nội dung · lỗi (rút gọn, chữ đỏ).
      */
     public static function phoneSummary(CustomerMessage $record): Htmlable
     {
         return PhoneTable::summary([
             $record->phone,
+            $record->vehicle?->license_plate,
             $record->type?->getLabel(),
-            $record->channel,
             $record->created_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
+            Str::limit((string) $record->body, 80),
             filled($record->error)
-                ? new HtmlString('<span style="color:var(--gv-danger)">'.e(Str::limit((string) $record->error, 40)).'</span>')
+                ? new HtmlString('<span style="color:var(--gv-danger)">'.e(Str::limit((string) CustomerCare::displayError($record->error), 40)).'</span>')
                 : null,
         ]);
     }
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('customer');
+        return parent::getEloquentQuery()->with(['customer', 'vehicle']);
     }
 
     public static function getPages(): array

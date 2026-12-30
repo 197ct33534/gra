@@ -4,26 +4,30 @@ namespace App\Services;
 
 use App\Enums\PaymentStatus;
 use App\Enums\WorkOrderStatus;
+use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Models\OperatingExpense;
 use App\Models\SupplierBill;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class FinancialReportService
 {
-    private function overdueDays(?Carbon $due, Carbon $asOf): ?int
+    /**
+     * Số ngày từ một ngày trên chứng từ tới hôm nay, đếm theo lịch Việt Nam; ngày chưa tới thì là 0.
+     */
+    private function daysSince(?Carbon $date, Carbon $asOf): ?int
     {
-        if ($due === null) {
+        if ($date === null) {
             return null;
         }
 
         $tz = config('garage.timezone');
-        $deadline = Carbon::parse($due->toDateString(), $tz);
 
-        return max(0, (int) $deadline->diffInDays($asOf->copy()->timezone($tz)->startOfDay()));
+        return max(0, (int) Carbon::parse($date->toDateString(), $tz)->diffInDays($asOf->copy()->timezone($tz)->startOfDay()));
     }
 
     /**
@@ -48,7 +52,7 @@ class FinancialReportService
 
         $invoices = Invoice::query()
             ->outstanding()
-            ->with(['workOrder.customer', 'workOrder.vehicle'])
+            ->with(['workOrder.customer.fleetContracts', 'workOrder.vehicle'])
             ->orderBy('created_at')
             ->get();
 
@@ -62,11 +66,11 @@ class FinancialReportService
             }
 
             $issued = $invoice->created_at->copy()->timezone(config('garage.timezone'));
-            $terms = $invoice->workOrder?->customer?->payment_terms_days;
+            $terms = $invoice->workOrder?->customer?->paymentTermsDays($issued);
             $due = $invoice->due_date ?? ($invoice->isInsurancePayer()
                 ? $invoice->workOrder?->insurance_expected_pay_at
                 : ($terms !== null ? $issued->copy()->addDays($terms) : null));
-            $days = (int) $invoice->created_at->diffInDays($asOf);
+            $days = $invoice->debtAgeDays($asOf);
             $bucket = match (true) {
                 $days <= 30 => '0_30',
                 $days <= 60 => '31_60',
@@ -82,7 +86,7 @@ class FinancialReportService
                 'invoice' => $invoice,
                 'days' => $days,
                 'due_date' => $due?->toDateString(),
-                'overdue_days' => $this->overdueDays($due, $asOf),
+                'overdue_days' => $this->daysSince($due, $asOf),
                 'bucket' => $bucket,
                 'outstanding' => $outstanding,
             ];
@@ -94,13 +98,14 @@ class FinancialReportService
     }
 
     /**
-     * P&L tháng theo xe đã bàn giao (doanh thu RO) + hóa đơn đã thu + chi phí lương & vận hành trong tháng.
+     * P&L tháng theo xe đã bàn giao (doanh thu RO chưa gồm VAT) + hóa đơn đã thu + chi phí lương & vận hành trong tháng.
      *
      * Chi phí vận hành tính từ bảng `operating_expenses` (không cộng gộp `cash_movements` chi vặt để tránh tính trùng).
      *
      * @return array{
      *     month: string,
      *     delivered_revenue: float,
+     *     refunded: float,
      *     delivered_parts: float,
      *     delivered_labor: float,
      *     delivered_cogs: float,
@@ -118,7 +123,6 @@ class FinancialReportService
     public function monthlyPnL(string $month): array
     {
         ['start' => $start, 'end' => $end] = PayrollService::monthRange($month);
-        [$fromDate, $toDate] = $this->monthDateBounds($month);
 
         $orders = WorkOrder::query()
             ->where('status', WorkOrderStatus::Delivered)
@@ -126,22 +130,24 @@ class FinancialReportService
             ->with('items')
             ->get();
 
+        // VAT là tiền thu hộ nhà nước nên không tính vào doanh thu; nhờ vậy doanh thu trừ giá vốn đúng bằng lãi gộp.
+        $revenueOf = fn (WorkOrder $order): float => (float) $order->total_parts_amount + (float) $order->total_labor_amount - (float) $order->discount_amount;
         $cogs = 0.0;
+        $gross = 0.0;
         foreach ($orders as $order) {
-            $cogs += (float) $order->items
+            $cost = (float) $order->items
                 ->filter(fn (WorkOrderItem $item): bool => $item->is_approved !== false)
                 ->sum(fn (WorkOrderItem $item): float => (float) $item->totalCost());
+            $cogs += $cost;
+            // Xe bàn giao trước khi có tính năng lãi gộp chưa chốt số: tính lại từ giá vốn trên lệnh.
+            $gross += $order->gross_profit !== null ? (float) $order->gross_profit : $revenueOf($order) - $cost;
         }
 
         $parts = round((float) $orders->sum('total_parts_amount'), 2);
         $labor = round((float) $orders->sum('total_labor_amount'), 2);
-        $revenue = round((float) $orders->sum('final_amount'), 2);
+        $revenue = round((float) $orders->sum($revenueOf), 2);
         $cogs = round($cogs, 2);
-        $gross = round((float) $orders->sum(fn (WorkOrder $o): float => (float) ($o->gross_profit ?? 0)), 2);
-
-        if ($gross == 0.0 && $orders->isNotEmpty()) {
-            $gross = round($revenue - $cogs, 2);
-        }
+        $gross = round($gross, 2);
 
         $invoices = Invoice::query()
             ->whereBetween('created_at', [$start, $end])
@@ -154,9 +160,7 @@ class FinancialReportService
         $payrollCost = method_exists($payroll, 'totalPayrollCost')
             ? round((float) $payroll->totalPayrollCost($month), 2)
             : 0.0;
-        $operatingExpenses = round((float) OperatingExpense::query()
-            ->whereBetween('expense_date', [$fromDate, $toDate])
-            ->sum('amount'), 2);
+        $operatingExpenses = round((float) $this->expensesOf($month)->sum('amount'), 2);
 
         return [
             'month' => $month,
@@ -165,6 +169,7 @@ class FinancialReportService
             'delivered_labor' => $labor,
             'delivered_cogs' => $cogs,
             'delivered_gross_profit' => $gross,
+            'refunded' => CreditNote::refundedBetween($start, $end),
             'payroll_cost' => $payrollCost,
             'operating_expenses' => $operatingExpenses,
             'total_operating_cost' => round($payrollCost + $operatingExpenses, 2),
@@ -183,25 +188,25 @@ class FinancialReportService
      */
     public function monthlyOperatingExpenses(string $month): Collection
     {
-        [$fromDate, $toDate] = $this->monthDateBounds($month);
-
-        return OperatingExpense::query()
+        return $this->expensesOf($month)
             ->with(['branch', 'creator'])
-            ->whereBetween('expense_date', [$fromDate, $toDate])
             ->orderBy('expense_date')
             ->orderBy('id')
             ->get();
     }
 
     /**
-     * @return array{0: string, 1: string}
+     * So theo ngày (whereDate): cột lưu kèm 00:00:00 nên so chuỗi sẽ rớt khoản chi của ngày cuối tháng.
+     *
+     * @return Builder<OperatingExpense>
      */
-    private function monthDateBounds(string $month): array
+    private function expensesOf(string $month): Builder
     {
-        $tz = (string) config('garage.timezone');
-        $cursor = Carbon::createFromFormat('Y-m-d', $month.'-01', $tz)->startOfMonth();
+        $first = Carbon::createFromFormat('Y-m-d', $month.'-01')->startOfMonth();
 
-        return [$cursor->toDateString(), $cursor->copy()->endOfMonth()->toDateString()];
+        return OperatingExpense::query()
+            ->whereDate('expense_date', '>=', $first->toDateString())
+            ->whereDate('expense_date', '<=', $first->copy()->endOfMonth()->toDateString());
     }
 
     /**
@@ -252,7 +257,8 @@ class FinancialReportService
             }
 
             $due = $bill->due_date;
-            $days = (int) $bill->created_at->diffInDays($asOf);
+            // Tính từ ngày trên hóa đơn của NCC, không phải ngày nhập vào phần mềm.
+            $days = (int) $this->daysSince($bill->bill_date ?? $bill->created_at, $asOf);
             $bucket = match (true) {
                 $days <= 30 => '0_30',
                 $days <= 60 => '31_60',
@@ -268,7 +274,7 @@ class FinancialReportService
                 'bill' => $bill,
                 'days' => $days,
                 'due_date' => $due?->toDateString(),
-                'overdue_days' => $this->overdueDays($due, $asOf),
+                'overdue_days' => $this->daysSince($due, $asOf),
                 'bucket' => $bucket,
                 'outstanding' => $outstanding,
             ];

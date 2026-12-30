@@ -56,11 +56,6 @@ class AdvisorKpiService
     {
         ['start' => $start, 'end' => $end] = PayrollService::monthRange($month);
 
-        $advisors = User::query()
-            ->whereIn('role', [UserRole::ServiceAdvisor, UserRole::Admin])
-            ->orderBy('name')
-            ->get();
-
         $orders = WorkOrder::query()
             ->whereBetween('created_at', [$start, $end])
             ->get();
@@ -68,6 +63,14 @@ class AdvisorKpiService
         $delivered = WorkOrder::query()
             ->where('status', WorkOrderStatus::Delivered)
             ->whereBetween('delivered_at', [$start, $end])
+            ->withSum('invoices', 'credited_amount')
+            ->get();
+
+        // Người đã chuyển sang việc khác vẫn còn dòng ở tháng họ có lệnh, nếu không số tháng cũ tự hụt đi.
+        $advisors = User::query()
+            ->whereIn('role', [UserRole::ServiceAdvisor, UserRole::Admin])
+            ->orWhereIn('id', $orders->concat($delivered)->pluck('service_advisor_id')->unique())
+            ->orderBy('name')
             ->get();
 
         $rows = [];
@@ -92,7 +95,8 @@ class AdvisorKpiService
                 'approved' => $approved,
                 'delivered' => $ownDelivered->count(),
                 'conversion' => $conversion,
-                'revenue' => round((float) $ownDelivered->sum('final_amount'), 2),
+                // Tiền đã hoàn lại khách không còn là doanh thu; trừ vào tháng giao xe của chính lệnh đó.
+                'revenue' => round((float) $ownDelivered->sum('final_amount') - (float) $ownDelivered->sum('invoices_sum_credited_amount'), 2),
                 'avg_feedback' => $avgFeedback,
                 'feedback_count' => $feedback->count(),
             ];

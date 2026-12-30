@@ -15,7 +15,7 @@ class PublicFeedbackController extends Controller
         try {
             $order = $portal->findByFeedbackToken($token);
         } catch (DomainException $e) {
-            abort(404, $e->getMessage());
+            abort(response()->view('public.link-invalid', ['message' => $e->getMessage()], 404));
         }
 
         return view('public.feedback', [
@@ -30,6 +30,10 @@ class PublicFeedbackController extends Controller
         $data = $request->validate([
             'score' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'score.required' => 'Vui lòng chọn điểm đánh giá.',
+            'score.*' => 'Điểm đánh giá phải từ 1 đến 5.',
+            'comment.max' => 'Góp ý không được dài quá :max ký tự.',
         ]);
 
         try {

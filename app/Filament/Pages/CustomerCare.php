@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\CustomerMessageStatus;
 use App\Enums\CustomerMessageType;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Helpers\LicensePlateHelper;
 use App\Models\CustomerMessage;
 use App\Models\Vehicle;
 use App\Services\MessagingService;
@@ -18,6 +19,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 /**
@@ -76,7 +78,7 @@ class CustomerCare extends Page
 
     public function setStatusFilter(string $status): void
     {
-        $this->statusFilter = in_array($status, ['all', 'pending', 'sent', 'failed'], true) ? $status : 'all';
+        $this->statusFilter = in_array($status, ['all', 'pending', 'sent', 'failed', 'skipped'], true) ? $status : 'all';
         $this->messagePage = 1;
     }
 
@@ -105,11 +107,20 @@ class CustomerCare extends Page
 
     public function getMessages(): LengthAwarePaginator
     {
-        return $this->messageBaseQuery()->paginate($this->perPage, ['*'], 'messagePage', $this->messagePage);
+        $messages = $this->messageBaseQuery()->paginate($this->perPage, ['*'], 'messagePage', $this->messagePage);
+
+        // Gửi xong tin cuối của trang cuối thì trang đó hết tin: lùi về trang còn tin.
+        if ($messages->isEmpty() && $this->messagePage > 1) {
+            $this->messagePage = $messages->lastPage();
+
+            return $this->messageBaseQuery()->paginate($this->perPage, ['*'], 'messagePage', $this->messagePage);
+        }
+
+        return $messages;
     }
 
     /**
-     * @return array{all: int, pending: int, sent: int, failed: int}
+     * @return array{all: int, pending: int, sent: int, failed: int, skipped: int}
      */
     public function getMessageCounts(): array
     {
@@ -127,6 +138,7 @@ class CustomerCare extends Page
             'pending' => $pending,
             'sent' => $sent,
             'failed' => $failed,
+            'skipped' => (int) ($rows[CustomerMessageStatus::Skipped->value] ?? 0),
         ];
     }
 
@@ -149,7 +161,7 @@ class CustomerCare extends Page
             ->where('scheduled_at', '<=', now())->count());
     }
 
-    public static function displayBody(CustomerMessage $message): \Illuminate\Support\HtmlString
+    public static function displayBody(CustomerMessage $message): HtmlString
     {
         $body = e((string) $message->body);
         if (config('garage.preview')) {
@@ -165,7 +177,7 @@ class CustomerCare extends Page
             ) ?? $body;
         }
 
-        return new \Illuminate\Support\HtmlString($body);
+        return new HtmlString($body);
     }
 
     public static function displayError(?string $error): ?string
@@ -201,18 +213,33 @@ class CustomerCare extends Page
     {
         $message = CustomerMessage::query()->find($messageId);
 
-        if (! $message instanceof CustomerMessage || ! in_array($message->status, [
-            CustomerMessageStatus::Failed,
-            CustomerMessageStatus::Pending,
-        ], true)) {
+        if ($message instanceof CustomerMessage) {
+            self::sendNow($message);
+        }
+    }
+
+    /**
+     * Gửi ngay một tin và báo kết quả, dùng chung với danh sách Tin nhắn khách.
+     */
+    public static function sendNow(CustomerMessage $message): void
+    {
+        try {
+            $message = app(MessagingService::class)->retry($message);
+        } catch (DomainException $exception) {
+            Notification::make()->title($exception->getMessage())->warning()->send();
+
             return;
         }
 
-        $ok = app(MessagingService::class)->deliver($message);
+        $sent = $message->status === CustomerMessageStatus::Sent;
         Notification::make()
-            ->title($ok ? 'Đã gửi tin' : 'Gửi lại vẫn lỗi')
-            ->body($ok ? null : self::displayError($message->error))
-            ->{$ok ? 'success' : 'warning'}()
+            ->title(match ($message->status) {
+                CustomerMessageStatus::Sent => 'Đã gửi tin',
+                CustomerMessageStatus::Skipped => 'Không gửi tin',
+                default => 'Gửi lại vẫn lỗi',
+            })
+            ->body($sent ? null : self::displayError($message->error))
+            ->{$sent ? 'success' : 'warning'}()
             ->send();
     }
 
@@ -223,21 +250,25 @@ class CustomerCare extends Page
                 ->label('Tạo tin cho tất cả xe đến hạn')
                 ->icon(Heroicon::OutlinedBellAlert)
                 ->requiresConfirmation()
-                ->modalDescription('Chỉ tạo tin cho xe chưa được nhắc gần đây và khách không từ chối nhận tin.')
+                ->modalDescription('Chỉ tạo tin cho xe chưa được nhắc gần đây và khách đồng ý nhận tin.')
                 ->action(function (): void {
                     $queued = 0;
-                    $skipped = 0;
+                    $skipped = collect();
 
                     foreach (app(MessagingService::class)->dueVehicles() as $row) {
                         try {
                             app(MessagingService::class)->queueMaintenanceReminder($row['vehicle'], WorkOrderResource::actorId());
                             $queued++;
-                        } catch (DomainException) {
-                            $skipped++;
+                        } catch (DomainException $exception) {
+                            $skipped->push(e($exception->getMessage()));
                         }
                     }
 
-                    Notification::make()->title("Đã tạo {$queued} tin nhắc, bỏ qua {$skipped} xe")->success()->send();
+                    Notification::make()
+                        ->title("Đã tạo {$queued} tin nhắc, bỏ qua {$skipped->count()} xe")
+                        ->body($skipped->take(8)->when($skipped->count() > 8, fn (SupportCollection $lines): SupportCollection => $lines->push('… và '.($skipped->count() - 8).' xe khác.'))->implode('<br>') ?: null)
+                        ->{$queued > 0 ? 'success' : 'warning'}()
+                        ->send();
                 }),
             Action::make('sendPending')
                 ->label(fn (): string => 'Gửi tin đến giờ ('.$this->pendingCount().')')
@@ -247,7 +278,7 @@ class CustomerCare extends Page
                 ->action(function (): void {
                     $result = app(MessagingService::class)->sendPending();
                     Notification::make()
-                        ->title("Đã gửi {$result['sent']} tin".($result['failed'] > 0 ? ", lỗi {$result['failed']} tin" : ''))
+                        ->title("Đã gửi {$result['sent']} tin".($result['failed'] > 0 ? ", lỗi {$result['failed']} tin" : '').($result['skipped'] > 0 ? ", bỏ qua {$result['skipped']} tin" : ''))
                         ->{$result['failed'] > 0 ? 'warning' : 'success'}()
                         ->send();
                 }),
@@ -264,10 +295,10 @@ class CustomerCare extends Page
             ->when($this->typeFilter !== '', fn (Builder $query): Builder => $query->where('type', $this->typeFilter))
             ->when($search !== '', function (Builder $query) use ($search): Builder {
                 return $query->where(function (Builder $inner) use ($search): void {
-                    $inner->where('phone', 'like', "%{$search}%")
-                        ->orWhere('body', 'like', "%{$search}%")
-                        ->orWhereHas('customer', fn (Builder $c): Builder => $c->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('vehicle', fn (Builder $v): Builder => $v->where('license_plate', 'like', "%{$search}%"));
+                    // Tin nhắn cũng có khách và xe như lệnh sửa chữa, nên dùng chung cách tìm biển số, tên, số điện thoại.
+                    LicensePlateHelper::applyOrderSearch($inner, $search)
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhere('body', 'like', "%{$search}%");
                 });
             })
             ->latest('id');

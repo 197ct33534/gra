@@ -95,7 +95,7 @@ class PurchasingService
         ?Carbon $receivedAt = null,
     ): GoodsReceipt {
         if ($lines === []) {
-            throw new DomainException('Phiếu nhập phải có ít nhất một dòng.');
+            throw new DomainException('Phải nhập ít nhất một phụ tùng với số lượng lớn hơn 0.');
         }
 
         $vatRate ??= 8;
@@ -116,7 +116,7 @@ class PurchasingService
 
             if ($purchaseOrder instanceof PurchaseOrder) {
                 /** @var PurchaseOrder $po */
-                $po = PurchaseOrder::query()->whereKey($purchaseOrder->id)->lockForUpdate()->with('items')->firstOrFail();
+                $po = PurchaseOrder::query()->whereKey($purchaseOrder->id)->lockForUpdate()->with('items.part')->firstOrFail();
 
                 if (! $po->status->canReceive()) {
                     throw new DomainException('Đơn mua ở trạng thái "'.$po->status->getLabel().'" không nhận hàng được.');
@@ -151,6 +151,11 @@ class PurchasingService
                     throw new DomainException('Số lượng nhập phải lớn hơn 0.');
                 }
 
+                // Tồn kho đếm theo số nguyên: nhập 1,5 sẽ cộng tồn 2 mà nợ chỉ tính 1,5.
+                if (abs($quantity - round($quantity)) > 0.001) {
+                    throw new DomainException('Số lượng nhập phải là số nguyên.');
+                }
+
                 if ($unitCost < 0) {
                     throw new DomainException('Giá nhập không được âm.');
                 }
@@ -175,9 +180,7 @@ class PurchasingService
                     $remaining = $poItem->remainingQuantity();
 
                     if ($quantity - $remaining > 0.001) {
-                        throw new DomainException(
-                            'Nhập vượt số còn lại trên PO (còn '.$remaining.').'
-                        );
+                        throw new DomainException('Nhập quá số đã đặt: '.($poItem->part?->sku ?? 'phụ tùng').' chỉ còn '.$remaining.'.');
                     }
                 }
 
@@ -193,7 +196,7 @@ class PurchasingService
                     'line_total' => $lineTotal,
                 ]);
 
-                $this->applyStockImport($partId, $quantity, $unitCost, $receipt->id, $userId);
+                $this->applyStockImport($partId, $quantity, $unitCost, $receipt, $userId);
 
                 if ($poItem instanceof PurchaseOrderItem) {
                     $poItem->quantity_received = round((float) $poItem->quantity_received + $quantity, 2);
@@ -203,7 +206,8 @@ class PurchasingService
                 unset($receiptItem);
             }
 
-            $vatAmount = round($amountBeforeVat * $vatRate / 100, 2);
+            // Tròn đồng, để số nợ hiện trên màn hình đúng bằng số phải trả.
+            $vatAmount = round($amountBeforeVat * $vatRate / 100);
             $total = round($amountBeforeVat + $vatAmount, 2);
 
             $receipt->update([
@@ -309,6 +313,15 @@ class PurchasingService
             $locked = SupplierBill::query()->whereKey($bill->id)->lockForUpdate()->firstOrFail();
             $outstanding = $locked->outstandingAmount();
 
+            if ($outstanding <= 0) {
+                throw new DomainException('Khoản nợ này đã trả đủ.');
+            }
+
+            // Nợ cũ còn lẻ dưới 1 đồng: màn hình hiện số tròn, trả đúng số đó là trả hết.
+            if (abs($pay - $outstanding) < 1) {
+                $pay = $outstanding;
+            }
+
             if ($pay - $outstanding > 0.001) {
                 throw new DomainException('Số tiền vượt công nợ còn lại ('.VietnameseMoney::format($outstanding).').');
             }
@@ -346,8 +359,7 @@ class PurchasingService
         $dueDate = null;
         $terms = (int) $supplier->payment_terms_days;
         $billDate = $receipt->invoice_date?->toDateString()
-            ?? $receipt->received_at?->toDateString()
-            ?? now()->toDateString();
+            ?? ($receipt->received_at ?? now())->copy()->timezone((string) config('garage.timezone'))->toDateString();
 
         if ($terms > 0) {
             $dueDate = Carbon::parse($billDate)->addDays($terms)->toDateString();
@@ -364,12 +376,12 @@ class PurchasingService
             'vat_amount' => $receipt->vat_amount,
             'total_amount' => $receipt->total_amount,
             'paid_amount' => 0,
-            'status' => SupplierBillStatus::Unpaid,
+            'status' => SupplierBillStatus::for((float) $receipt->total_amount, 0),
             'notes' => 'Tự tạo từ phiếu nhập '.$receipt->code,
         ]);
     }
 
-    private function applyStockImport(int $partId, float $quantity, float $unitCost, int $receiptId, int $userId): void
+    private function applyStockImport(int $partId, float $quantity, float $unitCost, GoodsReceipt $receipt, int $userId): void
     {
         /** @var Part $part */
         $part = Part::query()->whereKey($partId)->lockForUpdate()->firstOrFail();
@@ -388,12 +400,9 @@ class PurchasingService
         if ($method === 'last_purchase') {
             $part->cost_price = $unitCost;
         } else {
-            $newStock = $beforeQty + $qtyInt;
-            if ($newStock > 0) {
-                $part->cost_price = round((($beforeQty * $beforeCost) + ($qtyInt * $unitCost)) / $newStock, 2);
-            } else {
-                $part->cost_price = $unitCost;
-            }
+            // Kho đang âm (xuất trước, nhập bù sau) thì không còn hàng cũ để tính bình quân.
+            $oldQty = max(0, $beforeQty);
+            $part->cost_price = round((($oldQty * $beforeCost) + ($qtyInt * $unitCost)) / ($oldQty + $qtyInt), 2);
         }
 
         $part->stock_quantity = $beforeQty + $qtyInt;
@@ -404,8 +413,8 @@ class PurchasingService
             'transaction_type' => StockTransactionType::Import,
             'quantity' => $qtyInt,
             'unit_price' => $unitCost,
-            'reference_id' => $receiptId,
-            'note' => 'Nhập từ phiếu GR#'.$receiptId,
+            'reference_id' => $receipt->id,
+            'note' => 'Nhập từ phiếu '.$receipt->code,
             'created_by' => $userId,
         ]);
     }

@@ -15,6 +15,7 @@ use App\Filament\Resources\WorkOrders\Pages\CreateWorkOrder;
 use App\Filament\Resources\WorkOrders\Pages\EditWorkOrder;
 use App\Filament\Resources\WorkOrders\Pages\ListWorkOrders;
 use App\Filament\Resources\WorkOrders\Pages\ViewWorkOrder;
+use App\Filament\Support\LocalDateRange;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\Invoice;
@@ -166,7 +167,8 @@ class WorkOrderResource extends Resource
                 ->maxLength(32),
             Select::make('branch_id')
                 ->label('Chi nhánh')
-                ->relationship('branch', 'name')
+                ->relationship('branch', 'name', fn (Builder $query, ?WorkOrder $record): Builder => $query
+                    ->where(fn (Builder $query): Builder => $query->where('is_active', true)->orWhere('id', $record?->branch_id)))
                 ->default(fn (): ?int => WorkOrder::defaultBranchIdForCurrentUser())
                 ->searchable()
                 ->preload()
@@ -432,7 +434,7 @@ class WorkOrderResource extends Resource
                                 ->label('Đơn giá bán')
                                 ->required()
                                 ->visible(fn (): bool => User::currentCanSeeMoney())
-                                ->rule(fn (Get $get): Closure => self::advisorPriceRule($get))
+                                ->rule(fn (Get $get, ?WorkOrderItem $record): Closure => self::advisorPriceRule($get, $record))
                                 ->disabled(fn (Get $get): bool => self::isCustomerSupplied($get('item_source')))
                                 ->dehydrated()
                                 ->live(onBlur: true)
@@ -498,7 +500,12 @@ class WorkOrderResource extends Resource
                                 ->maxLength(255),
                             Select::make('technician_id')
                                 ->label('Thợ phụ trách')
-                                ->options(fn (): array => User::query()->technicians()->orderBy('name')->pluck('name', 'id')->all())
+                                // Thợ đã đổi vai trò vẫn phải còn trong danh sách, nếu không lệnh cũ không lưu được.
+                                ->options(fn (?WorkOrderItem $record): array => User::query()
+                                    ->where(fn (Builder $query) => $query->technicians()->orWhere('id', $record?->technician_id))
+                                    ->orderBy('name')
+                                    ->pluck('name', 'id')
+                                    ->all())
                                 ->searchable()
                                 ->preload()
                                 ->native(false),
@@ -681,11 +688,7 @@ class WorkOrderResource extends Resource
                         DatePicker::make('from')->label('Từ ngày'),
                         DatePicker::make('until')->label('Đến ngày'),
                     ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        return $query
-                            ->when($data['from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
-                            ->when($data['until'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date));
-                    }),
+                    ->query(fn (Builder $query, array $data): Builder => LocalDateRange::apply($query, 'created_at', $data)),
             ])
             // Máy tính: nút rời; điện thoại: gom vào nút ⋮ (App\Filament\Support\PhoneTable).
             ->recordActions(PhoneTable::actions(fn (): array => [
@@ -1365,15 +1368,23 @@ class WorkOrderResource extends Resource
     /**
      * Cố vấn không được bán hàng/công theo bảng giá thấp hơn mức cho phép.
      */
-    public static function advisorPriceRule(Get $get): Closure
+    public static function advisorPriceRule(Get $get, ?WorkOrderItem $saved = null): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $saved): void {
             if (! self::priceLimitsApply() || self::sourceValue($get('item_source')) !== WorkOrderItemSource::Stock->value) {
                 return;
             }
 
             $catalog = (float) self::catalogPrice($get('item_type'), $get('item_id'));
             $price = (float) VietnameseMoney::parse($value);
+
+            // Giá đã có sẵn trên dòng (lệnh bảo hành 0 đ, giá chủ gara đã sửa): cố vấn chỉ giao thợ, ghi chú thì vẫn lưu được.
+            if ($saved?->exists && self::itemTypeValue($get('item_type')) === self::itemTypeValue($saved->item_type)
+                && self::sourceValue($saved->item_source) === WorkOrderItemSource::Stock->value
+                && (int) $get('item_id') === (int) $saved->item_id && $price === (float) $saved->unit_price) {
+                return;
+            }
+
             $floor = round($catalog * (1 - self::advisorDiscountLimitPercent() / 100));
 
             if ($catalog > 0 && $price < $floor) {

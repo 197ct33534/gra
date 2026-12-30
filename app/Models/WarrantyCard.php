@@ -107,30 +107,76 @@ class WarrantyCard extends Model
 
     public function isValidAt(?Carbon $date = null, ?int $odo = null): bool
     {
-        if ($this->status !== WarrantyCardStatus::Active) {
-            return false;
-        }
-
-        $date ??= now();
-
-        if ($this->ends_at instanceof Carbon && $date->startOfDay()->gt($this->ends_at->copy()->endOfDay())) {
-            return false;
-        }
-
-        if ($odo !== null && $this->end_odo !== null && $odo > $this->end_odo) {
-            return false;
-        }
-
-        return true;
+        return $this->status === WarrantyCardStatus::Active
+            && ! $this->isPastDate($date)
+            && ! $this->isPastOdo($odo);
     }
 
     /**
+     * Còn hạn hết ngày ends_at theo giờ Việt Nam (DB và now() là UTC, chậm hơn 7 tiếng).
+     */
+    public function isPastDate(?Carbon $date = null): bool
+    {
+        return $this->ends_at !== null
+            && ($date ?? now())->copy()->timezone((string) config('garage.timezone'))->toDateString() > $this->ends_at->toDateString();
+    }
+
+    public function isPastOdo(?int $odo): bool
+    {
+        return $odo !== null && $this->end_odo !== null && $odo > $this->end_odo;
+    }
+
+    /**
+     * Tình trạng thật lúc xem: không có việc nào tự đổi cột status khi thẻ quá ngày hoặc xe chạy quá số km.
+     */
+    public function currentStatus(): WarrantyCardStatus
+    {
+        return $this->status === WarrantyCardStatus::Active && ! $this->isValidAt(odo: $this->vehicle?->current_odo)
+            ? WarrantyCardStatus::Expired
+            : $this->status;
+    }
+
+    /**
+     * Lọc theo currentStatus().
+     *
+     * @param  Builder<WarrantyCard>  $query
+     */
+    public function scopeWithCurrentStatus(Builder $query, WarrantyCardStatus $status): void
+    {
+        match ($status) {
+            WarrantyCardStatus::Active => $query->active(),
+            WarrantyCardStatus::Expired => $query->where(fn (Builder $query): Builder => $query
+                ->where('status', WarrantyCardStatus::Expired)
+                ->orWhere(fn (Builder $query): Builder => $query->where('status', WarrantyCardStatus::Active)->pastLimits())),
+            default => $query->where('status', $status),
+        };
+    }
+
+    /**
+     * Quá ngày hoặc quá số km.
+     *
+     * @param  Builder<WarrantyCard>  $query
+     */
+    public function scopePastLimits(Builder $query): void
+    {
+        $query->where(fn (Builder $query): Builder => $query
+            ->where(fn (Builder $query): Builder => $query
+                ->whereNotNull('ends_at')
+                ->whereDate('ends_at', '<', now((string) config('garage.timezone'))->toDateString()))
+            ->orWhere(fn (Builder $query): Builder => $query
+                ->whereNotNull('end_odo')
+                ->whereHas('vehicle', fn (Builder $query): Builder => $query->whereColumn('vehicles.current_odo', '>', 'warranty_cards.end_odo'))));
+    }
+
+    /**
+     * Còn dùng được: chưa bảo hành lần nào, chưa quá ngày, chưa quá km.
+     *
      * @param  Builder<WarrantyCard>  $query
      * @return Builder<WarrantyCard>
      */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('status', WarrantyCardStatus::Active);
+        return $query->where('status', WarrantyCardStatus::Active)->whereNot(fn (Builder $query): Builder => $query->pastLimits());
     }
 
     /**
@@ -139,8 +185,11 @@ class WarrantyCard extends Model
      */
     public function scopeExpiringSoon(Builder $query, int $withinDays = 30): Builder
     {
+        $today = now((string) config('garage.timezone'));
+
+        // So theo ngày: cột lưu kèm 00:00:00 nên so chuỗi sẽ rớt thẻ hết hạn đúng ngày cuối.
         return $query->active()
-            ->whereNotNull('ends_at')
-            ->whereBetween('ends_at', [now()->toDateString(), now()->addDays($withinDays)->toDateString()]);
+            ->whereDate('ends_at', '>=', $today->toDateString())
+            ->whereDate('ends_at', '<=', $today->copy()->addDays($withinDays)->toDateString());
     }
 }

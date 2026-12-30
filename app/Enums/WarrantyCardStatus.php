@@ -16,7 +16,7 @@ enum WarrantyCardStatus: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Active => 'Còn hiệu lực',
-            self::Claimed => 'Đã claim',
+            self::Claimed => 'Đã bảo hành',
             self::Expired => 'Hết hạn',
             self::Void => 'Hủy',
         };

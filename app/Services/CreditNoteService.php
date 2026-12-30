@@ -90,12 +90,14 @@ class CreditNoteService
                 app(CashService::class)->recordInvoiceCashRefund($locked, $value, $userId);
             }
 
+            $code = $this->nextCode();
+
             if ($restock) {
-                $this->restockFromWorkOrder($locked->workOrder, $userId);
+                $this->restockFromWorkOrder($locked->workOrder, $userId, $code);
             }
 
             return CreditNote::query()->create([
-                'code' => $this->nextCode(),
+                'code' => $code,
                 'invoice_id' => $locked->id,
                 'work_order_id' => $locked->work_order_id,
                 'amount' => $value,
@@ -128,7 +130,7 @@ class CreditNoteService
         return $code === null ? null : 'Phụ tùng của lệnh này đã hoàn kho ở phiếu '.$code.'.';
     }
 
-    private function restockFromWorkOrder(?WorkOrder $order, int $userId): void
+    private function restockFromWorkOrder(?WorkOrder $order, int $userId, string $code): void
     {
         if (! $order instanceof WorkOrder) {
             return;
@@ -158,7 +160,7 @@ class CreditNoteService
                 'quantity' => $qty,
                 'unit_price' => $item->unit_price,
                 'reference_id' => $order->id,
-                'note' => 'Hoàn kho theo credit note',
+                'note' => 'Hoàn kho theo phiếu điều chỉnh giảm '.$code,
                 'created_by' => $userId,
             ]);
         }

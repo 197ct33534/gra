@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\WorkOrder;
 use DomainException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CustomerPortalService
@@ -85,21 +86,25 @@ class CustomerPortalService
             throw new DomainException('Điểm đánh giá phải từ 1 đến 5.');
         }
 
-        $order = $this->findByFeedbackToken($token);
+        return DB::transaction(function () use ($token, $score, $comment): WorkOrder {
+            // Khóa lệnh trước khi xét: hai lần gửi sát nhau thì chỉ lần đầu được ghi.
+            WorkOrder::query()->where('feedback_token', $token)->lockForUpdate()->first();
+            $order = $this->findByFeedbackToken($token);
 
-        if ($order->feedback_at !== null) {
-            throw new DomainException('Bạn đã gửi đánh giá cho lần sửa này rồi. Cảm ơn!');
-        }
+            if ($order->feedback_at !== null) {
+                throw new DomainException('Bạn đã gửi đánh giá cho lần sửa này rồi. Cảm ơn!');
+            }
 
-        if ($order->delivered_at === null) {
-            throw new DomainException('Chỉ đánh giá sau khi xe đã bàn giao.');
-        }
+            if ($order->delivered_at === null) {
+                throw new DomainException('Chỉ đánh giá sau khi xe đã bàn giao.');
+            }
 
-        $order->feedback_score = $score;
-        $order->feedback_comment = filled($comment) ? trim($comment) : null;
-        $order->feedback_at = now();
-        $order->save();
+            $order->feedback_score = $score;
+            $order->feedback_comment = filled($comment) ? trim($comment) : null;
+            $order->feedback_at = now();
+            $order->save();
 
-        return $order;
+            return $order;
+        });
     }
 }

@@ -2,7 +2,7 @@
     <form wire:submit.prevent="applyPeriod" class="report-filter space-y-4">
         {{ $this->form }}
 
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px">
             <x-filament::button type="submit" color="primary">
                 Xem báo cáo
             </x-filament::button>
@@ -46,6 +46,10 @@
             <div class="sub">Kỳ {{ $report['period'] }} · nếu đủ điều kiện khấu trừ</div>
         </div>
     </div>
+
+    @if ($report['refunded'] > 0)
+        <p style="font-size:14px">Đã hoàn lại khách trong kỳ {{ $this->money($report['refunded']) }}, chưa trừ vào VAT đầu ra. Hỏi kế toán trước khi kê khai.</p>
+    @endif
 
     @foreach ($report['sections'] as $sectionName => $section)
         @php

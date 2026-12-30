@@ -2,11 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\ActivityEvent;
 use App\Models\Branch;
 use App\Models\Invoice;
 use App\Models\OperatingExpense;
 use App\Models\User;
 use App\Services\AccountingExportService;
+use App\Services\ActivityLogger;
 use App\Services\FinancialReportService;
 use App\Services\PayrollService;
 use App\Support\ReportWorkbook;
@@ -98,13 +100,22 @@ class FinancialReports extends Page
             ->label('Sửa hạn thanh toán')
             ->authorize(fn (): bool => static::canAccess())
             ->fillForm(fn (array $arguments): array => [
-                'due_date' => Invoice::query()->outstanding()->findOrFail($arguments['id'])->due_date?->toDateString(),
+                'due_date' => Invoice::query()->find($arguments['id'])?->due_date?->toDateString(),
             ])
             ->schema([DatePicker::make('due_date')->label('Hạn thanh toán')->native(false)
                 ->helperText('Để trống để dùng kỳ hạn của khách hoặc ngày dự kiến bảo hiểm thanh toán.')])
             ->action(function (array $arguments, array $data): void {
-                Invoice::query()->outstanding()->findOrFail($arguments['id'])
-                    ->update(['due_date' => $data['due_date'] ?: null]);
+                $invoice = Invoice::query()->outstanding()->find($arguments['id']);
+
+                // Thu ngân vừa thu đủ trong lúc hộp đang mở.
+                if ($invoice === null) {
+                    Notification::make()->title('Hóa đơn đã thu đủ, không còn hạn để sửa')->warning()->send();
+
+                    return;
+                }
+
+                $invoice->update(['due_date' => $data['due_date'] ?: null]);
+                Notification::make()->title('Đã lưu hạn thanh toán')->body($invoice->invoice_number)->success()->send();
             });
     }
 
@@ -158,8 +169,15 @@ class FinancialReports extends Page
                     ]);
                 });
 
+                // Ghi khoản chi của tháng khác: mở luôn tháng đó, nếu không người ghi tưởng chưa lưu và ghi lần nữa.
+                $day = Carbon::parse($data['expense_date']);
+                if (array_key_exists($day->format('Y-m'), static::monthOptions())) {
+                    $this->month = $day->format('Y-m');
+                }
+
                 Notification::make()
                     ->title('Đã thêm chi phí vận hành')
+                    ->body('Khoản chi ngày '.$day->format('d/m/Y').' tính vào tháng '.$day->format('m/Y').'.')
                     ->success()
                     ->send();
             });
@@ -174,9 +192,29 @@ class FinancialReports extends Page
             ->modalDescription('Khoản chi này sẽ bị xóa khỏi báo cáo lợi nhuận ròng tháng.')
             ->authorize(fn (): bool => static::canAccess())
             ->action(function (array $arguments): void {
-                DB::transaction(function () use ($arguments): void {
-                    OperatingExpense::query()->findOrFail($arguments['id'])->delete();
+                $deleted = DB::transaction(function () use ($arguments): bool {
+                    $expense = OperatingExpense::query()->lockForUpdate()->find($arguments['id']);
+
+                    if ($expense === null) {
+                        return false;
+                    }
+
+                    $expense->delete();
+                    ActivityLogger::log(
+                        ActivityEvent::ExpenseDeleted,
+                        $expense,
+                        'Xóa khoản chi '.$expense->expense_date?->format('d/m/Y').' '.$expense->description.': '.VietnameseMoney::format($expense->amount),
+                        ['amount' => (float) $expense->amount, 'category' => $expense->category],
+                    );
+
+                    return true;
                 });
+
+                if (! $deleted) {
+                    Notification::make()->title('Khoản chi này đã được xóa')->warning()->send();
+
+                    return;
+                }
 
                 Notification::make()
                     ->title('Đã xóa chi phí vận hành')
@@ -207,18 +245,19 @@ class FinancialReports extends Page
                 ['Chỉ tiêu', 'Giá trị'],
                 ['Tháng báo cáo', Carbon::createFromFormat('Y-m-d', $this->month.'-01')->format('m/Y')],
                 ['Số xe đã bàn giao', $pnl['cars']],
-                ['Doanh thu lệnh sửa chữa', $pnl['delivered_revenue']],
+                ['Doanh thu lệnh sửa chữa (chưa gồm VAT)', $pnl['delivered_revenue']],
                 ['Tiền công', $pnl['delivered_labor']],
                 ['Tiền phụ tùng', $pnl['delivered_parts']],
                 ['Giá vốn', $pnl['delivered_cogs']],
                 ['Lãi gộp', $pnl['delivered_gross_profit']],
+                ['Đã hoàn lại khách trong tháng (chưa trừ vào lãi gộp)', $pnl['refunded']],
                 ['Chi phí lương', $pnl['payroll_cost']],
                 ['Chi phí vận hành', $pnl['operating_expenses']],
                 ['Tổng chi phí lương & vận hành', $pnl['total_operating_cost']],
                 ['Lợi nhuận ròng ước tính', $pnl['net_profit']],
-                ['Hóa đơn phát hành', $pnl['invoice_billed']],
-                ['Đã thu trong kỳ', $pnl['invoice_collected']],
-                ['Chưa thu trong kỳ', $pnl['invoice_outstanding']],
+                ['Hóa đơn lập trong tháng', $pnl['invoice_billed']],
+                ['Đã thu trên hóa đơn lập trong tháng', $pnl['invoice_collected']],
+                ['Chưa thu trên hóa đơn lập trong tháng', $pnl['invoice_outstanding']],
                 ['Tổng phải thu (Tuổi nợ)', $aging['total']],
                 ['Tổng phải trả NCC (Tuổi nợ)', $ap['total']],
             ],

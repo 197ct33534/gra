@@ -7,10 +7,12 @@ use App\Enums\SupplierPaymentMethod;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\GoodsReceipts\GoodsReceiptResource;
 use App\Filament\Resources\SupplierBills\Pages\ListSupplierBills;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Models\CashMovement;
 use App\Models\SupplierBill;
 use App\Models\User;
+use App\Rules\NotInFuture;
 use App\Services\PurchasingService;
 use App\Support\VietnameseMoney;
 use BackedEnum;
@@ -35,6 +37,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
+use Livewire\Component;
 use UnitEnum;
 
 class SupplierBillResource extends Resource
@@ -106,11 +109,7 @@ class SupplierBillResource extends Resource
                     ->label('Hạn trả')
                     ->date('d/m/Y')
                     ->placeholder('Trả ngay')
-                    ->color(fn (SupplierBill $record): ?string => $record->due_date !== null
-                        && $record->status !== SupplierBillStatus::Paid
-                        && $record->due_date->isPast()
-                        ? 'danger'
-                        : null)
+                    ->color(fn (SupplierBill $record): ?string => $record->isOverdue() ? 'danger' : null)
                     ->visibleFrom('md'),
                 TextColumn::make('total_amount')
                     ->label('Phải trả')
@@ -141,10 +140,7 @@ class SupplierBillResource extends Resource
                     ->preload(),
                 Filter::make('overdue')
                     ->label('Quá hạn thanh toán')
-                    ->query(fn (Builder $query): Builder => $query
-                        ->open()
-                        ->whereNotNull('due_date')
-                        ->whereDate('due_date', '<', now()->toDateString())),
+                    ->query(fn (Builder $query): Builder => $query->overdue()),
             ])
             ->recordActions(PhoneTable::actions(fn (): array => [
                 self::paymentsAction(),
@@ -206,7 +202,8 @@ class SupplierBillResource extends Resource
             ->label('Thanh toán')
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('success')
-            ->visible(fn (SupplierBill $record): bool => $record->outstandingAmount() > 0 && (User::current()?->isAdmin() ?? false))
+            ->visible(fn (SupplierBill $record, Action $action, Component $livewire): bool => (User::current()?->isAdmin() ?? false)
+                && ($record->outstandingAmount() > 0 || OpenModal::isFilling($livewire, $action->getName())))
             ->schema([
                 MoneyInput::make('amount')
                     ->label('Số tiền')
@@ -222,6 +219,7 @@ class SupplierBillResource extends Resource
                 DateTimePicker::make('paid_at')
                     ->label('Thời điểm')
                     ->default(now())
+                    ->rule(new NotInFuture)
                     ->required()
                     ->native(false),
                 TextInput::make('reference')
@@ -271,9 +269,8 @@ class SupplierBillResource extends Resource
         $due = 'Trả ngay';
 
         if ($record->due_date !== null) {
-            $late = $record->status !== SupplierBillStatus::Paid && $record->due_date->isPast();
             $text = e('Hạn '.$record->due_date->format('d/m/Y'));
-            $due = new HtmlString($late ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
+            $due = new HtmlString($record->isOverdue() ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
         }
 
         return PhoneTable::summary([

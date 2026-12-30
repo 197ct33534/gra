@@ -43,17 +43,18 @@
                                 <div class="cc-muted">{{ \App\Models\Vehicle::nameOf($row['vehicle'], false) ?: \App\Services\QuickReceptionService::UNKNOWN }} · {{ number_format($row['vehicle']->current_odo, 0, ',', '.') }} km</div>
                                 {{-- Điện thoại: các cột Khách / Tình trạng / Dự kiến bị ẩn nên ghi gọn ở đây. --}}
                                 <div class="phone-only">
-                                    <span style="color:{{ $row['status'] === 'overdue' ? 'var(--gv-danger)' : 'color-mix(in srgb, var(--gv-warn) 85%, var(--gv-ink))' }};font-weight:600">{{ $row['status'] === 'overdue' ? 'Quá hạn' : 'Sắp đến hạn' }}</span>@if ($row['due']) · {{ $row['due'] }}@endif
-                                    <br>{{ $row['vehicle']->customer?->name }} · {{ $row['vehicle']->customer?->phone }}@if ($row['vehicle']->customer?->reminder_opt_out) · không nhận tin @endif
+                                    <span style="color:{{ $row['status'] === 'overdue' ? 'var(--gv-danger)' : 'color-mix(in srgb, var(--gv-warn) 85%, var(--gv-ink))' }};font-weight:600">{{ $row['label'] }}</span>@if ($row['due']) · {{ $row['due'] }}@endif
+                                    <br>{{ $row['last_reminder'] ? 'Nhắc gần nhất '.$row['last_reminder']->created_at->timezone($timezone)->format('d/m/Y').': '.$row['last_reminder']->status->getLabel() : 'Chưa nhắc' }}
+                                    <br>{{ $row['vehicle']->customer?->name }} · {{ $row['vehicle']->customer?->phone }}@if ($row['vehicle']->customer?->reminder_opt_out) · không nhận tin @elseif (! $row['vehicle']->customer?->messaging_opt_in) · chưa đồng ý nhận tin @endif
                                 </div>
                             </td>
                             <td class="hide-phone">
                                 {{ $row['vehicle']->customer?->name }}
-                                <div class="cc-muted">{{ $row['vehicle']->customer?->phone }}@if ($row['vehicle']->customer?->reminder_opt_out) · không nhận tin @endif</div>
+                                <div class="cc-muted">{{ $row['vehicle']->customer?->phone }}@if ($row['vehicle']->customer?->reminder_opt_out) · không nhận tin @elseif (! $row['vehicle']->customer?->messaging_opt_in) · chưa đồng ý nhận tin @endif</div>
                             </td>
                             <td class="hide-phone">
                                 <x-filament::badge :color="$row['status'] === 'overdue' ? 'danger' : 'warning'">
-                                    {{ $row['status'] === 'overdue' ? 'Quá hạn' : 'Sắp đến hạn' }}
+                                    {{ $row['label'] }}
                                 </x-filament::badge>
                             </td>
                             <td class="hide-phone">{{ $row['due'] ?? '—' }}</td>
@@ -67,7 +68,7 @@
                             </td>
                             <td>
                                 <x-filament::button size="sm" color="gray" icon="heroicon-o-bell" wire:click="queueReminder({{ $row['vehicle']->id }})">
-                                    Tạo tin nhắc
+                                    <span class="hide-phone">Tạo tin nhắc</span><span class="phone-only" style="min-width:max-content">Nhắc</span>
                                 </x-filament::button>
                             </td>
                         </tr>
@@ -81,7 +82,7 @@
 
     <x-filament::section icon="heroicon-o-chat-bubble-left-right">
         <x-slot name="heading">Tin nhắn gửi khách ({{ $messages->total() }})</x-slot>
-        <x-slot name="description">Toàn bộ hàng đợi và lịch sử tin nhắn: chờ gửi ({{ $counts['pending'] }}), đã gửi ({{ $counts['sent'] }}), lỗi ({{ $counts['failed'] }}).</x-slot>
+        <x-slot name="description">Toàn bộ hàng đợi và lịch sử tin nhắn: chờ gửi ({{ $counts['pending'] }}), đã gửi ({{ $counts['sent'] }}), lỗi ({{ $counts['failed'] }}), bỏ qua ({{ $counts['skipped'] }}).</x-slot>
 
         <div class="cc-toolbar">
             <div class="cc-tabs">
@@ -96,6 +97,9 @@
                 </x-filament::button>
                 <x-filament::button size="sm" :color="$statusFilter === 'failed' ? 'danger' : 'gray'" wire:click="setStatusFilter('failed')">
                     Lỗi ({{ $counts['failed'] }})
+                </x-filament::button>
+                <x-filament::button size="sm" :color="$statusFilter === 'skipped' ? 'primary' : 'gray'" wire:click="setStatusFilter('skipped')">
+                    Bỏ qua ({{ $counts['skipped'] }})
                 </x-filament::button>
             </div>
 
