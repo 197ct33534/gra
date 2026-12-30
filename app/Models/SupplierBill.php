@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class SupplierBill extends Model
 {
@@ -85,14 +86,27 @@ class SupplierBill extends Model
      */
     public function scopeOverdue(Builder $query): Builder
     {
-        return $query->open()->whereDate('due_date', '<', self::today());
+        return $query->open()->where(fn (Builder $query): Builder => $query
+            ->whereDate('due_date', '<', self::today())
+            ->when(config('garage.policies.pay_now_becomes_overdue'), fn (Builder $query): Builder => $query
+                ->orWhere(fn (Builder $query): Builder => $query->whereNull('due_date')->whereDate('bill_date', '<', self::today()))));
     }
 
     public function isOverdue(): bool
     {
-        return $this->due_date !== null
+        $due = $this->dueOn();
+
+        return $due !== null
             && $this->status !== SupplierBillStatus::Paid
-            && $this->due_date->toDateString() < self::today();
+            && $due->toDateString() < self::today();
+    }
+
+    /**
+     * Ngày phải trả. "Trả ngay" (không có hạn) thì tới hạn ngay ngày hóa đơn.
+     */
+    public function dueOn(): ?Carbon
+    {
+        return $this->due_date ?? (config('garage.policies.pay_now_becomes_overdue') ? $this->bill_date : null);
     }
 
     private static function today(): string

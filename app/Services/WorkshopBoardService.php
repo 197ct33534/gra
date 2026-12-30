@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Enums\WorkOrderStatus;
+use App\Models\Part;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Models\WorkOrderItem;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
@@ -154,6 +156,40 @@ class WorkshopBoardService
         $workOrder->refresh();
 
         return $warnings;
+    }
+
+    /**
+     * Kéo sang cột này có làm khách "đã duyệt" hoặc "hủy duyệt" báo giá không: true = duyệt, false = hủy, null = không đụng tới.
+     */
+    public static function quoteChange(WorkOrder $order, string $column): ?bool
+    {
+        $toApproved = in_array($column, self::workshopColumns(), true);
+
+        return $toApproved === $order->status->stockIsCommitted() ? null : $toApproved;
+    }
+
+    /**
+     * Phụ tùng kho của lệnh đã duyệt mà tồn thật không đủ để lắp.
+     *
+     * @return list<string>
+     */
+    public static function shortages(WorkOrder $order): array
+    {
+        if (! config('garage.policies.board_warn_shortage') || ! $order->status->stockIsCommitted() || $order->stock_exported_at !== null) {
+            return [];
+        }
+
+        return $order->items()
+            ->where('is_approved', true)
+            ->where('revision_no', '<=', max(1, (int) $order->approved_revision))
+            ->with('part')
+            ->get()
+            ->filter(fn (WorkOrderItem $item): bool => $item->isStockPart() && $item->part instanceof Part)
+            ->groupBy('item_id')
+            ->filter(fn (SupportCollection $lines): bool => $lines->sum(fn (WorkOrderItem $item): float => (float) $item->quantity) > $lines->first()->part->stock_quantity)
+            ->map(fn (SupportCollection $lines): string => $lines->first()->part->name.': cần '.(float) $lines->sum(fn (WorkOrderItem $item): float => (float) $item->quantity).', kho còn '.$lines->first()->part->stock_quantity)
+            ->values()
+            ->all();
     }
 
     /**

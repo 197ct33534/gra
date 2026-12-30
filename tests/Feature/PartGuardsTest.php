@@ -103,8 +103,9 @@ class PartGuardsTest extends TestCase
         Livewire::test(EditPart::class, ['record' => $part->id])->fillForm(['selling_price' => 40000])->call('save')->assertNotified('Giá bán thấp hơn giá vốn');
         $this->assertEqualsWithDelta(40000, (float) $part->fresh()->selling_price, 0.001);
 
-        // Cố vấn không được biết giá vốn qua câu cảnh báo.
+        // Cố vấn không được biết giá vốn qua câu cảnh báo (kể cả khi gara cho cố vấn sửa giá bán).
         $this->actingAs($this->advisor);
+        config(['garage.policies.advisor_edits_selling_price' => true]);
         Livewire::test(EditPart::class, ['record' => $part->id])->fillForm(['selling_price' => 30000])->call('save')->assertNotNotified('Giá bán thấp hơn giá vốn');
         $this->assertSame([30000, 50000], [(int) $part->fresh()->selling_price, (int) $part->fresh()->cost_price]);
     }

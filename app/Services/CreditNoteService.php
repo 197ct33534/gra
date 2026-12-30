@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\CashMovementCategory;
+use App\Enums\CashMovementDirection;
+use App\Enums\CashSessionStatus;
 use App\Enums\CreditNoteStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\StockTransactionType;
 use App\Enums\WorkOrderItemType;
+use App\Models\CashMovement;
 use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Models\Part;
@@ -110,6 +114,131 @@ class CreditNoteService
                 'notes' => filled($notes) ? $notes : null,
             ]);
         });
+    }
+
+    /**
+     * Hủy phiếu lập sai: hóa đơn, kho và ca quỹ trở lại như trước khi lập phiếu.
+     *
+     * @return bool ca quỹ có được ghi thu lại không (false nếu ca lập phiếu đã đóng, hoặc phiếu không trả tiền mặt)
+     */
+    public function void(CreditNote $note, string $reason, int $userId): bool
+    {
+        if (blank($reason)) {
+            throw new DomainException('Cần nhập lý do hủy phiếu.');
+        }
+
+        return DB::transaction(function () use ($note, $reason, $userId): bool {
+            $locked = CreditNote::query()->whereKey($note->getKey())->lockForUpdate()->with('workOrder.items')->firstOrFail();
+
+            if ($locked->status !== CreditNoteStatus::Issued) {
+                throw new DomainException('Phiếu '.$locked->code.' đã được hủy rồi.');
+            }
+
+            $invoice = Invoice::query()->whereKey($locked->invoice_id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->restock) {
+                $this->takeBackRestock($locked, $userId);
+            }
+
+            $amount = (float) $locked->amount;
+            $invoice->paid_amount = round((float) $invoice->paid_amount + $amount, 2);
+            $invoice->credited_amount = max(0, round((float) $invoice->credited_amount - $amount, 2));
+            // Trả lại đúng ngày lập phiếu, để doanh thu ngày đó không bị trừ nhầm.
+            $invoice->receivedAt = $locked->issued_at;
+            $invoice->syncPaymentStatus();
+            $invoice->notes = trim(($invoice->notes ? $invoice->notes."\n" : '').'Hủy phiếu '.$locked->code.' (+'.VietnameseMoney::format($amount).') — '.trim($reason));
+            $invoice->save();
+
+            $locked->update([
+                'status' => CreditNoteStatus::Void,
+                'voided_at' => now(),
+                'voided_by' => $userId,
+                'void_reason' => trim($reason),
+            ]);
+
+            return $this->reverseCashRefund($locked, $invoice, $userId);
+        });
+    }
+
+    /**
+     * Ca lập phiếu còn mở thì ghi thu lại cho két khớp. Ca đã đóng thì số lệch đã nằm trong biên bản đóng ca, không cộng vào ca hôm nay.
+     */
+    private function reverseCashRefund(CreditNote $note, Invoice $invoice, int $userId): bool
+    {
+        if ($note->refund_method !== PaymentMethod::Cash) {
+            return false;
+        }
+
+        $paidOut = CashMovement::query()
+            ->where('category', CashMovementCategory::InvoiceRefund)
+            ->where('direction', CashMovementDirection::Out)
+            ->where('reference_type', $invoice->getMorphClass())
+            ->where('reference_id', $invoice->id)
+            ->where('amount', $note->amount)
+            ->where('occurred_at', '>=', $note->issued_at->copy()->subMinute())
+            ->with('session')
+            ->oldest('id')
+            ->first();
+
+        if ($paidOut?->session?->status !== CashSessionStatus::Open) {
+            return false;
+        }
+
+        app(CashService::class)->recordMovement(
+            $paidOut->session,
+            CashMovementDirection::In,
+            $note->amount,
+            CashMovementCategory::InvoiceRefund,
+            $userId,
+            $invoice,
+            'Hủy phiếu '.$note->code.' — HĐ '.$invoice->invoice_number,
+        );
+
+        return true;
+    }
+
+    private function takeBackRestock(CreditNote $note, int $userId): void
+    {
+        foreach ($this->restockableItems($note->workOrder) as $partId => $quantity) {
+            $part = Part::query()->whereKey($partId)->lockForUpdate()->first();
+
+            if (! $part instanceof Part) {
+                continue;
+            }
+
+            if ($part->availableQuantity() < $quantity) {
+                throw new DomainException("Không hủy được: {$part->name} đã hoàn kho {$quantity} nhưng kho chỉ còn {$part->availableQuantity()} chưa hứa cho xe nào. Hàng đã dùng cho xe khác.");
+            }
+
+            $part->stock_quantity -= $quantity;
+            $part->save();
+
+            StockTransaction::query()->create([
+                'part_id' => $part->id,
+                'transaction_type' => StockTransactionType::Return,
+                'quantity' => -$quantity,
+                'unit_price' => $note->workOrder->items->firstWhere('item_id', $part->id)?->unit_price ?? 0,
+                'reference_id' => $note->work_order_id,
+                'note' => 'Hủy phiếu điều chỉnh giảm '.$note->code.': lấy lại hàng đã hoàn kho',
+                'created_by' => $userId,
+            ]);
+        }
+    }
+
+    /**
+     * @return array<int, int> id phụ tùng => số lượng đã hoàn kho
+     */
+    private function restockableItems(?WorkOrder $order): array
+    {
+        $quantities = [];
+
+        foreach ($order?->items ?? [] as $item) {
+            if ($item->is_approved && $item->isStockPart()) {
+                $quantities[(int) $item->item_id] = ($quantities[(int) $item->item_id] ?? 0) + (int) round((float) $item->quantity);
+            }
+        }
+
+        return array_filter($quantities);
     }
 
     /**

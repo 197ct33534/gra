@@ -165,7 +165,8 @@ class AccountingReportsGuardsTest extends TestCase
         $page->set('data.from', '2026-12-31')->set('data.to', '2026-12-01')->call('applyPeriod')
             ->assertHasErrors(['data.to'])->assertSee('Đến ngày phải bằng hoặc sau Từ ngày.');
 
-        $this->assertEqualsWithDelta(540000.0, $this->finance->monthlyPnL('2026-12')['refunded'], 0.01);
+        // Lãi gộp không gồm VAT nên khoản hoàn cũng trừ theo số chưa gồm VAT.
+        $this->assertEqualsWithDelta(500000.0, $this->finance->monthlyPnL('2026-12')['refunded'], 0.01);
         $this->assertEqualsWithDelta(0.0, $this->finance->monthlyPnL('2026-11')['refunded'], 0.01);
         Livewire::test(FinancialReports::class)->assertSee('Đã hoàn lại khách');
     }

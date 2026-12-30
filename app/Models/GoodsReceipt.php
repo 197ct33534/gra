@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +26,9 @@ class GoodsReceipt extends Model
         'total_amount',
         'notes',
         'created_by',
+        'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
     ];
 
     /**
@@ -34,6 +38,7 @@ class GoodsReceipt extends Model
     {
         return [
             'received_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'invoice_date' => 'date',
             'vat_rate' => 'integer',
             'amount_before_vat' => 'decimal:2',
@@ -55,6 +60,20 @@ class GoodsReceipt extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function canceller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    /**
+     * @param  Builder<GoodsReceipt>  $query
+     * @return Builder<GoodsReceipt>
+     */
+    public function scopeNotCancelled(Builder $query): Builder
+    {
+        return $query->whereNull('cancelled_at');
     }
 
     public function items(): HasMany

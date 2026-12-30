@@ -105,6 +105,9 @@ class PartResource extends Resource
                     ->visible(fn (mixed $livewire): bool => User::currentCanSeeCosts() || $livewire instanceof CreateRecord),
                 MoneyInput::make('selling_price')
                     ->label('Giá bán')
+                    // Tạo mã mới thì cố vấn phải ghi được giá; sửa giá có sẵn là việc của chủ gara, nếu không mức giảm tối đa trên lệnh hết tác dụng.
+                    ->disabled(fn (mixed $livewire): bool => $livewire instanceof EditRecord && ! self::canEditSellingPrice())
+                    ->helperText(fn (mixed $livewire): ?string => $livewire instanceof EditRecord && ! self::canEditSellingPrice() ? 'Chỉ chủ gara sửa giá bán.' : null)
                     ->required(),
                 TextInput::make('stock_quantity')
                     ->label('Tồn kho')
@@ -146,6 +149,11 @@ class PartResource extends Resource
                     ->minValue(0)
                     ->maxValue(9999999),
             ]);
+    }
+
+    public static function canEditSellingPrice(): bool
+    {
+        return User::current()?->isAdmin() !== false || config('garage.policies.advisor_edits_selling_price');
     }
 
     /**

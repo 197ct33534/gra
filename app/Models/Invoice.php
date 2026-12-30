@@ -10,6 +10,7 @@ use App\Helpers\LicensePlateHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 class Invoice extends Model
@@ -79,6 +80,16 @@ class Invoice extends Model
             'einvoice_canceled_at' => 'datetime',
             'einvoice_payload' => 'array',
         ];
+    }
+
+    /**
+     * Lúc tiền thật sự về (ngân hàng báo) cho lần lưu sắp tới; để trống = ngay lúc lưu.
+     */
+    public ?Carbon $receivedAt = null;
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InvoicePayment::class);
     }
 
     public function workOrder(): BelongsTo

@@ -113,6 +113,10 @@ class KpiPayrollGuardsTest extends TestCase
         $order = $this->deliver('2026-11-10 16:00', 500000);
         app(CreditNoteService::class)->issue($order->invoices()->sole(), 200000, 'PCL', $this->admin->id, refundMethod: PaymentMethod::BankTransfer);
 
+        // Tháng giao xe giữ nguyên, trừ vào tháng hoàn tiền (tháng 12).
+        $this->assertSame(500000.0 + $this->demoRevenue('2026-11'), $this->kpi('2026-11')['revenue']);
+        $this->assertSame($this->demoRevenue('2026-12') - 200000.0, $this->kpi('2026-12')['revenue']);
+        config(['garage.policies.refund_month' => 'delivery']);
         $this->assertSame(300000.0 + $this->demoRevenue('2026-11'), $this->kpi('2026-11')['revenue']);
         // Tiền khoán đã chốt lúc giao xe, không đổi theo.
         $this->assertSame(150000.0, $this->pay('2026-11')['payout']);

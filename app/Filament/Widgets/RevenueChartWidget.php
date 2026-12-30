@@ -2,8 +2,8 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\Invoice;
 use App\Models\User;
+use App\Support\CollectedRevenue;
 use Filament\Widgets\ChartWidget;
 
 class RevenueChartWidget extends ChartWidget
@@ -16,7 +16,12 @@ class RevenueChartWidget extends ChartWidget
 
     protected ?string $heading = 'Doanh thu 7 ngày gần nhất';
 
-    protected ?string $description = 'Tiền đã thu trên hóa đơn, xếp theo ngày lập hóa đơn';
+    public function getDescription(): ?string
+    {
+        return CollectedRevenue::byPaymentDate()
+            ? 'Tiền thu trên hóa đơn, xếp theo ngày thu; đã trừ tiền hoàn cho khách'
+            : 'Tiền đã thu trên hóa đơn, xếp theo ngày lập hóa đơn';
+    }
 
     protected ?string $maxHeight = '16rem';
 
@@ -31,11 +36,7 @@ class RevenueChartWidget extends ChartWidget
     protected function getData(): array
     {
         $start = now(config('garage.timezone'))->startOfDay()->subDays(6);
-        $grouped = Invoice::query()
-            ->where('created_at', '>=', $start->copy()->utc())
-            ->get(['paid_amount', 'created_at'])
-            ->groupBy(fn (Invoice $invoice): string => $invoice->created_at?->timezone(config('garage.timezone'))->toDateString() ?? '')
-            ->map(fn ($invoices): float => round((float) $invoices->sum('paid_amount'), 2));
+        $byDay = CollectedRevenue::byDay($start, $start->copy()->addDays(6));
 
         $labels = [];
         $totals = [];
@@ -43,7 +44,7 @@ class RevenueChartWidget extends ChartWidget
         for ($offset = 0; $offset < 7; $offset++) {
             $day = $start->copy()->addDays($offset);
             $labels[] = $day->format('d/m');
-            $totals[] = $grouped->get($day->toDateString(), 0.0);
+            $totals[] = $byDay[$day->toDateString()] ?? 0.0;
         }
 
         return [

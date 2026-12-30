@@ -213,6 +213,7 @@ class BankReconciliationService
                 'Chuyển khoản '.($locked->bank ?? '').' '.($locked->reference_code ?? $locked->provider_id),
                 recordBankTransaction: false,
                 method: PaymentMethod::BankTransfer,
+                receivedAt: $locked->transacted_at,
             );
 
             $over = round((float) $locked->amount - $applied, 2);
@@ -285,6 +286,8 @@ class BankReconciliationService
             }
 
             $invoice->paid_amount = round((float) $invoice->paid_amount - $applied, 2);
+            // Gỡ khỏi đúng ngày tiền về, để doanh thu ngày đó hết bị cộng nhầm.
+            $invoice->receivedAt = $locked->transacted_at;
             $invoice->syncPaymentStatus();
             $line = now()->timezone((string) config('garage.timezone'))->format('d/m/Y').' — gỡ chuyển khoản '.VietnameseMoney::format($applied).': '.trim($reason);
             $invoice->notes = filled($invoice->notes) ? $invoice->notes."\n".$line : $line;

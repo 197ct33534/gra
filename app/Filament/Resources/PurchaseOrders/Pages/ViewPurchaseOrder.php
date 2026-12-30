@@ -21,6 +21,7 @@ class ViewPurchaseOrder extends ViewRecord
             PurchaseOrderResource::markOrderedAction()->after($refreshOrder),
             PurchaseOrderResource::receiveAction()->after($refreshOrder),
             PurchaseOrderResource::cancelAction()->after($refreshOrder),
+            PurchaseOrderResource::closeAction()->after($refreshOrder),
             EditAction::make()
                 ->visible(fn (): bool => $this->getRecord()->status->canEditItems()),
         ];

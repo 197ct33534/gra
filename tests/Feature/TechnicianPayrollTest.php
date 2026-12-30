@@ -106,7 +106,10 @@ class TechnicianPayrollTest extends TestCase
         $this->assertSame('0.00', $ro2->items()->where('item_type', 'service')->value('technician_payout'));
 
         $summary = collect(app(PayrollService::class)->technicianSummary('2026-10'))->firstWhere('technician.id', $tech1->id);
-        $this->assertSame(1, $summary['redo']);
+        // Đếm cho người làm lần đầu (theo thẻ bảo hành); lệnh này không có thẻ nên không tính cho thợ sửa lại.
+        $this->assertSame(0, $summary['redo']);
+        config(['garage.policies.redo_counts_for' => 'redo']);
+        $this->assertSame(1, collect(app(PayrollService::class)->technicianSummary('2026-10'))->firstWhere('technician.id', $tech1->id)['redo']);
 
         $item = new WorkOrderItem([
             'item_type' => WorkOrderItemType::Service,

@@ -28,6 +28,10 @@ class WorkOrderPolicy
 
     public function update(User $user, WorkOrder $workOrder): bool
     {
+        if ($workOrder->status === WorkOrderStatus::Delivered && config('garage.policies.delivered_order_edit') === 'none') {
+            return false;
+        }
+
         return $this->isStaffOffice($user);
     }
 

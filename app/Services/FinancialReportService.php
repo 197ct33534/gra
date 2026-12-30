@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\CashMovementCategory;
+use App\Enums\CashMovementDirection;
 use App\Enums\PaymentStatus;
 use App\Enums\WorkOrderStatus;
+use App\Models\CashMovement;
 use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Models\OperatingExpense;
@@ -100,7 +103,8 @@ class FinancialReportService
     /**
      * P&L tháng theo xe đã bàn giao (doanh thu RO chưa gồm VAT) + hóa đơn đã thu + chi phí lương & vận hành trong tháng.
      *
-     * Chi phí vận hành tính từ bảng `operating_expenses` (không cộng gộp `cash_movements` chi vặt để tránh tính trùng).
+     * Chi phí vận hành gồm bảng `operating_expenses` và "Chi phí nhỏ" ở Sổ quỹ (tắt được bằng garage.policies.petty_cash_in_expenses).
+     * Tiền hoàn cho khách trừ vào lãi gộp theo garage.policies.refund_month.
      *
      * @return array{
      *     month: string,
@@ -112,6 +116,7 @@ class FinancialReportService
      *     delivered_gross_profit: float,
      *     payroll_cost: float,
      *     operating_expenses: float,
+     *     petty_cash: float,
      *     total_operating_cost: float,
      *     net_profit: float,
      *     invoice_billed: float,
@@ -160,7 +165,15 @@ class FinancialReportService
         $payrollCost = method_exists($payroll, 'totalPayrollCost')
             ? round((float) $payroll->totalPayrollCost($month), 2)
             : 0.0;
-        $operatingExpenses = round((float) $this->expensesOf($month)->sum('amount'), 2);
+        $pettyCash = $this->pettyCashBetween($start, $end);
+        $operatingExpenses = round((float) $this->expensesOf($month)->sum('amount') + $pettyCash, 2);
+
+        // Hàng khách trả lại đã về kho thì giá vốn của nó cũng không còn là chi phí.
+        $refunds = CreditNote::deductedInMonth($month);
+        $refunded = round((float) $refunds->sum(fn (CreditNote $note): float => $note->amountBeforeVat()), 2);
+        $restocked = round((float) $refunds->sum(fn (CreditNote $note): float => $note->restockedCost()), 2);
+        $cogs = round($cogs - $restocked, 2);
+        $gross = round($gross - $refunded + $restocked, 2);
 
         return [
             'month' => $month,
@@ -169,9 +182,10 @@ class FinancialReportService
             'delivered_labor' => $labor,
             'delivered_cogs' => $cogs,
             'delivered_gross_profit' => $gross,
-            'refunded' => CreditNote::refundedBetween($start, $end),
+            'refunded' => $refunded,
             'payroll_cost' => $payrollCost,
             'operating_expenses' => $operatingExpenses,
+            'petty_cash' => $pettyCash,
             'total_operating_cost' => round($payrollCost + $operatingExpenses, 2),
             'net_profit' => round($gross - $payrollCost - $operatingExpenses, 2),
             'invoice_billed' => $billed,
@@ -179,6 +193,19 @@ class FinancialReportService
             'invoice_outstanding' => round((float) $invoices->sum(fn (Invoice $invoice): float => $invoice->outstandingAmount()), 2),
             'cars' => $orders->count(),
         ];
+    }
+
+    private function pettyCashBetween(Carbon $start, Carbon $end): float
+    {
+        if (! config('garage.policies.petty_cash_in_expenses')) {
+            return 0.0;
+        }
+
+        return round((float) CashMovement::query()
+            ->where('category', CashMovementCategory::PettyExpense)
+            ->where('direction', CashMovementDirection::Out)
+            ->whereBetween('occurred_at', [$start, $end])
+            ->sum('amount'), 2);
     }
 
     /**
@@ -256,7 +283,7 @@ class FinancialReportService
                 continue;
             }
 
-            $due = $bill->due_date;
+            $due = $bill->dueOn();
             // Tính từ ngày trên hóa đơn của NCC, không phải ngày nhập vào phần mềm.
             $days = (int) $this->daysSince($bill->bill_date ?? $bill->created_at, $asOf);
             $bucket = match (true) {

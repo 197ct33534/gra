@@ -22,7 +22,7 @@
 
         <div>
             <div style="font-weight: 700;">Khách hàng</div>
-            <div>{{ $order->customer?->name }} · {{ $order->customer?->phone }}</div>
+            <div>{{ collect([$order->customer?->name, \App\Models\User::currentCanSeeCustomerPhone() ? $order->customer?->phone : null])->filter()->implode(' · ') }}</div>
             <div>Cố vấn: {{ $order->serviceAdvisor?->name ?? '—' }}</div>
         </div>
 

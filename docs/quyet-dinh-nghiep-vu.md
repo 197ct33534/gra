@@ -4,49 +4,99 @@ File này ghi 35 chỗ mà mỗi gara có thể muốn phần mềm chạy khác
 
 - Ngày chốt: 30/12/2026, theo cột "Đề xuất".
 - Câu 10, 11, 12 về thuế: chưa đổi, giữ cách chạy cũ, chờ kế toán.
-- Phần mềm đang được sửa theo bảng này. Chưa sửa xong thì vẫn chạy cách cũ.
+- Phần mềm đã chạy theo bảng dưới. Muốn khác thì đổi trong `.env`, không phải sửa code (trừ mấy câu ghi "Có sẵn" hoặc "Chưa có").
 - Tên người và số tiền trong chuyện là ví dụ. Đoạn kể nói về cách phần mềm chạy trước ngày chốt.
 - Mã như LSC-C12 dùng để tìm hình chụp trong `docs/testcase/PCL_TongHop_GaraTrungNghia.html`.
 
 ## Đang chọn
 
-| Câu | Việc cần quyết | Đang chọn |
-| --- | --- | --- |
-| 1 | Giảm giá 10%: từng ô hay cả lệnh | B |
-| 2 | Giao xe khi chưa có hóa đơn | B |
-| 3 | Ai sửa giá bán phụ tùng | A |
-| 4 | Ai sửa hạn mức nợ | A |
-| 5 | Đối chiếu tiền ca trước | A |
-| 6 | Hủy phiếu hoàn tiền lập sai | A |
-| 7 | Lọc và xuất Excel phiếu hoàn | A |
-| 8 | Tự trừ chiết khấu hợp đồng | A, chỉ tiền công |
-| 9 | Hai hợp đồng chồng ngày | A |
-| 10 | Hoàn tiền sau hóa đơn điện tử | Chưa chốt, giữ cách cũ (chờ kế toán) |
-| 11 | Hóa đơn điện tử đã hủy và VAT | Chưa chốt, giữ cách cũ (chờ kế toán) |
-| 12 | Hoàn tiền và VAT đầu ra | Chưa chốt, giữ cách cũ (chờ kế toán) |
-| 13 | Chi phí nhỏ vào chi phí tháng | B |
-| 14 | Tiền hoàn trừ vào tháng nào | B |
-| 15 | Doanh thu hôm nay tính theo ngày nào | B |
-| 16 | Số km tăng bất thường | A, quá 50.000 km |
-| 17 | Giờ hẹn giao đã qua | A |
-| 18 | Sửa lệnh đã giao | A |
-| 19 | Hỏi lại khi kéo thẻ duyệt báo giá | A |
-| 20 | Cảnh báo kho thiếu khi kéo thẻ | A |
-| 21 | Thẻ bảo hành dùng mấy lần | B |
-| 22 | Mốc 3 tháng bảo dưỡng | A |
-| 23 | BD-40K có tính là bảo dưỡng | A |
-| 24 | Gửi tin cho khách chưa đồng ý | B |
-| 25 | Thợ xem số điện thoại khách | A |
-| 26 | Thợ xem đánh giá của khách | B |
-| 27 | Cố vấn xem nợ nhà cung cấp | A |
-| 28 | Lệnh bảo hành trong tỷ lệ duyệt | A |
-| 29 | Trừ khoán khi hoàn tiền | A |
-| 30 | Cột “Làm lại” đếm cho ai | A |
-| 31 | Nhân viên nghỉ việc | A |
-| 32 | Chốt đơn mua giao thiếu | A |
-| 33 | Trùng số hóa đơn nhà cung cấp | A |
-| 34 | Hủy phiếu nhập gõ nhầm | A |
-| 35 | “Trả ngay” mà chưa trả | A |
+| Câu | Việc cần quyết | Đang chọn | Đổi ở đâu |
+| --- | --- | --- | --- |
+| 1 | Giảm giá 10%: từng ô hay cả lệnh | B | `GARAGE_ADVISOR_DISCOUNT_SCOPE` |
+| 2 | Giao xe khi chưa có hóa đơn | B | `GARAGE_DELIVERY_WITHOUT_INVOICE` |
+| 3 | Ai sửa giá bán phụ tùng | A | `GARAGE_ADVISOR_EDITS_PRICE` |
+| 4 | Ai sửa hạn mức nợ | A | `GARAGE_ADVISOR_EDITS_CREDIT_LIMIT` |
+| 5 | Đối chiếu tiền ca trước | A | `GARAGE_CHECK_OPENING_CASH` |
+| 6 | Hủy phiếu hoàn tiền lập sai | A | Có sẵn |
+| 7 | Lọc và xuất Excel phiếu hoàn | A | Có sẵn |
+| 8 | Tự trừ chiết khấu hợp đồng | A, chỉ tiền công | `GARAGE_CONTRACT_DISCOUNT` |
+| 9 | Hai hợp đồng chồng ngày | A | `GARAGE_ALLOW_OVERLAPPING_CONTRACTS` |
+| 10 | Hoàn tiền sau hóa đơn điện tử | Chưa chốt, giữ cách cũ (chờ kế toán) | Chưa có |
+| 11 | Hóa đơn điện tử đã hủy và VAT | Chưa chốt, giữ cách cũ (chờ kế toán) | Chưa có |
+| 12 | Hoàn tiền và VAT đầu ra | Chưa chốt, giữ cách cũ (chờ kế toán) | Chưa có |
+| 13 | Chi phí nhỏ vào chi phí tháng | B | `GARAGE_PETTY_CASH_IN_EXPENSES` |
+| 14 | Tiền hoàn trừ vào tháng nào | B | `GARAGE_REFUND_MONTH` |
+| 15 | Doanh thu hôm nay tính theo ngày nào | B | `GARAGE_REVENUE_DATE` |
+| 16 | Số km tăng bất thường | A, quá 50.000 km | `GARAGE_ODO_JUMP_KM` |
+| 17 | Giờ hẹn giao đã qua | A | `GARAGE_BLOCK_PAST_PROMISE` |
+| 18 | Sửa lệnh đã giao | A | `GARAGE_DELIVERED_ORDER_EDIT` |
+| 19 | Hỏi lại khi kéo thẻ duyệt báo giá | A | `GARAGE_BOARD_CONFIRM_QUOTE` |
+| 20 | Cảnh báo kho thiếu khi kéo thẻ | A | `GARAGE_BOARD_WARN_SHORTAGE` |
+| 21 | Thẻ bảo hành dùng mấy lần | B | `GARAGE_WARRANTY_REUSABLE` |
+| 22 | Mốc 3 tháng bảo dưỡng | A | `GARAGE_MAINTENANCE_COUNTS_FROM` |
+| 23 | BD-40K có tính là bảo dưỡng | A | `GARAGE_MAINTENANCE_SERVICES` |
+| 24 | Gửi tin cho khách chưa đồng ý | B | `GARAGE_SERVICE_MESSAGES_NEED_CONSENT` |
+| 25 | Thợ xem số điện thoại khách | A | `GARAGE_TECHNICIAN_SEES_PHONE` |
+| 26 | Thợ xem đánh giá của khách | B | `GARAGE_TECHNICIAN_SEES_FEEDBACK` |
+| 27 | Cố vấn xem nợ nhà cung cấp | A | `GARAGE_ADVISOR_SEES_SUPPLIER_DEBT` |
+| 28 | Lệnh bảo hành trong tỷ lệ duyệt | A | `GARAGE_WARRANTY_IN_APPROVAL_RATE` |
+| 29 | Trừ khoán khi hoàn tiền | A | Chưa có |
+| 30 | Cột “Làm lại” đếm cho ai | A | `GARAGE_REDO_COUNTS_FOR` |
+| 31 | Nhân viên nghỉ việc | A | Có sẵn |
+| 32 | Chốt đơn mua giao thiếu | A | Có sẵn |
+| 33 | Trùng số hóa đơn nhà cung cấp | A | `GARAGE_DUPLICATE_SUPPLIER_INVOICE` |
+| 34 | Hủy phiếu nhập gõ nhầm | A | Có sẵn |
+| 35 | “Trả ngay” mà chưa trả | A | `GARAGE_PAY_NOW_BECOMES_OVERDUE` |
+
+## Cách đổi lựa chọn
+
+1. Mở file `.env` của máy chạy phần mềm, thêm dòng có tên ở cột "Đổi ở đâu" với giá trị theo bảng dưới. Không ghi gì thì dùng giá trị đầu tiên trong bảng.
+2. Chạy `php artisan config:cache` (hoặc khởi động lại phần mềm).
+3. Sửa lại cột "Đang chọn" ở bảng trên, để lần sau người khác biết gara đang chạy kiểu nào.
+
+| Câu | Giá trị |
+| --- | --- |
+| 1 | `order` = B (cả lệnh), `line` = A (từng ô). Mức % ở `GARAGE_ADVISOR_MAX_DISCOUNT` |
+| 2 | `warn` = B (nhắc), `block` = A (chặn) |
+| 3 | `false` = A, `true` = B |
+| 4 | `false` = A, `true` = B |
+| 5 | `true` = A, `false` = B |
+| 6 | Nút "Hủy phiếu" chỉ chủ gara thấy. Bỏ thì sửa `CreditNotePolicy::void()` |
+| 7 | Bộ lọc ngày và nút "Xuất Excel" |
+| 8 | `labor` = A chỉ tiền công, `all` = A cả phụ tùng, `manual` = B |
+| 9 | `false` = A, `true` = B |
+| 13 | `true` = B, `false` = A |
+| 14 | `refund` = B (tháng hoàn tiền), `delivery` = A (tháng giao xe). Dùng chung cho lãi gộp và KPI cố vấn |
+| 15 | `payment` = B (ngày thu), `invoice` = A (ngày lập hóa đơn) |
+| 16 | `50000` = A, `0` = B (không hỏi) |
+| 17 | `true` = A, `false` = B |
+| 18 | `notes` = A (ghi chú và hồ sơ bảo hiểm), `none` = B |
+| 19 | `true` = A, `false` = B |
+| 20 | `true` = A, `false` = B |
+| 21 | `true` = B, `false` = A |
+| 22 | `service` = A (thay nhớt), `visit` = B (vào xưởng) |
+| 23 | `BD-5K,BD-20K,BD-40K` = A. Bỏ `BD-40K` = B. Gara đặt mã khác thì ghi mã của mình |
+| 24 | `false` = B, `true` = A |
+| 25 | `false` = A, `true` = B |
+| 26 | `false` = B, `true` = A |
+| 27 | `false` = A, `true` = B |
+| 28 | `false` = A, `true` = B |
+| 29 | Cách B chưa làm; muốn dùng phải sửa `PayrollService` |
+| 30 | `original` = A (người làm lần đầu), `redo` = B (người sửa lại) |
+| 31 | Công tắc "Đang làm việc" trong hồ sơ nhân viên |
+| 32 | Nút "Chốt đơn" trên đơn mua nhập một phần |
+| 33 | `warn` = A, `block` = B |
+| 34 | Nút "Hủy phiếu" chỉ chủ gara thấy. Bỏ thì sửa `GoodsReceiptPolicy::cancel()` |
+| 35 | `true` = A, `false` = B |
+
+Trong code, các lựa chọn này nằm ở `config/garage.php`, mục `policies`, có ghi số câu. Test của từng câu ở `tests/Feature/BusinessDecisionsTest.php`.
+
+## Khi cập nhật từ bản cũ
+
+- Chạy `php artisan migrate`. Ngày thu tiền của hóa đơn cũ được dựng lại từ sổ quỹ, sao kê và phiếu hoàn tiền; khoản không có dấu vết thì tính vào ngày lập hóa đơn.
+- Báo cáo các tháng cũ sẽ đổi số, vì "Chi phí nhỏ" ở Sổ quỹ nay tự cộng vào chi phí. Khoản nào trước đây đã ghi tay lần nữa ở "Chi phí vận hành" thì xóa đi, nếu không bị tính hai lần.
+- Thẻ bảo hành đã làm lại và giao xe từ trước sẽ trở lại còn hiệu lực nếu chưa hết hạn.
+- Lệnh sửa chữa lập trước khi cập nhật giữ nguyên giảm giá cố vấn đã nhập; chỉ lệnh mới tự trừ chiết khấu hợp đồng.
 
 ## Năm câu dễ mất tiền nhất
 

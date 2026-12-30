@@ -23,6 +23,7 @@ use App\Models\WorkOrderItem;
 use App\Support\VietnameseMoney;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -50,7 +51,7 @@ class WorkOrderService
             $locked = WorkOrder::query()->whereKey($workOrder->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->allowsInvoicing()) {
-                throw new DomainException('Chỉ lập hóa đơn khi lệnh đã được khách duyệt, đang sửa, đang kiểm tra chất lượng hoặc đã hoàn thành.');
+                throw new DomainException('Chỉ lập hóa đơn cho lệnh đã được khách duyệt.');
             }
 
             $this->assertNoPendingAddendum($locked);
@@ -139,8 +140,11 @@ class WorkOrderService
                 $this->recordCounterBankTransfer($invoice, $paid, $notes);
             }
 
-            $locked->status = WorkOrderStatus::Completed;
-            $locked->save();
+            // Xe đã giao rồi mới lập hóa đơn thì lệnh vẫn là đã bàn giao.
+            if ($locked->status !== WorkOrderStatus::Delivered) {
+                $locked->status = WorkOrderStatus::Completed;
+                $locked->save();
+            }
 
             return $invoice;
         });
@@ -153,9 +157,9 @@ class WorkOrderService
     /**
      * Ghi nhận thêm một lần thu tiền trên hóa đơn còn nợ (VD: công ty bảo hiểm chuyển khoản sau giám định).
      */
-    public function recordPayment(Invoice $invoice, int|float|string $amount, ?string $note = null, bool $recordBankTransaction = true, bool $confirmedSeparateTransfer = false, ?PaymentMethod $method = null): Invoice
+    public function recordPayment(Invoice $invoice, int|float|string $amount, ?string $note = null, bool $recordBankTransaction = true, bool $confirmedSeparateTransfer = false, ?PaymentMethod $method = null, ?Carbon $receivedAt = null): Invoice
     {
-        $updated = DB::transaction(function () use ($invoice, $amount, $note, $recordBankTransaction, $confirmedSeparateTransfer, $method): Invoice {
+        $updated = DB::transaction(function () use ($invoice, $amount, $note, $recordBankTransaction, $confirmedSeparateTransfer, $method, $receivedAt): Invoice {
             $locked = Invoice::query()->whereKey($invoice->getKey())->lockForUpdate()->firstOrFail();
             $received = round((float) $amount, 2);
             $outstanding = $locked->outstandingAmount();
@@ -187,6 +191,7 @@ class WorkOrderService
 
             $paid = round((float) $locked->paid_amount + $received, 2);
             $locked->paid_amount = $paid;
+            $locked->receivedAt = $receivedAt;
             $locked->payment_status = Invoice::statusFor($locked->amountDue(), $paid);
 
             $mixed = $method !== $locked->payment_method;
@@ -321,6 +326,7 @@ class WorkOrderService
 
         $partsAmount = round($partsAmount, 2);
         $laborAmount = round($laborAmount, 2);
+        $this->applyContractDiscount($workOrder, $partsAmount, $laborAmount);
         $discount = round((float) $workOrder->discount_amount, 2);
         $vatRate = (int) $workOrder->vat_rate;
 
@@ -335,6 +341,24 @@ class WorkOrderService
         $workOrder->total_labor_amount = $laborAmount;
         $workOrder->final_amount = $final;
         $workOrder->save();
+    }
+
+    /**
+     * Chiết khấu hợp đồng đội xe nằm trong "Giảm giá toàn đơn": tính lại theo tiền công hiện có, giữ phần giảm thêm người dùng nhập.
+     */
+    private function applyContractDiscount(WorkOrder $workOrder, float $parts, float $labor): void
+    {
+        if ($workOrder->contract_discount_amount === null) {
+            return;
+        }
+
+        $percent = $workOrder->contractDiscountPercent();
+        $contract = WorkOrder::contractDiscountFor($percent, $parts, $labor);
+        $extra = max(0.0, (float) $workOrder->discount_amount - (float) $workOrder->contract_discount_amount);
+
+        $workOrder->contract_discount_percent = $percent;
+        $workOrder->contract_discount_amount = $contract;
+        $workOrder->discount_amount = round($contract + $extra, 2);
     }
 
     /**
@@ -640,6 +664,10 @@ class WorkOrderService
             }
 
             $this->assertNoPendingAddendum($locked);
+
+            if (config('garage.policies.delivery_without_invoice') === 'block' && $locked->uninvoicedAmount() > 0) {
+                throw new DomainException('Lệnh chưa có hóa đơn ('.VietnameseMoney::format($locked->uninvoicedAmount()).'). Bấm "Tạo Hóa đơn & Thanh toán" trước rồi mới bàn giao.');
+            }
 
             $warnings = [];
             $totalCost = 0.0;

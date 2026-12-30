@@ -30,6 +30,11 @@ class GoodsReceiptPolicy
         return false;
     }
 
+    public function cancel(User $user, GoodsReceipt $goodsReceipt): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function delete(User $user, GoodsReceipt $goodsReceipt): bool
     {
         return false;

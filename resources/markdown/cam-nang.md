@@ -18,7 +18,7 @@ Cầm điện thoại ra tận đầu xe, làm hết trên một màn hình **Ti
     - Xe quen: dưới ô ODO hiện dòng **“Lần trước: … km”**. Thấy dòng này là máy đã nhận ra xe, KHÔNG điền lại tên, sđt, hãng xe.
     - Xe mới: điền **SĐT khách** (bắt buộc), **Hãng xe**, **Dòng xe**. Tên khách để sau cũng được.
     - Không sợ tạo trùng: một biển số chỉ có một hồ sơ xe, và xe đang nằm xưởng chưa giao thì máy chặn không cho mở lệnh thứ hai.
-3. Đọc đồng hồ, gõ **ODO hiện tại**. Gõ nhỏ hơn lần trước thì lúc bấm Tiếp nhận xe máy báo “Chưa tiếp nhận được”, kiểm tra lại đồng hồ. (10 giây)
+3. Đọc đồng hồ, gõ **ODO hiện tại**. Gõ nhỏ hơn lần trước thì lúc bấm Tiếp nhận xe máy báo “Chưa tiếp nhận được”, kiểm tra lại đồng hồ. Gõ dư số 0 thì máy hiện ô **Đã xem lại đồng hồ, số km này đúng**: sửa lại số, hoặc đúng thật thì tích vào. (10 giây)
 4. Chọn **Nhiên liệu** theo kim xăng. (5 giây)
 5. **Đồ trên xe**: mặc định đã tick đủ, chỉ bỏ tick món thiếu (lốp dự phòng, con đội, thảm…). (10 giây)
 6. **Vùng thân vỏ có hư hại**: tick nhanh vùng bị trầy, móp. (10 giây)
@@ -74,12 +74,12 @@ Thứ tự luôn là: **chia tiền bảo hiểm → lập hóa đơn → thu ti
 2. Khách chuyển khoản: chọn **Phương thức thanh toán** = Chuyển khoản. Ô **Số tiền đã thu** máy điền sẵn đủ tiền, khách chưa chuyển thì sửa thành 0.
 3. Bấm **Xem & In Hóa đơn** ngay trên thông báo, hoặc **In Hóa đơn** trên lệnh (xe bảo hiểm: **In HĐ khách**). Trên hóa đơn có mã **VietQR** đúng số tiền, nội dung chuyển khoản dạng “TT mã lệnh”. Khách quét bằng app ngân hàng, không sửa nội dung.
 4. Tiền về tài khoản, hóa đơn tự chuyển sang đã thu trong vài giây. Nếu khách gõ sai nội dung: menu **Tiền chuyển khoản** → tìm khoản tiền → **Gán vào hóa đơn**.
-5. Tiền mặt hoặc quẹt thẻ: chọn đúng phương thức và gõ đủ số tiền ngay ở bước 2. Thu tiền mặt thì Giám đốc phải mở ca trước: menu **Sổ quỹ tiền mặt** → **Mở ca quỹ**. Chưa mở ca là máy không cho thu.
+5. Tiền mặt hoặc quẹt thẻ: chọn đúng phương thức và gõ đủ số tiền ngay ở bước 2. Thu tiền mặt thì Giám đốc phải mở ca trước: menu **Sổ quỹ tiền mặt** → **Mở ca quỹ**. Chưa mở ca là máy không cho thu. Hộp mở ca ghi sẵn số tiền ca trước đã đếm; đếm được số khác thì phải ghi lý do.
 
 **C. Bàn giao xe**
 
 1. Kiểm tra xe qua KCS, rửa xe, đồ trên xe đủ như lúc nhận.
-2. Bấm **Hoàn thành & Bàn giao** → xác nhận. Lúc này máy mới: trừ kho phụ tùng, chốt lãi gộp, cập nhật ODO của xe, đưa món khách từ chối vào bệnh án, tính tiền khoán cho thợ.
+2. Bấm **Hoàn thành & Bàn giao** → xác nhận. Lệnh chưa có hóa đơn thì máy nhắc, xe vẫn giao được, nhưng phải lập hóa đơn ngay sau đó (nút vẫn còn trên lệnh đã giao, khách chưa trả thì gõ số đã thu là 0). Lúc này máy mới: trừ kho phụ tùng, chốt lãi gộp, cập nhật ODO của xe, đưa món khách từ chối vào bệnh án, tính tiền khoán cho thợ.
 3. Nếu máy báo “Tồn kho bị âm, cần nhập bù”: xe vẫn giao được, nhưng báo ngay thủ kho làm **Phiếu nhập kho** cho món đó trong ngày.
 4. Phần bảo hiểm chưa chuyển tiền không chặn giao xe: tiền về sau thì vào **Hóa đơn & công nợ** → hóa đơn bảo hiểm → **Ghi nhận thu tiền**.
 
@@ -99,6 +99,6 @@ In trang này dán cạnh máy tính quầy. Cột giữa là bấm gì, cột p
 | --- | --- | --- |
 | Khách tự mang nhớt đến thay | Thêm dòng nhớt, **Nguồn hàng / công** = **Khách mang**. Máy để giá nhớt 0 đ, không trừ kho. Vẫn thêm dòng **công thay nhớt** tính tiền bình thường. | Máy tự ghi “Khách tự mang đồ - Gara không bảo hành phụ tùng” ở ô **Chính sách bảo hành** của dòng đó trên lệnh, nhưng không in ra hóa đơn. Nên nói trước với khách: xưởng chỉ bảo hành công, không bảo hành nhớt. |
 | Đưa đĩa phanh ra tiệm tiện láng | Thêm dòng “Láng đĩa phanh” (chưa có trong danh sách thì nhờ Giám đốc thêm ở menu **Dịch vụ**), nguồn = **Gia công ngoài**. Chọn **Nhà cung cấp** hoặc ghi tên tiệm ở **Ghi chú xưởng gia công**, **Giá vốn / chi phí trả ngoài** = tiền trả tiệm, **Đơn giá bán** = tiền thu khách. | Thiếu giá vốn là máy không cho lưu, vì lãi gộp sẽ báo sai. Lấy phiếu của tiệm kẹp vào hồ sơ. |
-| Khách đã duyệt, 1 tiếng sau gọi hủy má phanh | **Hỏi thợ trước**: đã thay chưa? Chưa thay thì: bấm **Hủy duyệt** (nút chỉ hiện khi lệnh còn “Khách đã duyệt”; xe đã sang “Đang sửa” thì vào **Bảng điều phối xe** kéo thẻ xe về cột Chờ khách duyệt) → tắt **Khách đồng ý làm** ở dòng má phanh, ghi **Lý do khách từ chối** → **Duyệt báo giá** lại. | Má phanh được trả về kho, tiền tự trừ, món này vào bệnh án làm khuyến cáo. Đã lập hóa đơn rồi thì báo Giám đốc trước khi hủy, để xử lý hóa đơn cũ. |
+| Khách đã duyệt, 1 tiếng sau gọi hủy má phanh | **Hỏi thợ trước**: đã thay chưa? Chưa thay thì: bấm **Hủy duyệt** (nút chỉ hiện khi lệnh còn “Khách đã duyệt”; xe đã sang “Đang sửa” thì vào **Bảng điều phối xe** kéo thẻ xe về cột Chờ khách duyệt, máy hỏi thì bấm **Hủy duyệt**) → tắt **Khách đồng ý làm** ở dòng má phanh, ghi **Lý do khách từ chối** → **Duyệt báo giá** lại. | Má phanh được trả về kho, tiền tự trừ, món này vào bệnh án làm khuyến cáo. Đã lập hóa đơn rồi thì báo Giám đốc trước khi hủy, để xử lý hóa đơn cũ. |
 | Lọc xe đã chạy quá 5.000 km để gọi mời bảo dưỡng | Menu **Xe** → bật bộ lọc **Xe đến hạn bảo dưỡng** → có ngay danh sách xe. Cần số điện thoại để gọi, hoặc nhắn hàng loạt: menu **Chăm sóc khách** → **Tạo tin cho tất cả xe đến hạn**. | Mỗi xe có chu kỳ riêng, mặc định 5.000 km hoặc 3 tháng. Xe chạy dịch vụ thì sửa **Chu kỳ bảo dưỡng (km)** trong hồ sơ xe. |
 | Xem khách / bảo hiểm còn nợ bao nhiêu | Menu **Hóa đơn & công nợ** → bật bộ lọc **Còn công nợ**. Riêng bảo hiểm: xem khối **Công nợ bảo hiểm** ngay trên Bảng điều khiển. Tiền về thì mở hóa đơn → **Ghi nhận thu tiền**. | Nợ để lâu bao nhiêu ngày: Giám đốc xem menu **Tuổi nợ và lãi gộp**. Thu từng đợt được, máy không cho thu vượt số còn nợ. |

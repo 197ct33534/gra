@@ -24,9 +24,9 @@ class EditUser extends EditRecord
         /** @var User $user */
         $user = $this->getRecord();
 
-        // Nút Xóa bị ẩn (UserPolicy) thì nói rõ lý do và cách khóa người đã nghỉ.
-        return ! $user->is(User::current()) && $user->hasWorkHistory()
-            ? 'Đã có tên trên lệnh, thẻ kho hoặc nhật ký nên không xóa được. Khi người này nghỉ, đổi mật khẩu để khóa đăng nhập.'
+        // Nút Xóa bị ẩn (UserPolicy) thì nói rõ lý do và cách ghi người đã nghỉ.
+        return $user->is_active && ! $user->is(User::current()) && $user->hasWorkHistory()
+            ? 'Đã có tên trên lệnh, thẻ kho hoặc nhật ký nên không xóa được. Khi người này nghỉ, tắt "Đang làm việc".'
             : null;
     }
 

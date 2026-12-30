@@ -107,8 +107,7 @@ class SupplierBillResource extends Resource
                     ->sortable(),
                 TextColumn::make('due_date')
                     ->label('Hạn trả')
-                    ->date('d/m/Y')
-                    ->placeholder('Trả ngay')
+                    ->state(fn (SupplierBill $record): string => $record->due_date?->format('d/m/Y') ?? 'Trả ngay')
                     ->color(fn (SupplierBill $record): ?string => $record->isOverdue() ? 'danger' : null)
                     ->visibleFrom('md'),
                 TextColumn::make('total_amount')
@@ -266,12 +265,8 @@ class SupplierBillResource extends Resource
      */
     public static function phoneSummary(SupplierBill $record): Htmlable
     {
-        $due = 'Trả ngay';
-
-        if ($record->due_date !== null) {
-            $text = e('Hạn '.$record->due_date->format('d/m/Y'));
-            $due = new HtmlString($record->isOverdue() ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
-        }
+        $text = $record->due_date === null ? 'Trả ngay' : 'Hạn '.$record->due_date->format('d/m/Y');
+        $due = new HtmlString($record->isOverdue() ? '<span style="color:var(--gv-danger);font-weight:600">'.$text.'</span>' : $text);
 
         return PhoneTable::summary([
             filled($record->bill_number) ? 'HĐ '.$record->bill_number : null,

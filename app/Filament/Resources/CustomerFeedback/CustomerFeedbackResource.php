@@ -6,6 +6,7 @@ use App\Filament\Resources\CustomerFeedback\Pages\ListCustomerFeedback;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
+use App\Models\User;
 use App\Models\WorkOrder;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -35,6 +36,14 @@ class CustomerFeedbackResource extends Resource
     protected static ?string $pluralModelLabel = 'đánh giá';
 
     protected static ?string $slug = 'customer-feedback';
+
+    /**
+     * Cùng quyền với Báo cáo NPS: thợ không xem lời khách chê, trừ khi gara cho phép.
+     */
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() && (! User::current()?->isTechnician() || config('garage.policies.technician_sees_feedback'));
+    }
 
     public static function canCreate(): bool
     {

@@ -10,6 +10,7 @@ use App\Filament\Resources\PurchaseOrders\Pages\EditPurchaseOrder;
 use App\Filament\Resources\PurchaseOrders\Pages\ListPurchaseOrders;
 use App\Filament\Resources\PurchaseOrders\Pages\ViewPurchaseOrder;
 use App\Filament\Resources\SupplierBills\SupplierBillResource;
+use App\Filament\Support\DuplicateInvoiceCheck;
 use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Models\GoodsReceipt;
@@ -136,7 +137,10 @@ class PurchaseOrderResource extends Resource
         return $schema->components([
             TextEntry::make('code')->label('Mã đơn'),
             TextEntry::make('supplier.name')->label('NCC'),
-            TextEntry::make('status')->label('Trạng thái')->badge(),
+            TextEntry::make('status')->label('Trạng thái')->badge()
+                ->helperText(fn (PurchaseOrder $record): ?string => $record->status === PurchaseOrderStatus::Closed
+                    ? $record->close_reason.' · '.$record->closed_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i')
+                    : null),
             TextEntry::make('expected_at')->label('Dự kiến nhận')->date('d/m/Y')->placeholder('—'),
             TextEntry::make('ordered_at')->label('Ngày đặt')->dateTime('d/m/Y H:i')->placeholder('—'),
             TextEntry::make('creator.name')->label('Người tạo')->placeholder('—'),
@@ -328,6 +332,33 @@ class PurchaseOrderResource extends Resource
             });
     }
 
+    public static function closeAction(): Action
+    {
+        return Action::make('closeOrder')
+            ->label('Chốt đơn')
+            ->icon(Heroicon::OutlinedLockClosed)
+            ->color('gray')
+            ->visible(fn (PurchaseOrder $record, Action $action, Component $livewire): bool => $record->status === PurchaseOrderStatus::PartiallyReceived
+                || OpenModal::isFilling($livewire, $action->getName()))
+            ->modalHeading('Chốt đơn, không chờ giao nốt?')
+            ->modalDescription(fn (PurchaseOrder $record): string => 'Chưa giao: '.$record->items
+                ->filter(fn (PurchaseOrderItem $item): bool => $item->remainingQuantity() > 0)
+                ->map(fn (PurchaseOrderItem $item): string => ($item->part?->name ?? 'phụ tùng').' × '.(float) $item->remainingQuantity())
+                ->implode(', ').'. Phần này thôi tính là hàng đang về. Chốt rồi thì không nhập thêm vào đơn này được.')
+            ->schema([
+                Textarea::make('reason')->label('Lý do')->placeholder('VD: nhà cung cấp hết hàng')->required()->maxLength(255)->rows(2),
+            ])
+            ->modalSubmitActionLabel('Chốt đơn')
+            ->action(function (PurchaseOrder $record, array $data): void {
+                try {
+                    app(PurchasingService::class)->closePurchaseOrder($record, (string) $data['reason'], (int) User::current()?->id);
+                    Notification::make()->title('Đã chốt đơn '.$record->code)->success()->send();
+                } catch (DomainException $e) {
+                    Notification::make()->title($e->getMessage())->danger()->send();
+                }
+            });
+    }
+
     public static function receiveAction(): Action
     {
         return Action::make('receiveGoods')
@@ -340,7 +371,9 @@ class PurchaseOrderResource extends Resource
             ->schema(fn (PurchaseOrder $record): array => [
                 TextInput::make('invoice_no_supplier')
                     ->label('Số HĐ NCC')
+                    ->live(onBlur: true)
                     ->maxLength(50),
+                DuplicateInvoiceCheck::confirm(fn (PurchaseOrder $record): int => (int) $record->supplier_id, fn (PurchaseOrder $record): int => (int) $record->id),
                 DatePicker::make('invoice_date')
                     ->label('Ngày HĐ NCC')
                     ->native(false)

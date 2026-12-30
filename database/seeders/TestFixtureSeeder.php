@@ -46,6 +46,16 @@ class TestFixtureSeeder extends Seeder
         $this->seedWorkOrders();
         $this->seedShowcase();
         $this->assignDefaultBranch();
+        $this->recordInvoicePayments();
+    }
+
+    /**
+     * Seeder này tắt model event nên InvoiceObserver không tự ghi ngày thu tiền.
+     */
+    private function recordInvoicePayments(): void
+    {
+        Invoice::query()->whereDoesntHave('payments')->where('paid_amount', '>', 0)->get()
+            ->each(fn (Invoice $invoice) => $invoice->payments()->create(['amount' => $invoice->paid_amount, 'paid_at' => $invoice->created_at]));
     }
 
     private function assignDefaultBranch(): void

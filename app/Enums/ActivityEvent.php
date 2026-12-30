@@ -21,6 +21,7 @@ enum ActivityEvent: string implements HasColor, HasLabel
     case StockAdjusted = 'stock_adjusted';
     case CatalogPriceChanged = 'catalog_price_changed';
     case GoodsReceived = 'goods_received';
+    case GoodsReceiptCancelled = 'goods_receipt_cancelled';
     case StocktakeApplied = 'stocktake_applied';
     case EInvoiceIssued = 'einvoice_issued';
     case EInvoiceCanceled = 'einvoice_canceled';
@@ -45,6 +46,7 @@ enum ActivityEvent: string implements HasColor, HasLabel
             self::StockAdjusted => 'Chỉnh tồn kho tay',
             self::CatalogPriceChanged => 'Sửa bảng giá',
             self::GoodsReceived => 'Nhập kho từ NCC',
+            self::GoodsReceiptCancelled => 'Hủy phiếu nhập kho',
             self::StocktakeApplied => 'Áp dụng phiếu kiểm kê',
             self::EInvoiceIssued => 'Xuất HĐĐT',
             self::EInvoiceCanceled => 'Hủy HĐĐT',
@@ -57,7 +59,7 @@ enum ActivityEvent: string implements HasColor, HasLabel
     public function getColor(): string
     {
         return match ($this) {
-            self::BelowCatalog, self::ItemDeleted, self::OrderDeleted, self::InvoiceDeleted, self::StockAdjusted, self::StocktakeApplied, self::EInvoiceCanceled, self::BankMatchUndone, self::PaymentReduced, self::ExpenseDeleted => 'danger',
+            self::BelowCatalog, self::ItemDeleted, self::OrderDeleted, self::InvoiceDeleted, self::StockAdjusted, self::StocktakeApplied, self::EInvoiceCanceled, self::BankMatchUndone, self::PaymentReduced, self::ExpenseDeleted, self::GoodsReceiptCancelled => 'danger',
             self::PriceChanged, self::DiscountChanged, self::CatalogPriceChanged, self::TimeLogReviewed => 'warning',
             self::ItemDeclined => 'purple',
             self::InvoiceIssued, self::PaymentRecorded, self::GoodsReceived, self::EInvoiceIssued => 'success',

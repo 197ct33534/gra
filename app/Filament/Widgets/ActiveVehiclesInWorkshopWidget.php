@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\WorkOrderStatus;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Filament\Support\PhoneTable;
+use App\Models\User;
 use App\Models\WorkOrder;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -38,7 +39,7 @@ class ActiveVehiclesInWorkshopWidget extends TableWidget
                     // Điện thoại: các cột phụ bị ẩn nên ghi gọn dưới biển số (CSS ẩn dòng này từ 768px).
                     ->description(fn (WorkOrder $record): Htmlable => PhoneTable::summary([
                         $record->customer?->name ?? '—',
-                        $record->customer?->phone,
+                        User::currentCanSeeCustomerPhone() ? $record->customer?->phone : null,
                         'Thợ: '.$record->leadTechnicianName(),
                         $record->created_at !== null
                             ? 'Nhận '.$record->created_at->timezone((string) config('garage.timezone'))->format('H:i d/m/Y')
@@ -47,7 +48,7 @@ class ActiveVehiclesInWorkshopWidget extends TableWidget
                 TextColumn::make('customer.name')
                     ->label('Khách hàng')
                     ->visibleFrom('md')
-                    ->description(fn (WorkOrder $record): string => $record->customer?->phone ?? ''),
+                    ->description(fn (WorkOrder $record): string => User::currentCanSeeCustomerPhone() ? (string) $record->customer?->phone : ''),
                 TextColumn::make('serviceAdvisor.name')
                     ->label('Cố vấn phụ trách')
                     ->visibleFrom('md'),

@@ -10,6 +10,7 @@ use App\Filament\Resources\Vehicles\RelationManagers\WorkOrdersRelationManager;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\Customer;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\QuickReceptionService;
 use BackedEnum;
@@ -178,7 +179,7 @@ class VehicleResource extends Resource
                 ->schema([
                     TextEntry::make('license_plate')->label('Biển số')->badge()->color('primary'),
                     TextEntry::make('customer.name')->label('Khách hàng'),
-                    TextEntry::make('customer.phone')->label('Số điện thoại'),
+                    TextEntry::make('customer.phone')->label('Số điện thoại')->visible(fn (): bool => User::currentCanSeeCustomerPhone()),
                     TextEntry::make('brand')->label('Hãng xe'),
                     TextEntry::make('model')->label('Dòng xe'),
                     TextEntry::make('year')->label('Năm sản xuất'),

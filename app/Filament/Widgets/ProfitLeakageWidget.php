@@ -6,6 +6,7 @@ use App\Enums\ActivityEvent;
 use App\Enums\WorkOrderStatus;
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Models\ActivityLog;
+use App\Models\CreditNote;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
@@ -49,7 +50,10 @@ class ProfitLeakageWidget extends StatsOverviewWidget
         // Lệnh bàn giao trước khi có tính năng lãi gộp không có số liệu: không kéo biên lãi về 0.
         $withProfit = $orders->filter(fn (WorkOrder $order): bool => $order->gross_profit !== null);
         $missing = $orders->count() - $withProfit->count();
-        $profit = (float) $withProfit->sum('gross_profit');
+        // Cùng cách trừ với màn Tuổi nợ và lãi gộp, để hai nơi ra một số.
+        $refundLoss = round((float) CreditNote::deductedInMonth(Carbon::now($timezone)->format('Y-m'))
+            ->sum(fn (CreditNote $note): float => $note->amountBeforeVat() - $note->restockedCost()), 2);
+        $profit = round((float) $withProfit->sum('gross_profit') - $refundLoss, 2);
         $profitRevenue = $withProfit->sum($netRevenue);
         $margin = $profitRevenue > 0 ? round($profit / $profitRevenue * 100, 1) : 0.0;
 
@@ -72,6 +76,7 @@ class ProfitLeakageWidget extends StatsOverviewWidget
         return [
             Stat::make('Lãi gộp đã bàn giao', VietnameseMoney::format($profit))
                 ->description(($withProfit->isEmpty() ? 'Chưa có xe bàn giao có số liệu lãi' : "Biên {$margin}% trên doanh thu ".VietnameseMoney::format($profitRevenue).' (trước VAT) · '.$withProfit->count().' xe')
+                    .($refundLoss != 0.0 ? ' · đã trừ tiền hoàn '.VietnameseMoney::format($refundLoss) : '')
                     .($missing > 0 ? " · {$missing} xe cũ chưa có số liệu lãi" : ''))
                 ->descriptionIcon(Heroicon::OutlinedArrowTrendingUp)
                 ->color($withProfit->isEmpty() || $margin >= 30 ? 'success' : 'warning'),

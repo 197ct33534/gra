@@ -21,6 +21,9 @@ class PurchaseOrder extends Model
         'notes',
         'created_by',
         'subtotal',
+        'closed_at',
+        'closed_by',
+        'close_reason',
     ];
 
     /**
@@ -33,6 +36,7 @@ class PurchaseOrder extends Model
             'ordered_at' => 'datetime',
             'expected_at' => 'date',
             'subtotal' => 'decimal:2',
+            'closed_at' => 'datetime',
         ];
     }
 
@@ -67,7 +71,7 @@ class PurchaseOrder extends Model
     {
         $this->loadMissing('items');
 
-        if ($this->status === PurchaseOrderStatus::Canceled || $this->status === PurchaseOrderStatus::Draft) {
+        if (in_array($this->status, [PurchaseOrderStatus::Canceled, PurchaseOrderStatus::Draft, PurchaseOrderStatus::Closed], true)) {
             return;
         }
 

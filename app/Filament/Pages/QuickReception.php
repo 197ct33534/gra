@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Filament\Support\OdoCheck;
 use App\Helpers\LicensePlateHelper;
 use App\Models\Customer;
 use App\Models\ServicePackage;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleRecommendation;
 use App\Models\WorkOrder;
+use App\Rules\NotInPast;
 use App\Services\QuickReceptionService;
 use App\Support\BodyInspection;
 use App\Support\VietnameseMoney;
@@ -143,6 +145,7 @@ class QuickReception extends Page
                             ->helperText(fn (Get $get): ?string => ($vehicle = QuickReceptionService::findVehicle($get('license_plate'))) instanceof Vehicle
                                 ? 'Lần trước: '.number_format($vehicle->current_odo, 0, ',', '.').' km'
                                 : null),
+                        OdoCheck::confirm(fn (Get $get): ?Vehicle => QuickReceptionService::findVehicle($get('license_plate'))),
                     ]),
                 Section::make('Tình trạng lúc nhận')
                     ->icon(Heroicon::OutlinedCamera)
@@ -207,6 +210,7 @@ class QuickReception extends Page
                             ->label('Hoặc chọn giờ cụ thể')
                             ->seconds(false)
                             ->native(false)
+                            ->rule(new NotInPast, fn (): bool => (bool) config('garage.policies.block_past_promise'))
                             ->displayFormat('H:i d/m/Y'),
                     ]),
                 Section::make('Khách ký nhận xe')

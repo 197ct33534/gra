@@ -112,6 +112,8 @@ class CustomerResource extends Resource
                     ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
                 MoneyInput::make('credit_limit')
                     ->label('Hạn mức công nợ')
+                    ->disabled(fn (): bool => ! self::canEditCreditLimit())
+                    ->helperText(fn (): ?string => self::canEditCreditLimit() ? null : 'Chỉ chủ gara sửa hạn mức. Để trống là chưa giới hạn.')
                     ->visible(fn (Get $get): bool => $get('customer_type') === CustomerType::Company->value
                         || $get('customer_type') === CustomerType::Company),
                 TextInput::make('payment_terms_days')
@@ -143,7 +145,9 @@ class CustomerResource extends Resource
                     ->visibleOn(['edit', 'view']),
                 Toggle::make('messaging_opt_in')
                     ->label('Đồng ý nhận tin Zalo/SMS')
-                    ->helperText('Bắt buộc để gửi nhắc bảo dưỡng / lịch hẹn.')
+                    ->helperText(fn (): string => config('garage.policies.service_messages_need_consent')
+                        ? 'Tắt thì không gửi tin nào cho khách.'
+                        : 'Tắt thì không gửi nhắc bảo dưỡng, hỏi thăm, tiến độ sửa xe. Tin nhắc lịch hẹn, đã nhận tiền và hóa đơn điện tử vẫn gửi.')
                     ->inline(false)
                     ->live()
                     ->afterStateUpdated(function ($state, callable $set): void {
@@ -157,6 +161,11 @@ class CustomerResource extends Resource
                     ->helperText('Khách vẫn nhận tin báo đã nhận tiền.')
                     ->inline(false),
             ]);
+    }
+
+    public static function canEditCreditLimit(): bool
+    {
+        return User::current()?->isAdmin() !== false || config('garage.policies.advisor_edits_credit_limit');
     }
 
     public static function table(Table $table): Table

@@ -29,9 +29,12 @@ enum WorkOrderStatus: string implements HasLabel
         };
     }
 
+    /**
+     * Kể cả đã bàn giao: khách quen lấy xe trước, lập hóa đơn sau.
+     */
     public function allowsInvoicing(): bool
     {
-        return in_array($this, [self::CustomerApproved, self::InProgress, self::Qc, self::Completed], true);
+        return in_array($this, [self::CustomerApproved, self::InProgress, self::Qc, self::Completed, self::Delivered], true);
     }
 
     public function getColor(): string

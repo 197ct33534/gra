@@ -98,5 +98,7 @@ class EditWorkOrder extends EditRecord
     protected function afterSave(): void
     {
         app(WorkOrderService::class)->recalculateTotals($this->getRecord());
+        // Chiết khấu hợp đồng tính lại lúc lưu: nạp số mới, nếu không trang tưởng còn thay đổi chưa lưu.
+        $this->refreshFormData(['discount_amount']);
     }
 }

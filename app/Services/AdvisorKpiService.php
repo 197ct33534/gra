@@ -4,8 +4,11 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Enums\WorkOrderStatus;
+use App\Enums\WorkOrderType;
+use App\Models\CreditNote;
 use App\Models\User;
 use App\Models\WorkOrder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class AdvisorKpiService
@@ -63,13 +66,14 @@ class AdvisorKpiService
         $delivered = WorkOrder::query()
             ->where('status', WorkOrderStatus::Delivered)
             ->whereBetween('delivered_at', [$start, $end])
-            ->withSum('invoices', 'credited_amount')
             ->get();
+
+        $refunds = CreditNote::deductedInMonth($month)->groupBy(fn (CreditNote $note): int => (int) $note->workOrder?->service_advisor_id);
 
         // Người đã chuyển sang việc khác vẫn còn dòng ở tháng họ có lệnh, nếu không số tháng cũ tự hụt đi.
         $advisors = User::query()
-            ->whereIn('role', [UserRole::ServiceAdvisor, UserRole::Admin])
-            ->orWhereIn('id', $orders->concat($delivered)->pluck('service_advisor_id')->unique())
+            ->where(fn (Builder $query): Builder => $query->active()->whereIn('role', [UserRole::ServiceAdvisor, UserRole::Admin]))
+            ->orWhereIn('id', $orders->concat($delivered)->pluck('service_advisor_id')->merge($refunds->keys())->unique())
             ->orderBy('name')
             ->get();
 
@@ -79,8 +83,12 @@ class AdvisorKpiService
             $own = $orders->where('service_advisor_id', $advisor->id);
             $ownDelivered = $delivered->where('service_advisor_id', $advisor->id);
 
-            $quoted = $own->filter(fn (WorkOrder $o): bool => in_array($o->status, $this->quotedOrBeyond(), true))->count();
-            $approved = $own->filter(fn (WorkOrder $o): bool => in_array($o->status, $this->approvedOrBeyond(), true))->count();
+            // Lệnh bảo hành 0 đ khách nào cũng gật, tính vào thì xe hỏng càng nhiều tỷ lệ duyệt càng đẹp.
+            $counted = config('garage.policies.warranty_in_approval_rate')
+                ? $own
+                : $own->filter(fn (WorkOrder $o): bool => $o->order_type !== WorkOrderType::WarrantyRedo);
+            $quoted = $counted->filter(fn (WorkOrder $o): bool => in_array($o->status, $this->quotedOrBeyond(), true))->count();
+            $approved = $counted->filter(fn (WorkOrder $o): bool => in_array($o->status, $this->approvedOrBeyond(), true))->count();
             $conversion = $quoted > 0 ? round($approved / $quoted * 100, 1) : 0.0;
 
             $feedback = $ownDelivered->filter(fn (WorkOrder $o): bool => $o->feedback_score !== null);
@@ -95,8 +103,8 @@ class AdvisorKpiService
                 'approved' => $approved,
                 'delivered' => $ownDelivered->count(),
                 'conversion' => $conversion,
-                // Tiền đã hoàn lại khách không còn là doanh thu; trừ vào tháng giao xe của chính lệnh đó.
-                'revenue' => round((float) $ownDelivered->sum('final_amount') - (float) $ownDelivered->sum('invoices_sum_credited_amount'), 2),
+                // Tiền đã hoàn lại khách không còn là doanh thu; trừ cùng tháng với báo cáo lãi gộp.
+                'revenue' => round((float) $ownDelivered->sum('final_amount') - (float) $refunds->get($advisor->id)?->sum('amount'), 2),
                 'avg_feedback' => $avgFeedback,
                 'feedback_count' => $feedback->count(),
             ];

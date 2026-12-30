@@ -27,6 +27,11 @@ class CreditNotePolicy
         return false;
     }
 
+    public function void(User $user, CreditNote $creditNote): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function delete(User $user, CreditNote $creditNote): bool
     {
         return false;

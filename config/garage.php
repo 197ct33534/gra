@@ -89,6 +89,57 @@ return [
         // true = bắt buộc mở ca trước khi thu tiền mặt; false = bỏ qua ghi quỹ (không khuyến nghị).
         'require_open_session_for_cash' => (bool) env('GARAGE_CASH_REQUIRE_SESSION', true),
     ],
+    // Quyết định nghiệp vụ từng gara chọn khác nhau được. Số câu và tình huống: docs/quyet-dinh-nghiep-vu.md.
+    'policies' => [
+        // Câu 1: order = tổng mọi khoản cố vấn giảm không quá mức cho phép; line = chỉ xét từng ô.
+        'advisor_discount_scope' => env('GARAGE_ADVISOR_DISCOUNT_SCOPE', 'order'),
+        // Câu 2: warn = giao xe chưa có hóa đơn thì nhắc và cho lập sau; block = phải có hóa đơn mới giao.
+        'delivery_without_invoice' => env('GARAGE_DELIVERY_WITHOUT_INVOICE', 'warn'),
+        // Câu 3, 4: cố vấn có được sửa giá bán phụ tùng, hạn mức nợ của khách không.
+        'advisor_edits_selling_price' => (bool) env('GARAGE_ADVISOR_EDITS_PRICE', false),
+        'advisor_edits_credit_limit' => (bool) env('GARAGE_ADVISOR_EDITS_CREDIT_LIMIT', false),
+        // Câu 5: tiền mở ca khác số ca trước đã đếm thì bắt ghi lý do.
+        'check_opening_cash' => (bool) env('GARAGE_CHECK_OPENING_CASH', true),
+        // Câu 8: chiết khấu hợp đồng đội xe tự trừ vào labor = tiền công; all = cả phụ tùng; manual = không tự trừ.
+        'contract_discount' => env('GARAGE_CONTRACT_DISCOUNT', 'labor'),
+        // Câu 9: cho một công ty có hai hợp đồng đang bật chồng ngày.
+        'allow_overlapping_contracts' => (bool) env('GARAGE_ALLOW_OVERLAPPING_CONTRACTS', false),
+        // Câu 13: "Chi phí nhỏ" ở Sổ quỹ tự cộng vào chi phí tháng.
+        'petty_cash_in_expenses' => (bool) env('GARAGE_PETTY_CASH_IN_EXPENSES', true),
+        // Câu 14: tiền hoàn trừ vào refund = tháng hoàn tiền; delivery = tháng giao xe. Dùng cho lãi gộp và KPI cố vấn.
+        'refund_month' => env('GARAGE_REFUND_MONTH', 'refund'),
+        // Câu 15: doanh thu hôm nay, 7 ngày, tháng tính theo payment = ngày thu tiền; invoice = ngày lập hóa đơn.
+        'revenue_date' => env('GARAGE_REVENUE_DATE', 'payment'),
+        // Câu 16: ODO tăng quá số km này so với lần trước thì hỏi lại. 0 = không hỏi.
+        'odo_jump_km' => (int) env('GARAGE_ODO_JUMP_KM', 50000),
+        // Câu 17: chặn giờ hẹn giao đã qua.
+        'block_past_promise' => (bool) env('GARAGE_BLOCK_PAST_PROMISE', true),
+        // Câu 18: lệnh đã giao còn sửa được notes = ghi chú và hồ sơ bảo hiểm; none = không sửa gì.
+        'delivered_order_edit' => env('GARAGE_DELIVERED_ORDER_EDIT', 'notes'),
+        // Câu 19, 20: Bảng điều phối hỏi lại khi kéo thẻ làm duyệt / hủy duyệt báo giá, và cảnh báo khi kho còn thiếu.
+        'board_confirm_quote' => (bool) env('GARAGE_BOARD_CONFIRM_QUOTE', true),
+        'board_warn_shortage' => (bool) env('GARAGE_BOARD_WARN_SHORTAGE', true),
+        // Câu 21: giao xe bảo hành xong thì thẻ dùng tiếp được tới hết hạn cũ.
+        'warranty_reusable' => (bool) env('GARAGE_WARRANTY_REUSABLE', true),
+        // Câu 22: đếm tháng bảo dưỡng từ service = lần thay nhớt gần nhất; visit = lần vào xưởng gần nhất.
+        'maintenance_counts_from' => env('GARAGE_MAINTENANCE_COUNTS_FROM', 'service'),
+        // Câu 23: mã dịch vụ được coi là đã bảo dưỡng, cách nhau dấu phẩy.
+        'maintenance_services' => array_values(array_filter(array_map('trim', explode(',', (string) env('GARAGE_MAINTENANCE_SERVICES', 'BD-5K,BD-20K,BD-40K'))))),
+        // Câu 24: tin nhắc lịch, đã nhận tiền, hóa đơn điện tử cũng cần khách đồng ý nhận tin.
+        'service_messages_need_consent' => (bool) env('GARAGE_SERVICE_MESSAGES_NEED_CONSENT', false),
+        // Câu 25, 26, 27: ai được xem.
+        'technician_sees_phone' => (bool) env('GARAGE_TECHNICIAN_SEES_PHONE', false),
+        'technician_sees_feedback' => (bool) env('GARAGE_TECHNICIAN_SEES_FEEDBACK', false),
+        'advisor_sees_supplier_debt' => (bool) env('GARAGE_ADVISOR_SEES_SUPPLIER_DEBT', false),
+        // Câu 28: lệnh bảo hành 0 đ có tính vào tỷ lệ duyệt báo giá của cố vấn không.
+        'warranty_in_approval_rate' => (bool) env('GARAGE_WARRANTY_IN_APPROVAL_RATE', false),
+        // Câu 30: cột Làm lại đếm cho original = người làm lần đầu; redo = người sửa lại.
+        'redo_counts_for' => env('GARAGE_REDO_COUNTS_FOR', 'original'),
+        // Câu 33: trùng số hóa đơn nhà cung cấp thì warn = cảnh báo, vẫn cho lưu; block = chặn, trừ khi cùng đơn mua.
+        'duplicate_supplier_invoice' => env('GARAGE_DUPLICATE_SUPPLIER_INVOICE', 'warn'),
+        // Câu 35: khoản "Trả ngay" chưa trả tính quá hạn từ hôm sau ngày hóa đơn.
+        'pay_now_becomes_overdue' => (bool) env('GARAGE_PAY_NOW_BECOMES_OVERDUE', true),
+    ],
     'warranty_defaults' => [
         'default_months' => (int) env('GARAGE_WARRANTY_MONTHS', 6),
         'default_km' => (int) env('GARAGE_WARRANTY_KM', 10000),

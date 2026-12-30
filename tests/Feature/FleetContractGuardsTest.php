@@ -112,7 +112,7 @@ class FleetContractGuardsTest extends TestCase
 
     public function test_debt_of_the_insurer_does_not_use_up_the_customers_limit(): void
     {
-        $this->contract();
+        $this->contract(['discount_percent' => 0]);
         $service = app(WorkOrderService::class);
         $claim = $this->approvedOrder('88E-003.01', 5000000, ['order_type' => WorkOrderType::Insurance, 'insurance_company' => 'PCL Bảo hiểm', 'insurance_deductible' => 500000]);
         $service->issueInvoice($claim, PaymentMethod::BankTransfer, 0);

@@ -139,10 +139,11 @@ class PayrollService
             ->where('month', $month)
             ->get()
             ->keyBy('technician_id');
+        $redo = $this->redoCounts($items, $start, $end);
         // Thợ đã chuyển sang việc khác vẫn còn dòng ở tháng họ có tiền khoán hoặc lương, nếu không gara trả thiếu.
         $technicians = User::query()
-            ->where('role', UserRole::Technician)
-            ->orWhereIn('id', $items->pluck('technician_id')->merge($adjustments->keys())->unique())
+            ->where(fn (Builder $query): Builder => $query->active()->where('role', UserRole::Technician))
+            ->orWhereIn('id', $items->pluck('technician_id')->merge($adjustments->keys())->merge(array_keys($redo))->unique())
             ->orderBy('name')
             ->get();
 
@@ -180,7 +181,7 @@ class PayrollService
                 'total_pay' => round($baseSalary + $allowances + $payout - $deductions, 2),
                 'minutes' => (int) $own->sum(fn (WorkOrderItem $item): float => (float) $item->quantity * (int) ($item->service?->standard_time_minutes ?? 0)),
                 'actual_minutes' => $itemActual + $orderActual,
-                'redo' => $own->filter(fn (WorkOrderItem $item): bool => $item->workOrder?->order_type === WorkOrderType::WarrantyRedo)->count(),
+                'redo' => $redo[$technician->id] ?? 0,
                 'rate' => self::rateFor($technician),
             ];
         }
@@ -188,6 +189,33 @@ class PayrollService
         usort($rows, fn (array $a, array $b): int => $b['total_pay'] <=> $a['total_pay'] ?: $b['payout'] <=> $a['payout']);
 
         return $rows;
+    }
+
+    /**
+     * Số việc phải làm lại trong tháng: ghi cho người làm lần đầu, hoặc người sửa lại nếu gara chọn vậy.
+     *
+     * @param  Collection<int, WorkOrderItem>  $items
+     * @return array<int, int> id thợ => số việc
+     */
+    private function redoCounts(Collection $items, Carbon $start, Carbon $end): array
+    {
+        if (config('garage.policies.redo_counts_for') === 'redo') {
+            return $items
+                ->filter(fn (WorkOrderItem $item): bool => $item->workOrder?->order_type === WorkOrderType::WarrantyRedo)
+                ->countBy('technician_id')
+                ->all();
+        }
+
+        return WorkOrder::query()
+            ->where('order_type', WorkOrderType::WarrantyRedo)
+            ->where('status', WorkOrderStatus::Delivered)
+            ->whereBetween('delivered_at', [$start, $end])
+            ->with('warrantyCard.workOrderItem')
+            ->get()
+            ->map(fn (WorkOrder $order): ?int => $order->warrantyCard?->workOrderItem?->technician_id)
+            ->filter()
+            ->countBy()
+            ->all();
     }
 
     public function upsertAdjustment(

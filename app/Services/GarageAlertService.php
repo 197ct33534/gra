@@ -83,6 +83,7 @@ class GarageAlertService
     public function dispatchDatabaseNotifications(): array
     {
         $recipients = User::query()
+            ->active()
             ->whereIn('role', [UserRole::Admin, UserRole::ServiceAdvisor])
             ->get();
 

@@ -12,6 +12,7 @@ use App\Helpers\LicensePlateHelper;
 use App\Models\FleetContract;
 use App\Support\VietnameseMoney;
 use BackedEnum;
+use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -19,6 +20,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -77,7 +79,11 @@ class FleetContractResource extends Resource
                 ->required()
                 ->maxLength(255)
                 ->columnSpanFull(),
-            DatePicker::make('starts_at')->label('Hiệu lực từ')->required()->native(false),
+            DatePicker::make('starts_at')
+                ->label('Hiệu lực từ')
+                ->required()
+                ->rule(fn (Get $get, ?FleetContract $record): Closure => self::noOverlapRule($get, $record))
+                ->native(false),
             DatePicker::make('ends_at')
                 ->label('Đến ngày')
                 ->native(false)
@@ -86,7 +92,11 @@ class FleetContractResource extends Resource
                 ->validationMessages(['after_or_equal' => 'Đến ngày phải bằng hoặc sau ngày Hiệu lực từ.']),
             TextInput::make('discount_percent')
                 ->label('Chiết khấu %')
-                ->helperText('Chưa tự trừ vào lệnh sửa chữa: cố vấn nhập ở ô Giảm giá của lệnh.')
+                ->helperText(fn (): string => match (config('garage.policies.contract_discount')) {
+                    'manual' => 'Chưa tự trừ vào lệnh sửa chữa: cố vấn nhập ở ô Giảm giá của lệnh.',
+                    'all' => 'Máy tự trừ vào tiền công và phụ tùng khi lập lệnh cho công ty này. Lệnh bảo hiểm không trừ.',
+                    default => 'Máy tự trừ vào tiền công khi lập lệnh cho công ty này, không trừ phụ tùng. Lệnh bảo hiểm không trừ.',
+                })
                 ->required()
                 ->numeric()
                 ->minValue(0)
@@ -103,6 +113,31 @@ class FleetContractResource extends Resource
             Toggle::make('is_active')->label('Đang hiệu lực')->default(true)->inline(false),
             Textarea::make('notes')->label('Ghi chú')->rows(2)->columnSpanFull(),
         ]);
+    }
+
+    /**
+     * Hai hợp đồng cùng bật và chồng ngày thì không ai biết đang áp hạn mức nào: phải kết thúc bản cũ trước.
+     */
+    private static function noOverlapRule(Get $get, ?FleetContract $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+            if (config('garage.policies.allow_overlapping_contracts') || ! $get('is_active') || blank($value)) {
+                return;
+            }
+
+            $ends = $get('ends_at');
+            $other = FleetContract::query()
+                ->where('customer_id', $get('customer_id'))
+                ->where('is_active', true)
+                ->when($record?->exists, fn (Builder $query): Builder => $query->whereKeyNot($record->getKey()))
+                ->when(filled($ends), fn (Builder $query): Builder => $query->whereDate('starts_at', '<=', substr((string) $ends, 0, 10)))
+                ->where(fn (Builder $query): Builder => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', substr((string) $value, 0, 10)))
+                ->first();
+
+            if ($other instanceof FleetContract) {
+                $fail('Trùng thời gian với hợp đồng '.$other->code.' ('.$other->starts_at->format('d/m/Y').' – '.($other->ends_at?->format('d/m/Y') ?? 'không hạn').'). Tắt hoặc đặt ngày kết thúc cho hợp đồng đó trước.');
+            }
+        };
     }
 
     public static function table(Table $table): Table

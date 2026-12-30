@@ -115,7 +115,7 @@ class ServiceResource extends Resource
 
     private static function isMaintenanceCode(?Service $record): bool
     {
-        return in_array($record?->code, Vehicle::MAINTENANCE_SERVICE_CODES, true);
+        return in_array($record?->code, Vehicle::maintenanceServiceCodes(), true);
     }
 
     public static function table(Table $table): Table

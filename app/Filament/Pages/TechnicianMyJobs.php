@@ -78,9 +78,18 @@ class TechnicianMyJobs extends Page
 
         try {
             $board = app(WorkshopBoardService::class);
+            $waiting = WorkshopBoardService::columnFor($order) === WorkshopBoardService::WAITING_PARTS;
             $this->isWaitingToStart($order) && $column === WorkshopBoardService::IN_PROGRESS
                 ? $board->start($order, $user->id)
                 : $board->move($order, $column, $user->id);
+            $shortages = $waiting && $column !== WorkshopBoardService::WAITING_PARTS ? WorkshopBoardService::shortages($order->refresh()) : [];
+
+            if ($shortages !== []) {
+                Notification::make()->warning()->persistent()->title($order->code.': đã chuyển nhưng kho vẫn thiếu hàng')->body(implode("\n", $shortages))->send();
+
+                return;
+            }
+
             Notification::make()->success()->title('Đã cập nhật '.$order->code)->send();
         } catch (\DomainException $e) {
             Notification::make()->danger()->title($e->getMessage())->send();

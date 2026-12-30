@@ -25,7 +25,7 @@
                 </x-filament::input.select>
             </x-filament::input.wrapper>
             <span class="ak-muted">
-                Tỷ lệ duyệt = Đã duyệt / Đã báo giá theo tháng tạo lệnh. Doanh thu &amp; điểm TB ({{ $totalFeedback }} đánh giá / {{ $totalDelivered }} xe giao) tính theo ngày bàn giao xe, doanh thu gồm VAT và đã trừ tiền hoàn cho khách; Báo cáo NPS tính theo ngày khách gửi phản hồi.
+                Tỷ lệ duyệt = Đã duyệt / Đã báo giá theo tháng tạo lệnh{{ config('garage.policies.warranty_in_approval_rate') ? '' : ', không tính lệnh bảo hành' }}. Doanh thu &amp; điểm TB ({{ $totalFeedback }} đánh giá / {{ $totalDelivered }} xe giao) tính theo ngày bàn giao xe, doanh thu gồm VAT và đã trừ tiền hoàn cho khách (trừ vào {{ config('garage.policies.refund_month') === 'delivery' ? 'tháng giao xe' : 'tháng hoàn tiền' }}); Báo cáo NPS tính theo ngày khách gửi phản hồi.
             </span>
         </div>
         @include('filament.pages.report-actions')

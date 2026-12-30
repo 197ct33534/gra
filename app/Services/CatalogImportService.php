@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CustomerType;
+use App\Filament\Resources\Customers\CustomerResource;
 use App\Models\Customer;
 use App\Models\Part;
 use App\Models\PartCategory;
@@ -53,7 +54,8 @@ class CatalogImportService
                     $payload['customer_type'] = $this->parseCustomerType((string) $row['customer_type']);
                 }
 
-                if (array_key_exists('credit_limit', $row) && trim((string) $row['credit_limit']) !== '') {
+                // Hạn mức nợ là việc của chủ gara, nhập file cũng không đi vòng được.
+                if (CustomerResource::canEditCreditLimit() && array_key_exists('credit_limit', $row) && trim((string) $row['credit_limit']) !== '') {
                     $payload['credit_limit'] = VietnameseMoney::parse($row['credit_limit']);
                 }
 

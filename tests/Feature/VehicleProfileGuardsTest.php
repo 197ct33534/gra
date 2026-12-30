@@ -55,8 +55,8 @@ class VehicleProfileGuardsTest extends TestCase
     {
         $order = app(QuickReceptionService::class)->receive(['license_plate' => '89P-001.0'.$number, 'phone' => '091289010'.$number, 'customer_name' => 'PCL Xe'.$number, 'brand' => 'Toyota', 'model' => 'Vios', 'reception_odo' => 10000], $this->advisor->id);
         $service = $oilPackage
-            ? Service::query()->whereIn('code', Vehicle::MAINTENANCE_SERVICE_CODES)->firstOrFail()
-            : Service::query()->whereNotIn('code', Vehicle::MAINTENANCE_SERVICE_CODES)->firstOrFail();
+            ? Service::query()->whereIn('code', Vehicle::maintenanceServiceCodes())->firstOrFail()
+            : Service::query()->whereNotIn('code', Vehicle::maintenanceServiceCodes())->firstOrFail();
         $order->items()->create(['item_type' => 'service', 'item_id' => $service->id, 'quantity' => 1, 'unit_price' => 450000]);
 
         return $order->refresh();

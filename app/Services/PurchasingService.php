@@ -18,6 +18,7 @@ use App\Models\SupplierBill;
 use App\Models\SupplierPayment;
 use App\Support\VietnameseMoney;
 use DomainException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -81,6 +82,145 @@ class PurchasingService
     }
 
     /**
+     * Nhà cung cấp hết hàng, không giao nốt: chốt đơn, phần chưa giao thôi tính là hàng đang về.
+     */
+    public function closePurchaseOrder(PurchaseOrder $order, string $reason, int $userId): PurchaseOrder
+    {
+        if (blank($reason)) {
+            throw new DomainException('Cần nhập lý do chốt đơn.');
+        }
+
+        return DB::transaction(function () use ($order, $reason, $userId): PurchaseOrder {
+            /** @var PurchaseOrder $locked */
+            $locked = PurchaseOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== PurchaseOrderStatus::PartiallyReceived) {
+                throw new DomainException('Chỉ chốt đơn đã nhập một phần. Đơn này đang ở "'.$locked->status->getLabel().'".');
+            }
+
+            $locked->update([
+                'status' => PurchaseOrderStatus::Closed,
+                'closed_at' => now(),
+                'closed_by' => $userId,
+                'close_reason' => trim($reason),
+            ]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Hủy phiếu nhập gõ nhầm: trừ lại tồn, tính lại giá vốn, bỏ khoản nợ. Đã trả tiền cho nhà cung cấp thì không hủy được.
+     *
+     * @return list<string> Phụ tùng bị âm kho sau khi hủy (hàng đã xuất bớt), cần nhập lại phiếu đúng.
+     */
+    public function cancelGoodsReceipt(GoodsReceipt $receipt, string $reason, int $userId): array
+    {
+        if (blank($reason)) {
+            throw new DomainException('Cần nhập lý do hủy phiếu.');
+        }
+
+        return DB::transaction(function () use ($receipt, $reason, $userId): array {
+            /** @var GoodsReceipt $locked */
+            $locked = GoodsReceipt::query()->whereKey($receipt->id)->lockForUpdate()->with(['items', 'bill.payments'])->firstOrFail();
+
+            if ($locked->cancelled_at !== null) {
+                throw new DomainException('Phiếu '.$locked->code.' đã được hủy rồi.');
+            }
+
+            if ($locked->bill !== null && ((float) $locked->bill->paid_amount > 0 || $locked->bill->payments->isNotEmpty())) {
+                throw new DomainException('Phiếu '.$locked->code.' đã trả tiền cho nhà cung cấp nên không hủy được.');
+            }
+
+            $negative = [];
+
+            foreach ($locked->items as $item) {
+                $part = $this->reverseStockImport($item, $locked, $userId);
+
+                if ($part->stock_quantity < 0) {
+                    $negative[$part->id] = $part->name.': '.$part->stock_quantity;
+                }
+
+                if ($item->purchase_order_item_id !== null) {
+                    $line = PurchaseOrderItem::query()->whereKey($item->purchase_order_item_id)->lockForUpdate()->first();
+                    $line?->update(['quantity_received' => max(0, round((float) $line->quantity_received - (float) $item->quantity, 2))]);
+                }
+            }
+
+            $locked->bill?->delete();
+            $locked->update(['cancelled_at' => now(), 'cancelled_by' => $userId, 'cancel_reason' => trim($reason)]);
+            $locked->purchaseOrder?->load('items')->refreshReceiveStatus();
+
+            ActivityLogger::log(
+                ActivityEvent::GoodsReceiptCancelled,
+                $locked,
+                "Hủy phiếu nhập {$locked->code} (".VietnameseMoney::format($locked->total_amount).'): '.trim($reason),
+                ['goods_receipt_id' => $locked->id, 'total_amount' => (float) $locked->total_amount, 'reason' => trim($reason)],
+            );
+
+            return array_values($negative);
+        });
+    }
+
+    private function reverseStockImport(GoodsReceiptItem $item, GoodsReceipt $receipt, int $userId): Part
+    {
+        /** @var Part $part */
+        $part = Part::query()->whereKey($item->part_id)->lockForUpdate()->firstOrFail();
+        $quantity = (int) round((float) $item->quantity);
+        $left = $part->stock_quantity - $quantity;
+
+        if (config('garage.purchasing.cost_method') === 'last_purchase') {
+            $previous = GoodsReceiptItem::query()
+                ->where('part_id', $part->id)
+                ->where('goods_receipt_id', '!=', $receipt->id)
+                ->whereHas('goodsReceipt', fn (Builder $query): Builder => $query->notCancelled())
+                ->latest('id')
+                ->value('unit_cost');
+            $part->cost_price = $previous ?? $part->cost_price;
+        } elseif ($left > 0) {
+            // Tách phần nhập nhầm ra khỏi giá bình quân. Ra số âm nghĩa là hàng cũ đã xuất gần hết, giữ giá hiện tại.
+            $cost = (($part->stock_quantity * (float) $part->cost_price) - ($quantity * (float) $item->unit_cost)) / $left;
+            $part->cost_price = $cost > 0 ? round($cost, 2) : $part->cost_price;
+        }
+
+        $part->stock_quantity = $left;
+        $part->save();
+
+        StockTransaction::query()->create([
+            'part_id' => $part->id,
+            'transaction_type' => StockTransactionType::Import,
+            'quantity' => -$quantity,
+            'unit_price' => $item->unit_cost,
+            'reference_id' => $receipt->id,
+            'note' => 'Hủy phiếu '.$receipt->code,
+            'created_by' => $userId,
+        ]);
+
+        return $part;
+    }
+
+    /**
+     * Phiếu đã nhập cùng số hóa đơn của nhà cung cấp này. Cùng một đơn mua thì hóa đơn giao nhiều đợt là bình thường, không tính.
+     */
+    public function duplicateInvoice(int $supplierId, ?string $invoiceNo, ?int $purchaseOrderId = null): ?GoodsReceipt
+    {
+        $number = mb_strtolower(trim((string) $invoiceNo));
+
+        if ($number === '' || $supplierId === 0) {
+            return null;
+        }
+
+        return GoodsReceipt::query()
+            ->notCancelled()
+            ->where('supplier_id', $supplierId)
+            ->whereRaw('lower(trim(invoice_no_supplier)) = ?', [$number])
+            ->when($purchaseOrderId, fn (Builder $query, int $id): Builder => $query
+                ->where(fn (Builder $query): Builder => $query->whereNull('purchase_order_id')->orWhere('purchase_order_id', '!=', $id)))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
      * @param  list<array{part_id:int, quantity:float|int|string, unit_cost:float|int|string, purchase_order_item_id?:int|null}>  $lines
      */
     public function receiveGoods(
@@ -125,6 +265,14 @@ class PurchasingService
                 if ((int) $po->supplier_id !== (int) $supplier->id) {
                     throw new DomainException('NCC trên phiếu nhập phải trùng NCC của đơn mua.');
                 }
+            }
+
+            $duplicate = config('garage.policies.duplicate_supplier_invoice') === 'block'
+                ? $this->duplicateInvoice((int) $supplier->id, $invoiceNo, $po?->id)
+                : null;
+
+            if ($duplicate instanceof GoodsReceipt) {
+                throw new DomainException('Số hóa đơn '.trim((string) $invoiceNo).' của nhà cung cấp này đã nhập ở phiếu '.$duplicate->code.'.');
             }
 
             $receipt = GoodsReceipt::query()->create([

@@ -34,6 +34,16 @@ class CashService
         return $session;
     }
 
+    /**
+     * Tiền ca gần nhất đã đếm lúc đóng, để đối chiếu khi mở ca mới.
+     */
+    public function lastCounted(): ?CashSession
+    {
+        return config('garage.policies.check_opening_cash')
+            ? CashSession::query()->where('status', CashSessionStatus::Closed)->whereNotNull('closing_counted')->latest('closed_at')->latest('id')->first()
+            : null;
+    }
+
     public function openSession(int $userId, int|float|string $openingBalance, ?string $note = null): CashSession
     {
         return DB::transaction(function () use ($userId, $openingBalance, $note): CashSession {

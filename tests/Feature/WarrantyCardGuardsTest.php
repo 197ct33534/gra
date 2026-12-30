@@ -164,12 +164,12 @@ class WarrantyCardGuardsTest extends TestCase
         $this->assertSame(WarrantyCardStatus::Active, $card->fresh()->status);
         $this->assertSame(0, $card->claims()->count());
 
-        // Lệnh làm lại đã giao xe thì giữ nguyên.
+        // Lệnh làm lại đã giao xe thì không xóa được; khách dùng tiếp thẻ tới hết hạn cũ.
         $again = app(WarrantyService::class)->openClaim($card->fresh(), $this->advisor->id, 'PCL', 12000);
         app(WorkOrderService::class)->approveWorkOrder($again, $this->admin->id);
         app(WorkOrderService::class)->completeDelivery($again, $this->admin->id);
         $this->assertFalse(ProtectedDelete::delete($again));
-        $this->assertSame(WarrantyCardStatus::Claimed, $card->fresh()->status);
+        $this->assertSame(WarrantyCardStatus::Active, $card->fresh()->status);
         $this->assertSame(1, $card->claims()->count());
     }
 

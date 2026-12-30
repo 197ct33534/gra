@@ -57,7 +57,7 @@ class CustomerMessagingGuardsTest extends TestCase
         foreach ($visits as [$days, $odo, $oil]) {
             $order = app(QuickReceptionService::class)->receive(['license_plate' => '90P-001.0'.$number, 'phone' => '091330130'.$number, 'customer_name' => 'PCL Chăm sóc '.$number, 'brand' => 'Toyota', 'model' => 'Vios', 'reception_odo' => $odo], $this->advisor->id);
             if ($oil) {
-                $order->items()->create(['item_type' => 'service', 'item_id' => Service::query()->whereIn('code', Vehicle::MAINTENANCE_SERVICE_CODES)->value('id'), 'quantity' => 1, 'unit_price' => 450000]);
+                $order->items()->create(['item_type' => 'service', 'item_id' => Service::query()->whereIn('code', Vehicle::maintenanceServiceCodes())->value('id'), 'quantity' => 1, 'unit_price' => 450000]);
             }
             DB::table('work_orders')->where('id', $order->id)->update(['status' => 'delivered', 'created_at' => now()->subDays($days), 'delivered_at' => now()->subDays($days)]);
             $order->vehicle->update(['current_odo' => $odo]);

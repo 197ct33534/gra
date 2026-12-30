@@ -8,6 +8,7 @@ use App\Filament\Resources\Appointments\Pages\EditAppointment;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\Resources\Appointments\Pages\ViewAppointment;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Filament\Support\OdoCheck;
 use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
@@ -146,7 +147,7 @@ class AppointmentResource extends Resource
             Select::make('service_advisor_id')
                 ->label('Cố vấn')
                 ->options(fn (?Appointment $record): array => User::query()
-                    ->whereIn('role', ['admin', 'service_advisor'])
+                    ->where(fn (Builder $query) => $query->active()->whereIn('role', ['admin', 'service_advisor']))
                     // Cố vấn đã đổi vai trò vẫn phải còn trong danh sách, nếu không lịch cũ không lưu được.
                     ->when($record?->service_advisor_id, fn (Builder $query, int $id) => $query->orWhere('id', $id))
                     ->orderBy('name')
@@ -309,6 +310,7 @@ class AppointmentResource extends Resource
                     ->minValue(1)
                     ->required(fn (Appointment $record): bool => ! $record->vehicle_id)
                     ->default(fn (Appointment $record): ?int => $record->vehicle?->current_odo),
+                OdoCheck::confirm(fn (Appointment $record): ?Vehicle => $record->vehicle),
             ])
             ->action(function (Appointment $record, array $data): void {
                 $user = User::current();

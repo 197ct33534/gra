@@ -16,6 +16,7 @@ use App\Filament\Resources\WorkOrders\Pages\EditWorkOrder;
 use App\Filament\Resources\WorkOrders\Pages\ListWorkOrders;
 use App\Filament\Resources\WorkOrders\Pages\ViewWorkOrder;
 use App\Filament\Support\LocalDateRange;
+use App\Filament\Support\OdoCheck;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\Invoice;
@@ -25,6 +26,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderItem;
+use App\Rules\NotInPast;
 use App\Services\CustomerPortalService;
 use App\Services\QuickReceptionService;
 use App\Services\QuoteApprovalService;
@@ -42,6 +44,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -125,15 +128,34 @@ class WorkOrderResource extends Resource
                     ->tabs([
                         Tab::make('Thông tin tiếp nhận')
                             ->icon(Heroicon::OutlinedClipboardDocumentList)
-                            ->schema(self::receptionSchema()),
+                            ->schema(array_map(self::lockAfterDelivery(...), self::receptionSchema())),
                         Tab::make('Hiện trạng & Giám định xe')
                             ->icon(Heroicon::OutlinedDocumentText)
-                            ->schema(self::inspectionSchema()),
+                            ->schema(array_map(self::lockAfterDelivery(...), self::inspectionSchema())),
                         Tab::make('Báo giá & Hạng mục sửa chữa')
                             ->icon(Heroicon::OutlinedWrenchScrewdriver)
-                            ->schema(self::quoteSchema()),
+                            ->schema(array_map(self::lockAfterDelivery(...), self::quoteSchema())),
                     ]),
             ]);
+    }
+
+    /**
+     * Xe đã giao: chỉ còn sửa ghi chú và hồ sơ bảo hiểm (bảo hiểm chi tiền sau khi giao xe).
+     * Đổi xe hay số km lúc này làm sai lịch sử sửa chữa và bảo hành.
+     */
+    private const EDITABLE_AFTER_DELIVERY = [
+        'customer_request', 'technical_diagnosis',
+        'insurance_claim_no', 'insurance_adjuster', 'insurance_expected_pay_at', 'insurance_claim_status', 'insurance_docs',
+    ];
+
+    private static function lockAfterDelivery(mixed $component): mixed
+    {
+        // Các ô khác ngoài danh sách này đã tự khóa từ lúc duyệt báo giá.
+        if (! $component instanceof Field || in_array($component->getName(), [...self::EDITABLE_AFTER_DELIVERY, 'code', 'discount_amount', 'vat_rate'], true)) {
+            return $component;
+        }
+
+        return $component->disabled(fn (?WorkOrder $record): bool => $record?->status === WorkOrderStatus::Delivered);
     }
 
     /**
@@ -209,7 +231,8 @@ class WorkOrderResource extends Resource
                 }),
             Select::make('service_advisor_id')
                 ->label('Cố vấn dịch vụ')
-                ->relationship('serviceAdvisor', 'name')
+                ->relationship('serviceAdvisor', 'name', fn (Builder $query, ?WorkOrder $record): Builder => $query
+                    ->where(fn (Builder $query): Builder => $query->where('is_active', true)->orWhere('id', $record?->service_advisor_id)))
                 ->default(fn (): int|string|null => auth()->id())
                 ->searchable()
                 ->preload()
@@ -234,6 +257,10 @@ class WorkOrderResource extends Resource
                         }
                     };
                 }),
+            OdoCheck::confirm(
+                fn (Get $get): ?Vehicle => Vehicle::query()->find($get('vehicle_id')),
+                fn (?WorkOrder $record): ?int => $record?->reception_odo,
+            ),
             Select::make('fuel_level')
                 ->label('Mức nhiên liệu')
                 ->options(self::FUEL_LEVELS)
@@ -242,6 +269,7 @@ class WorkOrderResource extends Resource
                 ->label('Giờ hẹn giao xe')
                 ->seconds(false)
                 ->displayFormat('H:i d/m/Y')
+                ->rule(fn (?WorkOrder $record): NotInPast => new NotInPast($record?->promised_at), fn (): bool => (bool) config('garage.policies.block_past_promise'))
                 ->native(false),
             Select::make('lift_bay')
                 ->label('Cầu nâng')
@@ -502,7 +530,7 @@ class WorkOrderResource extends Resource
                                 ->label('Thợ phụ trách')
                                 // Thợ đã đổi vai trò vẫn phải còn trong danh sách, nếu không lệnh cũ không lưu được.
                                 ->options(fn (?WorkOrderItem $record): array => User::query()
-                                    ->where(fn (Builder $query) => $query->technicians()->orWhere('id', $record?->technician_id))
+                                    ->where(fn (Builder $query) => $query->where(fn (Builder $query) => $query->technicians()->active())->orWhere('id', $record?->technician_id))
                                     ->orderBy('name')
                                     ->pluck('name', 'id')
                                     ->all())
@@ -545,6 +573,7 @@ class WorkOrderResource extends Resource
                 ->columnSpanFull()
                 ->addActionLabel('Thêm hạng mục')
                 ->defaultItems(0)
+                ->rule(fn (Get $get, ?WorkOrder $record): Closure => self::advisorTotalDiscountRule($get, $record))
                 ->mutateRelationshipDataBeforeCreateUsing(fn (array $data, ?WorkOrder $record): ?array => self::assignRevision($data, $record))
                 ->reorderable(false)
                 ->addable(fn (?WorkOrder $record): bool => ! self::isCommitted($record))
@@ -567,7 +596,8 @@ class WorkOrderResource extends Resource
                 ->label('Giảm giá toàn đơn')
                 ->default(0)
                 ->visible(fn (): bool => User::currentCanSeeMoney())
-                ->rule(fn (Get $get): Closure => self::advisorOrderDiscountRule($get))
+                ->rule(fn (Get $get, ?WorkOrder $record): Closure => self::advisorOrderDiscountRule($get, $record))
+                ->helperText(fn (Get $get, ?WorkOrder $record): ?string => self::contractDiscountHint($get, $record))
                 ->live(onBlur: true)
                 ->disabled(fn (?WorkOrder $record): bool => $record instanceof WorkOrder && $record->status->stockIsCommitted()),
             TextInput::make('vat_rate')
@@ -583,11 +613,11 @@ class WorkOrderResource extends Resource
             TextEntry::make('preview_net')
                 ->label('Tổng tạm tính')
                 ->visible(fn (): bool => User::currentCanSeeMoney())
-                ->state(fn (Get $get): string => VietnameseMoney::format(self::summarizeQuote($get)['net'])),
+                ->state(fn (Get $get, ?WorkOrder $record): string => VietnameseMoney::format(self::summarizeQuote($get, $record)['net'])),
             TextEntry::make('preview_final')
                 ->label('Tổng thanh toán')
                 ->visible(fn (): bool => User::currentCanSeeMoney())
-                ->state(fn (Get $get): string => VietnameseMoney::format(self::summarizeQuote($get)['final'])),
+                ->state(fn (Get $get, ?WorkOrder $record): string => VietnameseMoney::format(self::summarizeQuote($get, $record)['final'])),
         ];
     }
 
@@ -1140,6 +1170,15 @@ class WorkOrderResource extends Resource
             });
     }
 
+    private static function uninvoicedWarning(WorkOrder $record): string
+    {
+        $amount = $record->uninvoicedAmount();
+
+        return $amount > 0
+            ? 'CHÚ Ý: lệnh này chưa có hóa đơn ('.VietnameseMoney::format($amount).'). Nếu khách chưa trả tiền, vẫn nên lập hóa đơn với số đã thu là 0 để ghi công nợ. '
+            : '';
+    }
+
     public static function completeDeliveryAction(): Action
     {
         return Action::make('completeDelivery')
@@ -1149,11 +1188,21 @@ class WorkOrderResource extends Resource
             ->color('success')
             ->requiresConfirmation()
             ->modalHeading('Bàn giao xe')
-            ->modalDescription('Phụ tùng kho được xuất chính thức và chốt lãi gộp của lệnh. ODO xe được cập nhật nếu số km tiếp nhận lớn hơn ODO hiện tại.')
+            ->modalDescription(fn (WorkOrder $record): string => self::uninvoicedWarning($record)
+                .'Phụ tùng kho được xuất chính thức và chốt lãi gộp của lệnh. ODO xe được cập nhật nếu số km tiếp nhận lớn hơn ODO hiện tại.')
             ->visible(fn (WorkOrder $record): bool => $record->status->stockIsCommitted() && $record->status !== WorkOrderStatus::Delivered)
             ->action(function (WorkOrder $record): void {
                 try {
                     $warnings = app(WorkOrderService::class)->completeDelivery($record, self::actorId());
+
+                    if ($record->uninvoicedAmount() > 0) {
+                        Notification::make()
+                            ->title('Xe đã giao nhưng chưa có hóa đơn')
+                            ->body('Còn '.VietnameseMoney::format($record->uninvoicedAmount()).' chưa ghi vào doanh thu và công nợ. Bấm "Tạo Hóa đơn & Thanh toán" ở lệnh này để lập.')
+                            ->warning()
+                            ->persistent()
+                            ->send();
+                    }
 
                     if ($warnings !== []) {
                         Notification::make()
@@ -1414,11 +1463,11 @@ class WorkOrderResource extends Resource
         };
     }
 
-    public static function advisorOrderDiscountRule(Get $get): Closure
+    public static function advisorOrderDiscountRule(Get $get, ?WorkOrder $record = null): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($get): void {
-            $summary = self::summarizeQuote($get);
-            $beforeDiscount = $summary['net'] + (float) VietnameseMoney::parse($get('discount_amount'));
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+            $summary = self::summarizeQuote($get, $record);
+            $beforeDiscount = $summary['parts'] + $summary['labor'];
 
             if (! self::priceLimitsApply()) {
                 if ((float) VietnameseMoney::parse($value) > $beforeDiscount) {
@@ -1430,10 +1479,124 @@ class WorkOrderResource extends Resource
 
             $limit = round($beforeDiscount * self::advisorDiscountLimitPercent() / 100);
 
-            if ((float) VietnameseMoney::parse($value) > $limit) {
+            // Phần hợp đồng tự trừ do chủ gara đã ký, không tính vào mức của cố vấn.
+            if (self::extraOrderDiscount($value, $record) > $limit) {
                 $fail('Giảm giá toàn đơn tối đa '.self::advisorDiscountLimitPercent().'% ('.VietnameseMoney::format($limit).'). Cần chủ gara duyệt.');
             }
         };
+    }
+
+    /**
+     * Hạ đơn giá, giảm dòng và giảm toàn đơn cộng lại không quá mức cho phép của cả lệnh.
+     * Mức giảm chủ gara đã cho từ trước thì cố vấn vẫn lưu lại được, chỉ không được giảm thêm.
+     */
+    public static function advisorTotalDiscountRule(Get $get, ?WorkOrder $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+            if (! self::priceLimitsApply() || config('garage.policies.advisor_discount_scope') !== 'order') {
+                return;
+            }
+
+            [$listed, $reduced] = self::discountTotals((array) $get('items'));
+            $reduced += self::extraOrderDiscount($get('discount_amount'), $record);
+            $limit = round($listed * self::advisorDiscountLimitPercent() / 100);
+
+            if ($reduced <= $limit) {
+                return;
+            }
+
+            if ($record?->exists) {
+                [, $saved] = self::discountTotals($record->items()->get()->map->attributesToArray()->all());
+
+                if ($reduced <= $saved + self::extraOrderDiscount($record->discount_amount, $record)) {
+                    return;
+                }
+            }
+
+            $fail('Các khoản giảm cộng lại là '.VietnameseMoney::format($reduced).', quá '.self::advisorDiscountLimitPercent().'% của cả lệnh ('.VietnameseMoney::format($limit).'). Cần chủ gara duyệt.');
+        };
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $items
+     * @return array{float, float} tiền theo bảng giá, và số đã giảm so với bảng giá (hạ đơn giá + giảm dòng)
+     */
+    private static function discountTotals(array $items): array
+    {
+        $items = array_filter($items, fn (mixed $item): bool => is_array($item)
+            && ! self::isDeclined($item['is_approved'] ?? true)
+            && ! self::isCustomerSupplied($item['item_source'] ?? null));
+        $ids = fn (WorkOrderItemType $type): array => collect($items)
+            ->filter(fn (array $item): bool => self::itemTypeValue($item['item_type'] ?? null) === $type->value)
+            ->pluck('item_id')
+            ->all();
+        $catalog = [
+            WorkOrderItemType::Part->value => Part::query()->whereKey($ids(WorkOrderItemType::Part))->pluck('selling_price', 'id'),
+            WorkOrderItemType::Service->value => Service::query()->whereKey($ids(WorkOrderItemType::Service))->pluck('labor_cost', 'id'),
+        ];
+        $listed = 0.0;
+        $sold = 0.0;
+
+        foreach ($items as $item) {
+            $quantity = (float) ($item['quantity'] ?? 0);
+            $price = (float) VietnameseMoney::parse($item['unit_price'] ?? 0);
+            // Hàng mua ngoài, gia công ngoài bán theo báo giá riêng, không so với bảng giá.
+            $list = self::sourceValue($item['item_source'] ?? null) === WorkOrderItemSource::Stock->value
+                ? (float) ($catalog[self::itemTypeValue($item['item_type'] ?? null)][$item['item_id'] ?? 0] ?? 0)
+                : 0.0;
+            $listed += $quantity * max($list, $price);
+            $sold += $quantity * $price - (float) VietnameseMoney::parse($item['discount_amount'] ?? 0);
+        }
+
+        return [round($listed), round($listed - $sold)];
+    }
+
+    /**
+     * Phần "Giảm giá toàn đơn" người dùng nhập thêm ngoài chiết khấu hợp đồng đã trừ sẵn.
+     */
+    private static function extraOrderDiscount(mixed $discount, ?WorkOrder $record): float
+    {
+        return max(0.0, (float) VietnameseMoney::parse($discount) - (float) $record?->contract_discount_amount);
+    }
+
+    /**
+     * Chiết khấu hợp đồng tính trên các dòng đang nhập, trước khi lưu.
+     */
+    private static function contractDiscount(Get $get, ?WorkOrder $record, float $parts, float $labor): float
+    {
+        return WorkOrder::contractDiscountFor(self::contractPercent($get, $record), $parts, $labor);
+    }
+
+    private static function contractPercent(Get $get, ?WorkOrder $record): float
+    {
+        if ($record?->exists && $record->contract_discount_amount === null) {
+            return 0.0;
+        }
+
+        $order = $record?->exists ? $record : new WorkOrder(['status' => WorkOrderStatus::Reception]);
+        $preview = $order->replicate();
+        $preview->order_type = $get('order_type') ?? WorkOrderType::Standard;
+
+        if (! $order->status->stockIsCommitted()) {
+            $preview->setRelation('customer', Vehicle::query()->with('customer')->find($get('vehicle_id'))?->customer);
+        }
+
+        return $preview->contractDiscountPercent();
+    }
+
+    private static function contractDiscountHint(Get $get, ?WorkOrder $record): ?string
+    {
+        $percent = self::contractPercent($get, $record);
+
+        if ($percent <= 0) {
+            return null;
+        }
+
+        $summary = self::summarizeQuote($get, $record);
+
+        return 'Hợp đồng giảm '.str_replace('.', ',', (string) $percent).'% '
+            .(config('garage.policies.contract_discount') === 'all' ? 'cả lệnh' : 'tiền công')
+            .': máy tự trừ '.VietnameseMoney::format($summary['contract']).' khi lưu, không cần nhập.';
     }
 
     public static function sourceValue(mixed $source): string
@@ -1509,9 +1672,9 @@ class WorkOrderResource extends Resource
     }
 
     /**
-     * @return array{net: float, final: float}
+     * @return array{net: float, final: float, parts: float, labor: float, contract: float}
      */
-    public static function summarizeQuote(Get $get): array
+    public static function summarizeQuote(Get $get, ?WorkOrder $record = null): array
     {
         $parts = 0.0;
         $labor = 0.0;
@@ -1530,11 +1693,12 @@ class WorkOrderResource extends Resource
             }
         }
 
-        $net = round($parts + $labor - (float) VietnameseMoney::parse($get('discount_amount')), 2);
+        $contract = self::contractDiscount($get, $record, $parts, $labor);
+        $net = round($parts + $labor - $contract - self::extraOrderDiscount($get('discount_amount'), $record), 2);
         $vatRate = (int) ($get('vat_rate') ?? 0);
         $final = round($net * (1 + ($vatRate / 100)), 2);
 
-        return ['net' => $net, 'final' => $final];
+        return ['net' => $net, 'final' => $final, 'parts' => $parts, 'labor' => $labor, 'contract' => $contract];
     }
 
     public static function itemTypeValue(mixed $itemType): ?string

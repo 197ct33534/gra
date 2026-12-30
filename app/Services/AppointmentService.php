@@ -398,6 +398,10 @@ class AppointmentService
             throw new DomainException('Khách từ chối nhận tin nhắc.');
         }
 
+        if ($customer instanceof Customer && ! MessagingService::mayReceiveServiceMessages($customer)) {
+            throw new DomainException('Khách chưa đồng ý nhận tin.');
+        }
+
         // Tạo customer tạm nếu chỉ có walk-in phone — cần customer_id FK.
         if (! $customer instanceof Customer) {
             throw new DomainException('Lịch walk-in chưa gắn khách — bổ sung SĐT khách trong danh mục trước khi nhắc tự động.');

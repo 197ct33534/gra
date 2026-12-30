@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\WorkOrderStatus;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Models\User;
 use App\Models\WorkOrder;
@@ -82,6 +83,51 @@ class WorkshopBoard extends Page
             return;
         }
 
+        // Trượt tay thả nhầm cột là thành khách đã duyệt (hoặc hủy duyệt): hỏi lại trước.
+        // Lệnh đã có hóa đơn thì đằng nào cũng không hủy duyệt được, báo lý do luôn.
+        $change = WorkshopBoardService::quoteChange($order, $column);
+
+        if (config('garage.policies.board_confirm_quote')
+            && ($change === true || ($change === false && ! $order->invoices()->exists()))
+            && WorkshopBoardService::canMoveTo(User::current(), $order, $column)) {
+            $this->mountAction('confirmMove', ['order' => $order->id, 'column' => $column]);
+
+            return;
+        }
+
+        $this->applyMove($order, $column);
+    }
+
+    public function confirmMoveAction(): Action
+    {
+        $approves = fn (array $arguments): bool => WorkshopBoardService::quoteChange($this->findOrder($arguments) ?? new WorkOrder(['status' => WorkOrderStatus::Reception]), (string) ($arguments['column'] ?? '')) !== false;
+
+        return Action::make('confirmMove')
+            ->requiresConfirmation()
+            ->modalHeading(fn (array $arguments): string => $approves($arguments) ? 'Khách đã đồng ý báo giá chưa?' : 'Hủy duyệt báo giá?')
+            ->modalDescription(function (array $arguments) use ($approves): string {
+                $order = $this->findOrder($arguments);
+                $name = trim(($order?->vehicle?->license_plate ?? '').' ('.($order?->code ?? '').')');
+
+                return $approves($arguments)
+                    ? "Chuyển {$name} sang \"".(WorkshopBoardService::columns()[$arguments['column'] ?? ''] ?? '').'" nghĩa là khách đã đồng ý giá: kho giữ phụ tùng và lập được hóa đơn.'
+                    : "Đưa {$name} về bước trước sẽ hủy duyệt báo giá và nhả phụ tùng đang giữ. Khách phải duyệt lại.";
+            })
+            ->modalSubmitActionLabel(fn (array $arguments): string => $approves($arguments) ? 'Khách đã đồng ý' : 'Hủy duyệt')
+            ->modalCancelActionLabel('Không chuyển')
+            ->action(function (array $arguments): void {
+                $order = $this->findOrder($arguments);
+
+                if ($order instanceof WorkOrder) {
+                    $this->applyMove($order, (string) ($arguments['column'] ?? ''));
+                }
+            });
+    }
+
+    private function applyMove(WorkOrder $order, string $column): void
+    {
+        $waiting = WorkshopBoardService::columnFor($order) === WorkshopBoardService::WAITING_PARTS;
+
         try {
             $warnings = app(WorkshopBoardService::class)->move($order, $column, WorkOrderResource::actorId());
         } catch (DomainException $exception) {
@@ -98,6 +144,19 @@ class WorkshopBoard extends Page
             Notification::make()
                 ->title($order->code.': đã duyệt nhưng kho thiếu hàng')
                 ->body(implode("\n", $warnings))
+                ->warning()
+                ->persistent()
+                ->send();
+
+            return;
+        }
+
+        $shortages = $waiting && $column !== WorkshopBoardService::WAITING_PARTS ? WorkshopBoardService::shortages($order) : [];
+
+        if ($shortages !== []) {
+            Notification::make()
+                ->title($order->code.': đã chuyển nhưng kho vẫn thiếu hàng')
+                ->body(implode("\n", $shortages)."\nHàng đã về thì nhập kho; chưa về thì kéo lại cột Chờ phụ tùng.")
                 ->warning()
                 ->persistent()
                 ->send();

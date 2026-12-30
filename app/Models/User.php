@@ -21,6 +21,10 @@ class User extends Authenticatable implements FilamentUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -33,6 +37,7 @@ class User extends Authenticatable implements FilamentUser
         'role',
         'commission_rate',
         'branch_id',
+        'is_active',
     ];
 
     /**
@@ -58,6 +63,7 @@ class User extends Authenticatable implements FilamentUser
             'role' => UserRole::class,
             'commission_rate' => 'decimal:2',
             'onboarding_tours_seen' => 'array',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -89,9 +95,21 @@ class User extends Authenticatable implements FilamentUser
         return $query->where('role', UserRole::Technician);
     }
 
+    /**
+     * Còn làm việc. Người đã nghỉ vẫn giữ tên trên lệnh cũ nhưng không đăng nhập, không được giao việc hay nhận thông báo.
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
-        return $panel->getId() === 'admin';
+        // So với false: máy vừa cập nhật code mà chưa chạy migrate thì cột chưa có, không được khóa cả gara ở ngoài.
+        return $panel->getId() === 'admin' && $this->is_active !== false;
     }
 
     public function isAdmin(): bool
@@ -123,6 +141,11 @@ class User extends Authenticatable implements FilamentUser
     public function canSeeMoney(): bool
     {
         return ! $this->isTechnician();
+    }
+
+    public function canSeeCustomerPhone(): bool
+    {
+        return ! $this->isTechnician() || config('garage.policies.technician_sees_phone');
     }
 
     /**
@@ -160,6 +183,11 @@ class User extends Authenticatable implements FilamentUser
     public static function currentCanSeeCosts(): bool
     {
         return self::current()?->canSeeCosts() ?? true;
+    }
+
+    public static function currentCanSeeCustomerPhone(): bool
+    {
+        return self::current()?->canSeeCustomerPhone() ?? true;
     }
 
     public static function currentCanSeeMoney(): bool

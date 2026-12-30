@@ -24,6 +24,7 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -178,6 +179,17 @@ class CashSessionResource extends Resource
         ];
     }
 
+    /**
+     * Tiền mở ca lệch bao nhiêu so với ca trước đã đếm; null nếu khớp hoặc chưa có ca nào.
+     */
+    private static function openingGap(mixed $openingBalance): ?string
+    {
+        $last = app(CashService::class)->lastCounted();
+        $gap = $last === null ? 0.0 : (float) VietnameseMoney::parse($openingBalance) - (float) $last->closing_counted;
+
+        return abs($gap) < 1 ? null : ($gap < 0 ? 'Thiếu ' : 'Thừa ').VietnameseMoney::format(abs($gap)).' so với ca trước';
+    }
+
     public static function openSessionAction(): Action
     {
         return Action::make('openSession')
@@ -187,8 +199,25 @@ class CashSessionResource extends Resource
             ->visible(fn (Component $livewire): bool => (User::current()?->isAdmin() ?? false)
                 && (app(CashService::class)->currentOpenSession() === null || OpenModal::isFilling($livewire, 'openSession')))
             ->form([
-                MoneyInput::make('opening_balance')->label('Tiền trong két lúc mở')->required()->default(0),
-                Textarea::make('note')->label('Ghi chú')->rows(2),
+                MoneyInput::make('opening_balance')
+                    ->label('Tiền trong két lúc mở')
+                    ->helperText(function (): ?string {
+                        $last = app(CashService::class)->lastCounted();
+
+                        return $last instanceof CashSession
+                            ? 'Ca trước đếm được '.VietnameseMoney::format($last->closing_counted).' lúc đóng ('.$last->closed_at?->timezone((string) config('garage.timezone'))->format('H:i d/m').').'
+                            : null;
+                    })
+                    ->required()
+                    ->live(onBlur: true)
+                    ->default(0),
+                Textarea::make('note')
+                    ->label(fn (Get $get): string => self::openingGap($get('opening_balance')) === null ? 'Ghi chú' : 'Vì sao lệch với ca trước')
+                    ->helperText(fn (Get $get): ?string => self::openingGap($get('opening_balance')))
+                    ->placeholder(fn (Get $get): ?string => self::openingGap($get('opening_balance')) === null ? null : 'VD: chủ gara rút tối qua')
+                    ->required(fn (Get $get): bool => self::openingGap($get('opening_balance')) !== null)
+                    ->validationMessages(['required' => 'Tiền mở ca khác số ca trước đã đếm. Ghi lý do rồi gửi lại.'])
+                    ->rows(2),
             ])
             ->action(function (array $data): void {
                 $user = User::current();
@@ -197,7 +226,8 @@ class CashSessionResource extends Resource
                 }
 
                 try {
-                    app(CashService::class)->openSession($user->id, $data['opening_balance'], $data['note'] ?? null);
+                    $gap = self::openingGap($data['opening_balance']);
+                    app(CashService::class)->openSession($user->id, $data['opening_balance'], trim(($data['note'] ?? '').($gap === null ? '' : ' ('.$gap.')')) ?: null);
                     Notification::make()->title('Đã mở ca quỹ.')->success()->send();
                 } catch (DomainException $e) {
                     Notification::make()->title($e->getMessage())->danger()->send();

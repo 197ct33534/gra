@@ -126,7 +126,7 @@ class EInvoiceService
         $customer = $invoice->workOrder?->customer;
         $phone = MessagingService::normalizePhone($customer?->phone);
 
-        if (! $customer instanceof Customer || $phone === null) {
+        if (! $customer instanceof Customer || $phone === null || ! MessagingService::mayReceiveServiceMessages($customer)) {
             return null;
         }
 

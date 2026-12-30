@@ -156,8 +156,8 @@
             <div class="fr-stat"><div class="lbl">Tiền công</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_labor']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Tiền phụ tùng</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_parts']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Giá vốn</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_cogs']) }}</div></div>
-            <div class="fr-stat"><div class="lbl">Lãi gộp</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_gross_profit']) }}</div></div>
-            <div class="fr-stat"><div class="lbl">Đã hoàn lại khách (chưa trừ vào lãi gộp)</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['refunded']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Đã hoàn lại khách (chưa gồm VAT)</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['refunded']) }}</div></div>
+            <div class="fr-stat"><div class="lbl">Lãi gộp (đã trừ tiền hoàn)</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['delivered_gross_profit']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Chi phí lương</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['payroll_cost']) }}</div></div>
             <div class="fr-stat"><div class="lbl">Chi phí vận hành</div><div class="val">{{ \App\Filament\Pages\FinancialReports::money($pnl['operating_expenses']) }}</div></div>
             <div class="fr-stat">
@@ -173,7 +173,7 @@
 
     <x-filament::section icon="heroicon-o-receipt-percent">
         <x-slot name="heading">Chi phí vận hành — tổng {{ \App\Filament\Pages\FinancialReports::money($pnl['operating_expenses']) }}</x-slot>
-        <x-slot name="description">Các khoản chi vận hành ghi nhận trong tháng (mặt bằng, điện nước, marketing, dụng cụ, khác). Khoản chi ghi ở Sổ quỹ không tự cộng vào đây.</x-slot>
+        <x-slot name="description">Các khoản chi vận hành ghi nhận trong tháng (mặt bằng, điện nước, marketing, dụng cụ, khác). {{ config('garage.policies.petty_cash_in_expenses') ? '"Chi phí nhỏ" ở Sổ quỹ tự cộng vào đây, không ghi lại lần nữa.' : 'Khoản chi ghi ở Sổ quỹ không tự cộng vào đây.' }}</x-slot>
 
         <div class="fr-toolbar report-edit">
             <x-filament::button icon="heroicon-o-plus" wire:click="mountAction('addExpense')">
@@ -195,6 +195,17 @@
                 </tr>
                 </thead>
                 <tbody>
+                @if ($pnl['petty_cash'] > 0)
+                    <tr>
+                        <td class="hide-phone">Cả tháng</td>
+                        <td class="hide-phone">Chi phí nhỏ</td>
+                        <td><div style="font-weight:600">Chi phí nhỏ ghi ở Sổ quỹ</div></td>
+                        <td class="hide-phone">—</td>
+                        <td class="num">{{ \App\Filament\Pages\FinancialReports::money($pnl['petty_cash']) }}</td>
+                        <td class="hide-phone">Tự cộng từ Sổ quỹ</td>
+                        <td class="report-edit"></td>
+                    </tr>
+                @endif
                 @forelse ($expenses as $expense)
                     <tr>
                         <td class="hide-phone">{{ $expense->expense_date?->format('d/m/Y') }}</td>
@@ -219,15 +230,17 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" style="opacity:.65">Chưa có chi phí vận hành nào trong tháng này.</td></tr>
+                    @if ($pnl['petty_cash'] <= 0)
+                        <tr><td colspan="7" style="opacity:.65">Chưa có chi phí vận hành nào trong tháng này.</td></tr>
+                    @endif
                 @endforelse
                 </tbody>
-                @if ($expenses->isNotEmpty())
+                @if ($expenses->isNotEmpty() || $pnl['petty_cash'] > 0)
                     <tfoot>
                     <tr style="font-weight:700">
-                        <td class="hide-phone">Tổng ({{ $expenses->count() }})</td>
+                        <td class="hide-phone">Tổng ({{ $expenses->count() + ($pnl['petty_cash'] > 0 ? 1 : 0) }})</td>
                         <td class="hide-phone"></td>
-                        <td><span class="phone-only">Tổng ({{ $expenses->count() }})</span></td>
+                        <td><span class="phone-only">Tổng ({{ $expenses->count() + ($pnl['petty_cash'] > 0 ? 1 : 0) }})</span></td>
                         <td class="hide-phone"></td>
                         <td class="num">{{ \App\Filament\Pages\FinancialReports::money($pnl['operating_expenses']) }}</td>
                         <td class="hide-phone"></td>

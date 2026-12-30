@@ -51,7 +51,10 @@ class WorkshopBoardAndAddendumTest extends TestCase
         $page = Livewire::actingAs($admin)->test(WorkshopBoard::class);
 
         // Chờ khách duyệt → Đang sửa chữa: khách đồng ý, giữ kho.
-        $page->call('moveOrder', $order->id, WorkshopBoardService::IN_PROGRESS);
+        // Kéo làm đổi việc duyệt báo giá thì hỏi lại trước, bấm đồng ý mới chuyển.
+        $page->call('moveOrder', $order->id, WorkshopBoardService::IN_PROGRESS)->assertActionMounted('confirmMove');
+        $this->assertSame(WorkOrderStatus::Quoted, $order->refresh()->status);
+        $page->callMountedAction();
         $order->refresh();
         $this->assertSame(WorkOrderStatus::InProgress, $order->status);
         $this->assertFalse($order->needs_restock);
@@ -68,7 +71,7 @@ class WorkshopBoardAndAddendumTest extends TestCase
         $this->assertFalse($order->needs_restock);
 
         // Kéo ngược về báo giá: hủy duyệt và nhả kho.
-        $page->call('moveOrder', $order->id, WorkshopBoardService::QUOTED);
+        $page->call('moveOrder', $order->id, WorkshopBoardService::QUOTED)->assertActionMounted('confirmMove')->callMountedAction();
         $this->assertSame(WorkOrderStatus::Quoted, $order->refresh()->status);
         $this->assertSame(0, $pads->refresh()->reserved_quantity);
         $this->assertSame(0, $order->approved_revision);
@@ -91,7 +94,7 @@ class WorkshopBoardAndAddendumTest extends TestCase
         Notification::assertNotified('Không chuyển được RO-20261019-001');
         $this->assertSame(WorkOrderStatus::Completed, $invoiced->refresh()->status);
 
-        $page->call('moveOrder', $quoted->id, WorkshopBoardService::IN_PROGRESS);
+        $page->call('moveOrder', $quoted->id, WorkshopBoardService::IN_PROGRESS)->callMountedAction();
         Notification::assertNotified('RO-20261019-002: đã duyệt nhưng kho thiếu hàng');
         $this->assertTrue($quoted->refresh()->needs_restock);
         $this->assertSame(WorkshopBoardService::WAITING_PARTS, WorkshopBoardService::columnFor($quoted));

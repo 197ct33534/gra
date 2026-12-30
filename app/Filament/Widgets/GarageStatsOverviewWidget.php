@@ -9,6 +9,7 @@ use App\Models\Part;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\GarageAlertService;
+use App\Support\CollectedRevenue;
 use App\Support\VietnameseMoney;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -35,7 +36,6 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
      */
     protected function getStats(): array
     {
-        $monthRevenue = $this->monthRevenue();
         $workshopCount = WorkOrder::query()
             ->whereIn('status', [
                 WorkOrderStatus::Diagnosing,
@@ -52,19 +52,20 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
             ->sum(DB::raw(Invoice::OUTSTANDING_SQL));
 
         $today = now(config('garage.timezone'))->startOfDay();
-        $paid = Invoice::query()->whereBetween('created_at', [$today->copy()->utc(), $today->copy()->endOfDay()->utc()])->sum('paid_amount');
+        $byDay = CollectedRevenue::byDay($today->copy()->startOfMonth(), $today);
+        $basis = CollectedRevenue::byPaymentDate() ? 'Tiền thu trên hóa đơn' : 'Đã thu trên hóa đơn lập';
         $insurance = Invoice::query()->forPayer(InvoicePayer::Insurance)->outstanding()->sum(DB::raw(Invoice::OUTSTANDING_SQL));
         $received = WorkOrder::query()->where('created_at', '>=', $today->copy()->utc())->count();
         $late = app(GarageAlertService::class)->lateWorkOrdersQuery()->count();
 
         return [
-            Stat::make('Doanh thu hôm nay', $this->money((float) $paid))
+            Stat::make('Doanh thu hôm nay', $this->money($byDay[$today->toDateString()] ?? 0.0))
                 ->icon(Heroicon::OutlinedBanknotes)
-                ->description('Đã thu trên hóa đơn lập hôm nay'),
-            Stat::make('Doanh thu tháng này', $this->money($monthRevenue))
+                ->description($basis.' hôm nay'),
+            Stat::make('Doanh thu tháng này', $this->money(round(array_sum($byDay), 2)))
                 ->icon(Heroicon::OutlinedChartBar)
-                ->description('Đã thu trên hóa đơn lập trong tháng')
-                ->chart($this->monthSparkline())
+                ->description($basis.' trong tháng')
+                ->chart($this->monthSparkline($today, $byDay))
                 ->chartColor('success')
                 ->color('success'),
             Stat::make('Xe đang tại xưởng', (string) $workshopCount)
@@ -93,41 +94,19 @@ class GarageStatsOverviewWidget extends StatsOverviewWidget
         ];
     }
 
-    private function monthRevenue(): float
-    {
-        return round((float) Invoice::query()
-            ->whereBetween('created_at', [now(config('garage.timezone'))->startOfMonth()->utc(), now(config('garage.timezone'))->endOfMonth()->utc()])
-            ->sum('paid_amount'), 2);
-    }
-
     /**
+     * @param  array<string, float>  $byDay
      * @return list<float>
      */
-    private function monthSparkline(): array
+    private function monthSparkline(Carbon $today, array $byDay): array
     {
-        $start = now(config('garage.timezone'))->startOfMonth();
-        $end = now(config('garage.timezone'))->startOfDay();
-        $grouped = $this->revenueByDay($start, $end);
         $points = [];
 
-        for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
-            $points[] = $grouped[$day->toDateString()] ?? 0.0;
+        for ($day = $today->copy()->startOfMonth(); $day->lte($today); $day->addDay()) {
+            $points[] = $byDay[$day->toDateString()] ?? 0.0;
         }
 
         return $points;
-    }
-
-    /**
-     * @return array<string, float>
-     */
-    private function revenueByDay(Carbon $start, Carbon $end): array
-    {
-        return Invoice::query()
-            ->whereBetween('created_at', [$start->copy()->utc(), $end->copy()->endOfDay()->utc()])
-            ->get(['paid_amount', 'created_at'])
-            ->groupBy(fn (Invoice $invoice): string => $invoice->created_at?->timezone(config('garage.timezone'))->toDateString() ?? '')
-            ->map(fn ($invoices): float => round((float) $invoices->sum('paid_amount'), 2))
-            ->all();
     }
 
     private function money(float $amount): string

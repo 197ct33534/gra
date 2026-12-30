@@ -6,10 +6,12 @@ use App\Enums\WarrantyCardStatus;
 use App\Filament\Resources\WarrantyCards\Pages\ListWarrantyCards;
 use App\Filament\Resources\WarrantyCards\Pages\ViewWarrantyCard;
 use App\Filament\Resources\WorkOrders\WorkOrderResource;
+use App\Filament\Support\OdoCheck;
 use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Helpers\LicensePlateHelper;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\WarrantyCard;
 use App\Models\WarrantyClaim;
 use App\Services\WarrantyService;
@@ -168,6 +170,7 @@ class WarrantyCardResource extends Resource
                     ->minValue(0)
                     ->maxValue(9999999)
                     ->suffix('km'),
+                OdoCheck::confirm(fn (WarrantyCard $record): ?Vehicle => $record->vehicle),
             ])
             ->action(function (WarrantyCard $record, array $data, Component $livewire): void {
                 $user = User::current();

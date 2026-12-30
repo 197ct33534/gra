@@ -107,8 +107,10 @@ class DashboardGuardsTest extends TestCase
     public function test_labels_say_what_is_counted(): void
     {
         Livewire::test(GarageStatsOverviewWidget::class)
-            ->assertSee('Đã thu trên hóa đơn lập hôm nay')
-            ->assertSee('Đã thu trên hóa đơn lập trong tháng');
+            ->assertSee('Tiền thu trên hóa đơn hôm nay')
+            ->assertSee('Tiền thu trên hóa đơn trong tháng');
+        config(['garage.policies.revenue_date' => 'invoice']);
+        Livewire::test(GarageStatsOverviewWidget::class)->assertSee('Đã thu trên hóa đơn lập hôm nay');
         Livewire::test(ActiveVehiclesInWorkshopWidget::class)->assertSee('Mọi xe chưa xong');
     }
 }

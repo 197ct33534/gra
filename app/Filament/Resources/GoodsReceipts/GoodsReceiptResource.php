@@ -8,13 +8,18 @@ use App\Filament\Resources\GoodsReceipts\Pages\ListGoodsReceipts;
 use App\Filament\Resources\GoodsReceipts\Pages\ViewGoodsReceipt;
 use App\Filament\Resources\PurchaseOrders\PurchaseOrderResource;
 use App\Filament\Resources\SupplierBills\SupplierBillResource;
+use App\Filament\Support\DuplicateInvoiceCheck;
+use App\Filament\Support\OpenModal;
 use App\Filament\Support\PhoneTable;
 use App\Models\GoodsReceipt;
 use App\Models\Part;
 use App\Models\User;
 use App\Rules\NotInFuture;
+use App\Services\PurchasingService;
 use App\Support\VietnameseMoney;
 use BackedEnum;
+use DomainException;
+use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
@@ -24,7 +29,9 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -32,6 +39,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Component;
 use UnitEnum;
 
 class GoodsReceiptResource extends Resource
@@ -81,7 +89,9 @@ class GoodsReceiptResource extends Resource
                 ->native(false),
             TextInput::make('invoice_no_supplier')
                 ->label('Số HĐ NCC')
+                ->live(onBlur: true)
                 ->maxLength(50),
+            DuplicateInvoiceCheck::confirm(fn (Get $get): int => (int) $get('supplier_id')),
             DatePicker::make('invoice_date')
                 ->label('Ngày HĐ NCC')
                 ->native(false)
@@ -139,6 +149,12 @@ class GoodsReceiptResource extends Resource
     {
         return $schema->components([
             TextEntry::make('code')->label('Mã phiếu'),
+            TextEntry::make('cancel_reason')
+                ->label('Phiếu đã hủy')
+                ->badge()
+                ->color('danger')
+                ->helperText(fn (GoodsReceipt $record): string => trim(($record->canceller?->name ?? '').' · '.($record->cancelled_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i') ?? ''), ' ·'))
+                ->visible(fn (GoodsReceipt $record): bool => $record->cancelled_at !== null),
             TextEntry::make('supplier.name')->label('NCC'),
             TextEntry::make('purchaseOrder.code')->label('Đơn mua')->placeholder('Nhập lẻ')
                 ->url(fn (GoodsReceipt $record): ?string => $record->purchase_order_id
@@ -173,7 +189,7 @@ class GoodsReceiptResource extends Resource
                 ->label('Trạng thái công nợ')
                 ->badge()
                 ->placeholder('—')
-                ->url(fn (GoodsReceipt $record): ?string => $record->bill
+                ->url(fn (GoodsReceipt $record): ?string => $record->bill && SupplierBillResource::canViewAny()
                     ? SupplierBillResource::getUrl('index', ['search' => $record->code])
                     : null),
             TextEntry::make('bill.due_date')
@@ -219,7 +235,7 @@ class GoodsReceiptResource extends Resource
                         filled($record->invoice_no_supplier) ? 'HĐ '.$record->invoice_no_supplier : null,
                         $record->received_at?->timezone((string) config('garage.timezone'))->format('d/m/Y H:i'),
                         $record->purchaseOrder?->code ?? 'Nhập lẻ',
-                        $record->bill?->status?->getLabel(),
+                        $record->cancelled_at !== null ? 'Đã hủy' : $record->bill?->status?->getLabel(),
                         $record->creator?->name,
                     ])),
                 TextColumn::make('supplier.name')
@@ -252,7 +268,7 @@ class GoodsReceiptResource extends Resource
                 TextColumn::make('bill.status')
                     ->label('Công nợ')
                     ->badge()
-                    ->placeholder('—')
+                    ->placeholder(fn (GoodsReceipt $record): string => $record->cancelled_at !== null ? 'Phiếu đã hủy' : '—')
                     ->visibleFrom('md')
                     ->toggleable(),
                 TextColumn::make('creator.name')
@@ -264,6 +280,39 @@ class GoodsReceiptResource extends Resource
                 ViewAction::make(),
             ])
             ->defaultSort('id', 'desc');
+    }
+
+    public static function cancelAction(): Action
+    {
+        return Action::make('cancelReceipt')
+            ->label('Hủy phiếu')
+            ->icon(Heroicon::OutlinedXCircle)
+            ->color('danger')
+            ->authorize('cancel')
+            ->visible(fn (GoodsReceipt $record, Action $action, Component $livewire): bool => $record->cancelled_at === null
+                || OpenModal::isFilling($livewire, $action->getName()))
+            ->modalHeading(fn (GoodsReceipt $record): string => 'Hủy phiếu nhập '.$record->code.'?')
+            ->modalDescription(fn (GoodsReceipt $record): string => 'Tồn kho được trừ lại đúng số đã nhập và khoản nợ '.VietnameseMoney::format($record->total_amount).' được bỏ. Sau đó nhập lại phiếu đúng. Không khôi phục được phiếu đã hủy.')
+            ->schema([
+                Textarea::make('reason')->label('Lý do hủy')->placeholder('VD: gõ nhầm 10 thành 100')->required()->maxLength(255)->rows(2),
+            ])
+            ->modalSubmitActionLabel('Hủy phiếu')
+            ->action(function (GoodsReceipt $record, array $data): void {
+                try {
+                    $negative = app(PurchasingService::class)->cancelGoodsReceipt($record, (string) $data['reason'], (int) User::current()?->id);
+                } catch (DomainException $exception) {
+                    Notification::make()->title('Không hủy được phiếu')->body($exception->getMessage())->danger()->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('Đã hủy phiếu '.$record->code)
+                    ->body($negative === [] ? 'Nhập lại phiếu đúng nếu hàng có về thật.' : 'Kho đang âm vì hàng đã xuất bớt: '.implode(', ', $negative).'. Nhập lại phiếu đúng ngay.')
+                    ->status($negative === [] ? 'success' : 'warning')
+                    ->persistent()
+                    ->send();
+            });
     }
 
     public static function getEloquentQuery(): Builder

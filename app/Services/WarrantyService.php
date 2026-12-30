@@ -56,6 +56,8 @@ class WarrantyService
         $workOrder->loadMissing(['items', 'customer', 'vehicle']);
 
         if ($workOrder->order_type === WorkOrderType::WarrantyRedo) {
+            $this->reopenCardAfterRedo($workOrder);
+
             return collect();
         }
 
@@ -204,10 +206,27 @@ class WarrantyService
         foreach (WarrantyClaim::query()->where('work_order_id', $order->id)->with('card')->get() as $claim) {
             $claim->delete();
 
-            if ($claim->card?->status === WarrantyCardStatus::Claimed && ! $claim->card->claims()->exists()) {
+            if ($claim->card?->status === WarrantyCardStatus::Claimed && ($this->isReusable() || ! $claim->card->claims()->exists())) {
                 $claim->card->update(['status' => WarrantyCardStatus::Active]);
             }
         }
+    }
+
+    /**
+     * Làm lại xong thì khách dùng tiếp thẻ tới đúng hạn cũ; quá ngày hoặc quá km vẫn hết hạn như thường.
+     */
+    private function reopenCardAfterRedo(WorkOrder $order): void
+    {
+        $card = $order->warrantyCard;
+
+        if ($this->isReusable() && $card?->status === WarrantyCardStatus::Claimed) {
+            $card->update(['status' => WarrantyCardStatus::Active]);
+        }
+    }
+
+    private function isReusable(): bool
+    {
+        return (bool) config('garage.policies.warranty_reusable');
     }
 
     private function assertClaimable(WarrantyCard $card, int $odo, int $lastOdo): void

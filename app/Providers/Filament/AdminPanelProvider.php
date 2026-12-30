@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\GarageDashboard;
 use App\Filament\Pages\Auth\Login;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Support\AdminTheme;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -68,6 +69,7 @@ class AdminPanelProvider extends PanelProvider
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
                 AuthenticateSession::class,
+                EnsureUserIsActive::class,
                 ShareErrorsFromSession::class,
                 VerifyCsrfToken::class,
                 SubstituteBindings::class,

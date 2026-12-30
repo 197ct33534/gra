@@ -228,13 +228,21 @@ class MessagingService
         ]);
     }
 
+    /**
+     * Tin nhắc lịch, đã nhận tiền, hóa đơn điện tử là việc của chính khách nên mặc định vẫn gửi khi khách chưa đồng ý nhận tin.
+     */
+    public static function mayReceiveServiceMessages(?Customer $customer): bool
+    {
+        return ! config('garage.policies.service_messages_need_consent') || (bool) $customer?->messaging_opt_in;
+    }
+
     public function queuePaymentReceipt(Invoice $invoice, float $received): ?CustomerMessage
     {
         $invoice->loadMissing('workOrder.customer', 'workOrder.vehicle');
         $customer = $invoice->workOrder?->customer;
         $phone = self::normalizePhone($customer?->phone);
 
-        if (! $customer instanceof Customer || $phone === null || $invoice->payer_type === InvoicePayer::Insurance) {
+        if (! $customer instanceof Customer || $phone === null || $invoice->payer_type === InvoicePayer::Insurance || ! self::mayReceiveServiceMessages($customer)) {
             return null;
         }
 
@@ -394,6 +402,7 @@ class MessagingService
         return match (true) {
             $customer?->reminder_opt_out && ($isReminder || $message->type === CustomerMessageType::AppointmentReminder) => 'Khách đã từ chối nhận tin nhắc.',
             ! $customer?->messaging_opt_in && ($isReminder || in_array($message->type, [CustomerMessageType::StatusUpdate, CustomerMessageType::FeedbackRequest], true)) => 'Khách không còn đồng ý nhận tin.',
+            in_array($message->type, [CustomerMessageType::AppointmentReminder, CustomerMessageType::PaymentReceipt, CustomerMessageType::EInvoiceLink], true) && ! self::mayReceiveServiceMessages($customer) => 'Khách không đồng ý nhận tin.',
             $isReminder && $vehicle !== null && $vehicle->customer_id !== $message->customer_id => 'Xe đã đổi chủ.',
             $isReminder && $vehicle !== null && ($reason = $this->reminderNotNeeded($vehicle)) !== null => 'Xe '.$reason.'.',
             $message->type === CustomerMessageType::FeedbackRequest && $message->workOrder?->feedback_at !== null => 'Khách đã đánh giá rồi.',

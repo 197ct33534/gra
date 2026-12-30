@@ -14,6 +14,7 @@ use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
@@ -21,6 +22,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
@@ -89,6 +91,12 @@ class UserResource extends Resource
                 ->preload()
                 ->native(false)
                 ->helperText('Chọn chi nhánh làm việc của nhân viên.'),
+            Toggle::make('is_active')
+                ->label('Đang làm việc')
+                ->default(true)
+                ->inline(false)
+                ->disabled(fn (?User $record): bool => $record !== null && $record->is(User::current()))
+                ->helperText('Tắt khi người này nghỉ: không đăng nhập được, không hiện khi chọn thợ hoặc cố vấn. Tên trên lệnh cũ và bảng lương vẫn giữ.'),
             TextInput::make('password')
                 ->label('Mật khẩu')
                 ->password()
@@ -110,6 +118,7 @@ class UserResource extends Resource
                     ->description(fn (User $record): Htmlable => PhoneTable::summary([
                         $record->email,
                         $record->branch?->name,
+                        $record->is_active ? null : 'Đã nghỉ',
                     ]))
                     ->searchable()
                     ->sortable(),
@@ -125,6 +134,12 @@ class UserResource extends Resource
                         UserRole::ServiceAdvisor => 'info',
                         default => 'gray',
                     }),
+                TextColumn::make('is_active')
+                    ->label('Tình trạng')
+                    ->badge()
+                    ->state(fn (User $record): string => $record->is_active ? 'Đang làm việc' : 'Đã nghỉ')
+                    ->color(fn (User $record): string => $record->is_active ? 'success' : 'gray')
+                    ->visibleFrom('md'),
                 TextColumn::make('branch.name')
                     ->label('Chi nhánh')
                     ->placeholder('—')
@@ -132,6 +147,10 @@ class UserResource extends Resource
                     ->toggleable(),
             ])
             ->filters([
+                TernaryFilter::make('is_active')
+                    ->label('Tình trạng')
+                    ->trueLabel('Đang làm việc')
+                    ->falseLabel('Đã nghỉ'),
                 SelectFilter::make('role')
                     ->label('Vai trò')
                     ->options(UserRole::class),

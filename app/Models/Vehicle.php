@@ -21,8 +21,6 @@ class Vehicle extends Model implements HasMedia
     /**
      * @var list<string>
      */
-    public const MAINTENANCE_SERVICE_CODES = ['BD-5K', 'BD-20K'];
-
     public const OIL_CATEGORY_NAME = 'Dầu nhớt & Phụ gia';
 
     /**
@@ -123,11 +121,27 @@ class Vehicle extends Model implements HasMedia
             return true;
         }
 
-        $latestVisit = $this->latestVisit();
+        $since = $this->maintenanceCountedFrom()?->created_at;
 
-        return $latestVisit instanceof WorkOrder
-            && $latestVisit->created_at !== null
-            && $latestVisit->created_at->lte(now()->subMonths($this->serviceIntervalMonths()));
+        return $since !== null && $since->lte(now()->subMonths($this->serviceIntervalMonths()));
+    }
+
+    /**
+     * Lần để đếm số tháng: lần thay nhớt / bảo dưỡng gần nhất, chưa có thì lần vào xưởng gần nhất.
+     */
+    private function maintenanceCountedFrom(): ?WorkOrder
+    {
+        return (config('garage.policies.maintenance_counts_from') === 'visit' ? null : $this->latestOilChange()) ?? $this->latestVisit();
+    }
+
+    /**
+     * Mã dịch vụ được coi là đã bảo dưỡng.
+     *
+     * @return list<string>
+     */
+    public static function maintenanceServiceCodes(): array
+    {
+        return (array) config('garage.policies.maintenance_services');
     }
 
     public function serviceIntervalKm(): int
@@ -174,7 +188,7 @@ class Vehicle extends Model implements HasMedia
             return null;
         }
 
-        $byMonths = $anchor->created_at->copy()->addMonths($this->serviceIntervalMonths());
+        $byMonths = ($this->maintenanceCountedFrom() ?? $anchor)->created_at->copy()->addMonths($this->serviceIntervalMonths());
 
         // ODO hiện tại là số đọc ở lần vào xưởng gần nhất; từ đó xe chạy tiếp với tốc độ trung bình.
         $lastSeen = $this->latestVisit()?->created_at ?? $anchor->created_at;
@@ -244,19 +258,22 @@ class Vehicle extends Model implements HasMedia
     {
         $default = (int) config('garage.maintenance.interval_months', 3);
         $cycles = self::query()->whereNotNull('service_interval_months')->where('service_interval_months', '>', 0)->distinct()->pluck('service_interval_months');
-        $lastVisit = '(select max(work_orders.created_at) from work_orders where work_orders.vehicle_id = vehicles.id) <= ?';
+        $lastVisit = '(select max(work_orders.created_at) from work_orders where work_orders.vehicle_id = vehicles.id)';
+        $since = (config('garage.policies.maintenance_counts_from') === 'visit'
+            ? $lastVisit
+            : 'coalesce((select max(wo.created_at) '.$this->maintenanceOrdersSql().'), '.$lastVisit.')').' <= ?';
 
         // Phải cho cùng kết quả với isMaintenanceDue(): mỗi xe tính theo chu kỳ tháng của riêng nó.
-        return $query->where(function (Builder $query) use ($default, $cycles, $lastVisit): void {
+        return $query->where(function (Builder $query) use ($default, $cycles, $since): void {
             $query->whereRaw('vehicles.current_odo >= ('.$this->nextServiceOdoSql().')')
                 ->orWhere(fn (Builder $query): Builder => $query
                     ->whereRaw('coalesce(vehicles.service_interval_months, 0) = 0')
-                    ->whereRaw($lastVisit, [now()->subMonths($default)->toDateTimeString()]));
+                    ->whereRaw($since, [now()->subMonths($default)->toDateTimeString()]));
 
             foreach ($cycles as $months) {
                 $query->orWhere(fn (Builder $query): Builder => $query
                     ->where('vehicles.service_interval_months', $months)
-                    ->whereRaw($lastVisit, [now()->subMonths((int) $months)->toDateTimeString()]));
+                    ->whereRaw($since, [now()->subMonths((int) $months)->toDateTimeString()]));
             }
         });
     }
@@ -269,7 +286,7 @@ class Vehicle extends Model implements HasMedia
         return once(function (): array {
             return [
                 'services' => Service::query()
-                    ->whereIn('code', self::MAINTENANCE_SERVICE_CODES)
+                    ->whereIn('code', self::maintenanceServiceCodes())
                     ->pluck('id')
                     ->map(fn (mixed $id): int => (int) $id)
                     ->all(),
@@ -285,13 +302,23 @@ class Vehicle extends Model implements HasMedia
     private function nextServiceOdoSql(): string
     {
         $interval = (int) config('garage.maintenance.interval_km', self::MAINTENANCE_INTERVAL_KM);
-        $serviceCodes = collect(self::MAINTENANCE_SERVICE_CODES)
+
+        return "select wo.reception_odo + coalesce(nullif(vehicles.service_interval_km, 0), {$interval}) "
+            .$this->maintenanceOrdersSql()
+            .' order by wo.created_at desc, wo.id desc limit 1';
+    }
+
+    /**
+     * Phần "from ... where ..." chọn các lần đã bảo dưỡng của xe, cùng điều kiện với WorkOrder::countsAsOilService().
+     */
+    private function maintenanceOrdersSql(): string
+    {
+        $serviceCodes = collect(self::maintenanceServiceCodes())
             ->map(fn (string $code): string => "'".str_replace("'", "''", $code)."'")
-            ->implode(', ');
+            ->implode(', ') ?: "''";
         $category = str_replace("'", "''", self::OIL_CATEGORY_NAME);
 
         return <<<SQL
-            select wo.reception_odo + coalesce(nullif(vehicles.service_interval_km, 0), {$interval})
             from work_orders as wo
             where wo.vehicle_id = vehicles.id
                 and exists (
@@ -315,8 +342,6 @@ class Vehicle extends Model implements HasMedia
                             )
                         )
                 )
-            order by wo.created_at desc, wo.id desc
-            limit 1
         SQL;
     }
 }

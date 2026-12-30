@@ -24,6 +24,14 @@ class WorkOrder extends Model implements HasMedia
     /**
      * @var list<string>
      */
+    protected $attributes = [
+        // Lệnh mới tự trừ chiết khấu hợp đồng đội xe; lệnh cũ để trống nên giữ số cố vấn đã nhập.
+        'contract_discount_amount' => 0,
+    ];
+
+    /**
+     * @var list<string>
+     */
     protected $fillable = [
         'code',
         'branch_id',
@@ -96,6 +104,8 @@ class WorkOrder extends Model implements HasMedia
             'total_labor_amount' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'vat_rate' => 'integer',
+            'contract_discount_percent' => 'decimal:2',
+            'contract_discount_amount' => 'decimal:2',
             'final_amount' => 'decimal:2',
             'gross_profit' => 'decimal:2',
         ];
@@ -248,6 +258,44 @@ class WorkOrder extends Model implements HasMedia
     public function amountDueFrom(InvoicePayer $payer): float
     {
         return $this->paymentSplit()[$payer->value];
+    }
+
+    /**
+     * Khoản còn phải lập hóa đơn. Lệnh 0 đ (bảo hành làm lại) thì không có gì để lập.
+     */
+    public function uninvoicedAmount(): float
+    {
+        $issued = $this->invoices()->pluck('payer_type')
+            ->map(fn (mixed $payer): string => $payer instanceof InvoicePayer ? $payer->value : (string) $payer)
+            ->all();
+        $split = $this->paymentSplit();
+
+        return round(collect(InvoicePayer::cases())
+            ->reject(fn (InvoicePayer $payer): bool => in_array($payer->value, $issued, true))
+            ->sum(fn (InvoicePayer $payer): float => $split[$payer->value]), 2);
+    }
+
+    /**
+     * Phần trăm chiết khấu theo hợp đồng đội xe. Lệnh đã duyệt giữ mức lúc duyệt; bảo hiểm trả tiền thì không áp dụng.
+     */
+    public function contractDiscountPercent(): float
+    {
+        if (config('garage.policies.contract_discount') === 'manual' || in_array($this->order_type, [WorkOrderType::Insurance, WorkOrderType::WarrantyRedo], true)) {
+            return 0.0;
+        }
+
+        if ($this->status?->stockIsCommitted()) {
+            return (float) $this->contract_discount_percent;
+        }
+
+        return (float) $this->customer?->activeFleetContract()?->discount_percent;
+    }
+
+    public static function contractDiscountFor(float $percent, float $parts, float $labor): float
+    {
+        $base = config('garage.policies.contract_discount') === 'all' ? $parts + $labor : $labor;
+
+        return round($base * $percent / 100);
     }
 
     public function invoiceFor(InvoicePayer $payer): ?Invoice

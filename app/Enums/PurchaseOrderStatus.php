@@ -12,6 +12,7 @@ enum PurchaseOrderStatus: string implements HasColor, HasLabel
     case PartiallyReceived = 'partially_received';
     case Received = 'received';
     case Canceled = 'canceled';
+    case Closed = 'closed';
 
     public function getLabel(): string
     {
@@ -21,6 +22,7 @@ enum PurchaseOrderStatus: string implements HasColor, HasLabel
             self::PartiallyReceived => 'Nhập một phần',
             self::Received => 'Đã nhập đủ',
             self::Canceled => 'Đã hủy',
+            self::Closed => 'Đã chốt, giao thiếu',
         };
     }
 
@@ -32,6 +34,7 @@ enum PurchaseOrderStatus: string implements HasColor, HasLabel
             self::PartiallyReceived => 'warning',
             self::Received => 'success',
             self::Canceled => 'danger',
+            self::Closed => 'gray',
         };
     }
 
@@ -39,7 +42,7 @@ enum PurchaseOrderStatus: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Ordered, self::PartiallyReceived => true,
-            self::Draft, self::Received, self::Canceled => false,
+            self::Draft, self::Received, self::Canceled, self::Closed => false,
         };
     }
 

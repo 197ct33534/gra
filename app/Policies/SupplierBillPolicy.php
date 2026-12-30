@@ -12,7 +12,7 @@ class SupplierBillPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isServiceAdvisor();
+        return $user->isAdmin() || ($user->isServiceAdvisor() && config('garage.policies.advisor_sees_supplier_debt'));
     }
 
     public function view(User $user, SupplierBill $supplierBill): bool

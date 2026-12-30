@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GoodsReceiptItem;
 use App\Models\Part;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class PartCostHistoryService
@@ -18,7 +19,7 @@ class PartCostHistoryService
         $items = GoodsReceiptItem::query()
             ->with(['goodsReceipt.supplier'])
             ->where('part_id', $part->id)
-            ->whereHas('goodsReceipt')
+            ->whereHas('goodsReceipt', fn (Builder $query): Builder => $query->notCancelled())
             ->orderByDesc('id')
             ->limit($limit)
             ->get()

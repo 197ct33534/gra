@@ -9,6 +9,7 @@
         $timezone = (string) config('garage.timezone');
         $viewer = \App\Models\User::current();
         $showMoney = \App\Models\User::currentCanSeeMoney();
+        $showPhone = \App\Models\User::currentCanSeeCustomerPhone();
         // Điện thoại chỉ hiện 1 cột: mở trang là thấy ngay cột đầu tiên có xe.
         $defaultColumn = collect($board)->filter(fn (array $column): bool => $column['orders']->isNotEmpty())->keys()->first()
             ?? array_key_first($board);
@@ -321,7 +322,7 @@
                                 />
                             </div>
                             <div class="wb-model">{{ $card->name() }}</div>
-                            <div class="wb-sub">{{ $order->customer?->name ?? '—' }} <span class="wb-phone">{{ $order->customer?->phone }}</span></div>
+                            <div class="wb-sub">{{ $order->customer?->name ?? '—' }} @if ($showPhone)<span class="wb-phone">{{ $order->customer?->phone }}</span>@endif</div>
 
                             @if ($card->work() !== '')
                                 <div class="wb-work" title="{{ $order->customer_request }}">{{ $card->work() }}</div>
